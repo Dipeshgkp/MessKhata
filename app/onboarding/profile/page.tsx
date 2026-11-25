@@ -1,0 +1,282 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { z } from "zod";
+import {
+  ChefHat,
+  UtensilsCrossed,
+  CheckCircle2,
+  ArrowRight,
+  User,
+  Phone,
+  Building2,
+  ShieldCheck,
+} from "lucide-react";
+import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+
+// Strict Zod schema for profile onboarding
+const profileSchema = z.object({
+  fullName: z
+    .string()
+    .min(2, "Full name must be at least 2 characters")
+    .max(60, "Full name cannot exceed 60 characters"),
+  phone: z
+    .string()
+    .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit Indian mobile number"),
+  activeRole: z.enum(["owner", "customer"], {
+    message: "Please choose your account role",
+  }),
+});
+
+type ProfileFormValues = z.infer<typeof profileSchema>;
+
+export default function ProfileOnboardingPage() {
+  const router = useRouter();
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [activeRole, setActiveRole] = useState<"owner" | "customer">("customer");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const supabase = createClient();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    setSubmitError("");
+
+    // Validate with Zod
+    const result = profileSchema.safeParse({
+      fullName: fullName.trim(),
+      phone: phone.replace(/\D/g, "").slice(-10),
+      activeRole,
+    });
+
+    if (!result.success) {
+      const fieldErrors: Record<string, string> = {};
+      result.error.issues.forEach((err: z.ZodIssue) => {
+        if (err.path[0]) {
+          fieldErrors[err.path[0].toString()] = err.message;
+        }
+      });
+      setErrors(fieldErrors);
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Get current user session if authenticated
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        const { error } = await (supabase.from("profiles") as any)
+          .update({
+            full_name: result.data.fullName,
+            phone: `+91${result.data.phone}`,
+            active_role: result.data.activeRole,
+          })
+          .eq("id", user.id);
+
+        if (error && !error.message.includes("fetch failed")) {
+          setSubmitError(error.message);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      // Navigate based on role selection
+      if (result.data.activeRole === "owner") {
+        router.push("/design"); // In future phases, routes to /owner/kitchen or /owner/setup
+      } else {
+        router.push("/design"); // In future phases, routes to /customer/today or /join
+      }
+    } catch {
+      // Local fallback
+      router.push("/design");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
+      {/* Header */}
+      <header className="px-4 py-4 sm:px-8 border-b border-[#E4E7EC] bg-white flex items-center justify-between">
+        <Link href="/" className="hover:opacity-95 transition-opacity">
+          <MessKhataLogo size="md" withBadge />
+        </Link>
+        <span className="text-xs font-numeric font-semibold text-[#0F5132] bg-[#ECFDF3] px-2.5 py-1 rounded-full border border-[#A7F3D0]">
+          Step 1 of 2
+        </span>
+      </header>
+
+      {/* Main Container */}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-4">
+        <div className="w-full max-w-lg space-y-4">
+          <Card elevated className="p-6 sm:p-8">
+            <div className="space-y-1 mb-6 text-left">
+              <Badge variant="emerald" size="sm" dot className="mb-1">
+                Account Setup
+              </Badge>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
+                Complete Your Profile
+              </h1>
+              <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
+                Set up your details to receive WhatsApp meal notifications and ledger updates.
+              </p>
+            </div>
+
+            {submitError && (
+              <Alert variant="danger" className="mb-4">
+                {submitError}
+              </Alert>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Full Name */}
+              <Input
+                label="Full Name"
+                placeholder="e.g. Rahul Sharma or Ramesh Patil"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                leftIcon={<User className="w-4 h-4" />}
+                error={errors.fullName}
+                required
+              />
+
+              {/* Phone with +91 Indian Prefix */}
+              <div>
+                <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                  Mobile Number (for WhatsApp Ledger Updates)
+                </label>
+                <div className="flex rounded-lg border border-[#D0D5DD] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-hidden focus-within:border-[#0F5132] focus-within:ring-2 focus-within:ring-[#ECFDF3]">
+                  <div className="bg-[#F2F4F7] px-3 flex items-center text-xs font-bold text-[#475467] border-r border-[#D0D5DD] select-none font-numeric">
+                    +91
+                  </div>
+                  <input
+                    type="tel"
+                    placeholder="98765 43210"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    className="w-full h-11 px-3.5 text-sm text-[#101828] placeholder-[#98A2B3] focus:outline-none font-numeric"
+                    required
+                  />
+                </div>
+                {errors.phone && (
+                  <p className="text-xs text-[#B42318] font-medium mt-1">
+                    {errors.phone}
+                  </p>
+                )}
+              </div>
+
+              {/* Role Selection Cards */}
+              <div>
+                <label className="text-xs font-semibold text-[#344054] block mb-2">
+                  How will you use MessKhata?
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Option: Student / Customer */}
+                  <div
+                    onClick={() => setActiveRole("customer")}
+                    className={cn(
+                      "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
+                      activeRole === "customer"
+                        ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
+                        : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
+                    )}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#0F5132]">
+                          <UtensilsCrossed className="w-4 h-4" />
+                        </div>
+                        {activeRole === "customer" && (
+                          <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-[#101828]">
+                        I eat at a mess
+                      </h3>
+                      <p className="text-[11px] text-[#475467] mt-1 leading-snug">
+                        Student or working professional. Mark skips before cutoff &amp; track passbook.
+                      </p>
+                    </div>
+                    <Badge variant="neutral" size="sm" className="mt-3 w-fit">
+                      Student / Diner
+                    </Badge>
+                  </div>
+
+                  {/* Option: Mess Owner */}
+                  <div
+                    onClick={() => setActiveRole("owner")}
+                    className={cn(
+                      "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
+                      activeRole === "owner"
+                        ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
+                        : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
+                    )}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#B45309]">
+                          <ChefHat className="w-4 h-4" />
+                        </div>
+                        {activeRole === "owner" && (
+                          <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-[#101828]">
+                        I run a mess
+                      </h3>
+                      <p className="text-[11px] text-[#475467] mt-1 leading-snug">
+                        Mess owner or manager. Get live kitchen headcounts, collect UPI dues, manage menu.
+                      </p>
+                    </div>
+                    <Badge variant="amber" size="sm" className="mt-3 w-fit">
+                      Mess Owner
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+
+              {/* Submit CTA */}
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full mt-2"
+                isLoading={isSubmitting}
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Complete Profile &amp; Continue
+              </Button>
+            </form>
+          </Card>
+
+          <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
+            <span>Profile stored securely with Supabase Row Level Security</span>
+          </div>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="py-4 text-center text-xs text-[#667085] border-t border-[#E4E7EC] bg-white">
+        &copy; 2026 MessKhata. Designed for Indian tiffin services.
+      </footer>
+    </div>
+  );
+}

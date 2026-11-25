@@ -1,0 +1,388 @@
+/**
+ * MessKhata Billing Domain Logic
+ * Handles integer paise financial accounting, plan calculations,
+ * skip credit rules, pro-rating, WhatsApp reminders, and CSV exports.
+ */
+
+import { formatPaise } from "./currency";
+
+export type LedgerEntryType = "charge" | "payment" | "credit" | "adjustment";
+export type PaymentMethod = "cash" | "upi" | "system" | "other";
+
+export interface LedgerItem {
+  id: string;
+  membershipId: string;
+  type: LedgerEntryType;
+  amountPaise: number; // Positive integer paise
+  date: string; // YYYY-MM-DD
+  note?: string;
+  method?: PaymentMethod;
+  createdAt?: string;
+}
+
+export type LedgerEntry = LedgerItem;
+
+export interface MealBillingRecord {
+  id: string;
+  date?: string;
+  slotName?: string;
+  pricePaise?: number;
+  pricePaiseSnapshot?: number;
+  status: "expected" | "eaten" | "skipped" | "no_show";
+  isSpecialMeal?: boolean;
+  specialAddonPaise?: number;
+  specialMealPricePaise?: number;
+  skippedBeforeCutoff?: boolean;
+}
+
+export interface SkipCreditConfig {
+  enabled: boolean;
+  creditPerSkipPaise: number;
+  maxSkipsPerCycle: number;
+}
+
+export interface FlatPlanBillingParams {
+  cycleType?: "weekly" | "monthly";
+  cyclePricePaise: number;
+  cycleDays?: number;
+  totalDaysInCycle?: number;
+  activeDaysInCycle: number;
+  pausedDaysInCycle?: number;
+  skipsBeforeCutoffCount?: number;
+  verifiedSkipsBeforeCutoff?: number;
+  skipRule?: SkipCreditConfig;
+  skipCreditConfig?: SkipCreditConfig;
+}
+
+export interface FlatPlanBillingResult {
+  baseChargePaise: number;
+  proRatedBaseChargePaise: number;
+  pauseDeductionPaise: number;
+  totalSkipCreditPaise: number;
+  skipCreditsPaise: number;
+  creditedSkipsCount: number;
+  netChargePaise: number;
+  breakdown: string;
+}
+
+/**
+ * 1. Pay-Per-Meal Calculation
+ * Calculates total paise charge for a list of meal entries.
+ */
+export function calculatePayPerMeal(
+  meals: MealBillingRecord[],
+  options?: { countOnlyMarkedEaten?: boolean; countOnlyEaten?: boolean }
+): {
+  totalPaise: number;
+  billableMealsCount: number;
+  eatenCount: number;
+  eatenMealsCount: number;
+  skippedCount: number;
+  skippedMealsCount: number;
+  specialAddonsPaise: number;
+  specialMealPaise: number;
+} {
+  const onlyEaten =
+    options?.countOnlyMarkedEaten !== undefined
+      ? options.countOnlyMarkedEaten
+      : options?.countOnlyEaten ?? true;
+
+  let totalPaise = 0;
+  let billableMealsCount = 0;
+  let eatenCount = 0;
+  let skippedCount = 0;
+  let specialAddonsPaise = 0;
+
+  for (const meal of meals) {
+    if (meal.status === "skipped") {
+      skippedCount++;
+      continue;
+    }
+
+    const isBillable = onlyEaten
+      ? meal.status === "eaten"
+      : meal.status === "eaten" || meal.status === "expected";
+
+    if (isBillable) {
+      billableMealsCount++;
+      if (meal.status === "eaten") eatenCount++;
+
+      const basePrice = meal.pricePaise ?? meal.pricePaiseSnapshot ?? 0;
+      const addon = meal.specialAddonPaise ?? 0;
+      const specialFullPrice = meal.specialMealPricePaise;
+
+      let itemTotal = 0;
+      if (specialFullPrice && specialFullPrice > 0) {
+        itemTotal = specialFullPrice;
+      } else {
+        itemTotal = basePrice + addon;
+      }
+
+      if (addon > 0) {
+        specialAddonsPaise += addon;
+      } else if (specialFullPrice && specialFullPrice > basePrice) {
+        specialAddonsPaise += specialFullPrice - basePrice;
+      }
+
+      totalPaise += itemTotal;
+    }
+  }
+
+  return {
+    totalPaise,
+    billableMealsCount,
+    eatenCount,
+    eatenMealsCount: eatenCount,
+    skippedCount,
+    skippedMealsCount: skippedCount,
+    specialAddonsPaise,
+    specialMealPaise: specialAddonsPaise,
+  };
+}
+
+/**
+ * 2. Weekly / Monthly Flat Plan Billing with Skip Credits & Pro-Rating
+ */
+export function calculateFlatPlanBilling(
+  params: FlatPlanBillingParams
+): FlatPlanBillingResult {
+  const totalDays = params.cycleDays ?? params.totalDaysInCycle ?? 30;
+  const cyclePrice = params.cyclePricePaise;
+  const activeDays = params.activeDaysInCycle;
+  const pausedDays = params.pausedDaysInCycle ?? 0;
+  const skipsCount = params.skipsBeforeCutoffCount ?? params.verifiedSkipsBeforeCutoff ?? 0;
+  const rule = params.skipRule ?? params.skipCreditConfig;
+
+  if (totalDays <= 0 || cyclePrice <= 0) {
+    return {
+      baseChargePaise: 0,
+      proRatedBaseChargePaise: 0,
+      pauseDeductionPaise: 0,
+      totalSkipCreditPaise: 0,
+      skipCreditsPaise: 0,
+      creditedSkipsCount: 0,
+      netChargePaise: 0,
+      breakdown: "Invalid cycle parameters",
+    };
+  }
+
+  // Daily rate in integer paise
+  const dailyRatePaise = Math.round(cyclePrice / totalDays);
+
+  // Mid-cycle join pro-rating
+  const billableDays = Math.min(Math.max(activeDays, 0), totalDays);
+  const proRatedBaseChargePaise =
+    billableDays === totalDays ? cyclePrice : Math.round(dailyRatePaise * billableDays);
+
+  // Pause deductions
+  const effectivePausedDays = Math.min(Math.max(pausedDays, 0), billableDays);
+  const pauseDeductionPaise = Math.round(dailyRatePaise * effectivePausedDays);
+
+  // Skip credits
+  let totalSkipCreditPaise = 0;
+  let creditedSkipsCount = 0;
+
+  if (rule && rule.enabled && rule.creditPerSkipPaise > 0) {
+    creditedSkipsCount = Math.min(Math.max(skipsCount, 0), rule.maxSkipsPerCycle);
+    totalSkipCreditPaise = creditedSkipsCount * rule.creditPerSkipPaise;
+  }
+
+  const netChargePaise = Math.max(
+    0,
+    proRatedBaseChargePaise - pauseDeductionPaise - totalSkipCreditPaise
+  );
+
+  const breakdown = [
+    `Base: ${formatPaise(proRatedBaseChargePaise)} (${billableDays}/${totalDays} days)`,
+    effectivePausedDays > 0 ? `Pause deduction: -${formatPaise(pauseDeductionPaise)}` : null,
+    creditedSkipsCount > 0 ? `Skip credits: -${formatPaise(totalSkipCreditPaise)} (${creditedSkipsCount} skips)` : null,
+    `Net: ${formatPaise(netChargePaise)}`,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  return {
+    baseChargePaise: cyclePrice,
+    proRatedBaseChargePaise,
+    pauseDeductionPaise,
+    totalSkipCreditPaise,
+    skipCreditsPaise: totalSkipCreditPaise,
+    creditedSkipsCount,
+    netChargePaise,
+    breakdown,
+  };
+}
+
+/**
+ * 3. Special Add-on Charges Sum
+ */
+export function calculateSpecialAddonCharges(
+  specialOptIns: Array<{
+    specialPricePaise?: number;
+    standardPricePaise?: number;
+    specialAddonPaise?: number;
+  }>
+): number {
+  let total = 0;
+  for (const item of specialOptIns) {
+    if (item.specialAddonPaise !== undefined) {
+      total += item.specialAddonPaise;
+    } else if (item.specialPricePaise !== undefined) {
+      const diff = item.standardPricePaise
+        ? Math.max(0, item.specialPricePaise - item.standardPricePaise)
+        : item.specialPricePaise;
+      total += diff;
+    }
+  }
+  return total;
+}
+
+/**
+ * 4. Running Khata Balance & Double-Entry Summary
+ * Positive balance = Member owes mess (Due).
+ * Negative balance = Member has overpaid/advance (Advance).
+ * Zero = Clear.
+ */
+export function calculateKhataBalance(entries: LedgerItem[]): {
+  totalChargesPaise: number;
+  totalPaymentsPaise: number;
+  totalCreditsPaise: number;
+  totalAdjustmentsPaise: number;
+  balancePaise: number;
+  formattedBalance: string;
+  isDue: boolean;
+  isAdvance: boolean;
+  isClear: boolean;
+  status: "due" | "advance" | "clear";
+} {
+  let totalChargesPaise = 0;
+  let totalPaymentsPaise = 0;
+  let totalCreditsPaise = 0;
+  let totalAdjustmentsPaise = 0;
+
+  for (const entry of entries) {
+    switch (entry.type) {
+      case "charge":
+        totalChargesPaise += entry.amountPaise;
+        break;
+      case "payment":
+        totalPaymentsPaise += entry.amountPaise;
+        break;
+      case "credit":
+        totalCreditsPaise += entry.amountPaise;
+        break;
+      case "adjustment":
+        // Adjustments can reduce or increase due. If positive, reduces due like a credit.
+        totalAdjustmentsPaise += entry.amountPaise;
+        break;
+    }
+  }
+
+  // Balance due = charges - payments - credits - adjustments
+  const balancePaise =
+    totalChargesPaise - totalPaymentsPaise - totalCreditsPaise - totalAdjustmentsPaise;
+
+  const isDue = balancePaise > 0;
+  const isAdvance = balancePaise < 0;
+  const isClear = balancePaise === 0;
+
+  return {
+    totalChargesPaise,
+    totalPaymentsPaise,
+    totalCreditsPaise,
+    totalAdjustmentsPaise,
+    balancePaise,
+    formattedBalance: formatPaise(Math.abs(balancePaise)),
+    isDue,
+    isAdvance,
+    isClear,
+    status: isDue ? "due" : isAdvance ? "advance" : "clear",
+  };
+}
+
+export const calculateRunningBalance = calculateKhataBalance;
+
+/**
+ * 5. WhatsApp Reminder Generator
+ */
+export function formatWhatsAppReminderMessage(params: {
+  customerName: string;
+  phone: string;
+  messName: string;
+  balancePaise: number;
+  upiId?: string;
+  cycleMonth?: string;
+}): {
+  rawMessage: string;
+  waLink: string;
+} {
+  const formattedAmount = formatPaise(params.balancePaise);
+  const upiLine = params.upiId ? `\n💳 UPI ID: *${params.upiId}*` : "";
+  const period = params.cycleMonth || "current cycle";
+
+  const rawMessage =
+`Namaste ${params.customerName},
+
+This is a gentle payment reminder from *${params.messName}* for ${period}.
+
+💰 Outstanding Balance: *${formattedAmount}*${upiLine}
+
+You can view your detailed meal entries, skip credits, and passbook on MessKhata.
+
+Thank you!
+— Sent via MessKhata`.trim();
+
+  const cleanPhone = params.phone.replace(/[^0-9]/g, "");
+  const normalizedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+  const encoded = encodeURIComponent(rawMessage);
+  const waLink = `https://wa.me/${normalizedPhone}?text=${encoded}`;
+
+  return { rawMessage, waLink };
+}
+
+export const generateWhatsAppPaymentReminder = formatWhatsAppReminderMessage;
+
+/**
+ * 6. CSV Export Generator
+ */
+export interface MemberDuesExportItem {
+  name: string;
+  phone: string;
+  planName: string;
+  balancePaise: number;
+  status: string;
+  lastPaymentDate?: string;
+  note?: string;
+}
+
+export function generateDuesCsv(members: MemberDuesExportItem[]): string {
+  const headers = [
+    "Customer Name",
+    "Phone",
+    "Billing Plan",
+    "Balance (₹)",
+    "Status",
+    "Last Payment Date",
+    "Room / Note",
+  ];
+
+  const escapeCell = (val: string | number) => {
+    const str = String(val).replace(/"/g, '""');
+    return `"${str}"`;
+  };
+
+  const rows = members.map((m) => [
+    m.name,
+    m.phone,
+    m.planName,
+    (m.balancePaise / 100).toFixed(2),
+    m.status,
+    m.lastPaymentDate || "No payments yet",
+    m.note || "",
+  ]);
+
+  return [
+    headers.map(escapeCell).join(","),
+    ...rows.map((r) => r.map(escapeCell).join(",")),
+  ].join("\n");
+}

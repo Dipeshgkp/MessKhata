@@ -1,0 +1,1016 @@
+"use client";
+
+import React, { useState, useMemo, useEffect, Suspense } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { AppShell } from "@/components/layout/AppShell";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Badge } from "@/components/ui/Badge";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import {
+  formatPaise,
+  rupeesToPaise,
+} from "@/lib/domain/currency";
+import {
+  calculateKhataBalance,
+  formatWhatsAppReminderMessage,
+  generateDuesCsv,
+  LedgerItem,
+  PaymentMethod,
+} from "@/lib/domain/billing";
+import { recordPaymentAction } from "@/app/actions/ownerActions";
+import {
+  Search,
+  Download,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Send,
+  PlusCircle,
+  Receipt,
+  FileText,
+  Copy,
+  ChevronRight,
+  Sparkles,
+} from "lucide-react";
+
+interface MemberDuesRecord {
+  id: string;
+  name: string;
+  phone: string;
+  roomNote?: string;
+  planName: string;
+  planType: "monthly" | "weekly" | "pay_per_meal";
+  cyclePricePaise?: number;
+  lastPaymentDate?: string;
+  lastPaymentAmountPaise?: number;
+  lastPaymentMethod?: PaymentMethod;
+  ledger: LedgerItem[];
+}
+
+const SEED_DUES_MEMBERS: MemberDuesRecord[] = [
+  {
+    id: "mem-1",
+    name: "Rahul Sharma",
+    phone: "9876543210",
+    roomNote: "Room 204, Green PG",
+    planName: "Monthly Flat",
+    planType: "monthly",
+    cyclePricePaise: 280000,
+    lastPaymentDate: "2026-11-15",
+    lastPaymentAmountPaise: 280000,
+    lastPaymentMethod: "upi",
+    ledger: [
+      {
+        id: "l-101",
+        membershipId: "mem-1",
+        type: "charge",
+        amountPaise: 280000,
+        date: "2026-11-01",
+        note: "November 2026 Monthly Subscription",
+        method: "system",
+      },
+      {
+        id: "l-102",
+        membershipId: "mem-1",
+        type: "payment",
+        amountPaise: 280000,
+        date: "2026-11-15",
+        note: "UPI Ref #4392810932",
+        method: "upi",
+      },
+    ],
+  },
+  {
+    id: "mem-2",
+    name: "Sneha Patel",
+    phone: "9876543211",
+    roomNote: "B-Block 102",
+    planName: "Pay-Per-Meal",
+    planType: "pay_per_meal",
+    lastPaymentDate: "2026-11-10",
+    lastPaymentAmountPaise: 100000,
+    lastPaymentMethod: "cash",
+    ledger: [
+      {
+        id: "l-201",
+        membershipId: "mem-2",
+        type: "charge",
+        amountPaise: 184000,
+        date: "2026-11-20",
+        note: "23 Meals Eaten in Nov (Half ₹60, Full ₹80)",
+        method: "system",
+      },
+      {
+        id: "l-202",
+        membershipId: "mem-2",
+        type: "payment",
+        amountPaise: 100000,
+        date: "2026-11-10",
+        note: "Cash payment to cook",
+        method: "cash",
+      },
+    ],
+  },
+  {
+    id: "mem-3",
+    name: "Amit Deshmukh",
+    phone: "9876543212",
+    roomNote: "Room 301, Sai Residency",
+    planName: "Monthly Flat",
+    planType: "monthly",
+    cyclePricePaise: 280000,
+    lastPaymentDate: "2026-10-30",
+    lastPaymentAmountPaise: 280000,
+    lastPaymentMethod: "upi",
+    ledger: [
+      {
+        id: "l-301",
+        membershipId: "mem-3",
+        type: "charge",
+        amountPaise: 280000,
+        date: "2026-11-01",
+        note: "November 2026 Monthly Subscription",
+        method: "system",
+      },
+      {
+        id: "l-302",
+        membershipId: "mem-3",
+        type: "credit",
+        amountPaise: 25000,
+        date: "2026-11-24",
+        note: "Early Skip Credits (5 verified skips @ ₹50)",
+        method: "system",
+      },
+    ],
+  },
+  {
+    id: "mem-4",
+    name: "Vikram Malhotra",
+    phone: "9876543214",
+    roomNote: "Wing C, Flat 12",
+    planName: "Weekly Flat",
+    planType: "weekly",
+    cyclePricePaise: 75000,
+    lastPaymentDate: "2026-11-20",
+    lastPaymentAmountPaise: 100000,
+    lastPaymentMethod: "upi",
+    ledger: [
+      {
+        id: "l-401",
+        membershipId: "mem-4",
+        type: "charge",
+        amountPaise: 75000,
+        date: "2026-11-19",
+        note: "Week 4 Subscription (19 Nov - 25 Nov)",
+        method: "system",
+      },
+      {
+        id: "l-402",
+        membershipId: "mem-4",
+        type: "payment",
+        amountPaise: 100000,
+        date: "2026-11-20",
+        note: "Advance payment via GPay",
+        method: "upi",
+      },
+    ],
+  },
+  {
+    id: "mem-5",
+    name: "Priya Nair",
+    phone: "9876543215",
+    roomNote: "Room 105",
+    planName: "Monthly Flat",
+    planType: "monthly",
+    cyclePricePaise: 280000,
+    lastPaymentDate: "2026-11-02",
+    lastPaymentAmountPaise: 280000,
+    lastPaymentMethod: "cash",
+    ledger: [
+      {
+        id: "l-501",
+        membershipId: "mem-5",
+        type: "charge",
+        amountPaise: 280000,
+        date: "2026-11-01",
+        note: "November 2026 Monthly Subscription",
+        method: "system",
+      },
+      {
+        id: "l-502",
+        membershipId: "mem-5",
+        type: "payment",
+        amountPaise: 280000,
+        date: "2026-11-02",
+        note: "Cash received in full",
+        method: "cash",
+      },
+      {
+        id: "l-503",
+        membershipId: "mem-5",
+        type: "charge",
+        amountPaise: 12000,
+        date: "2026-11-22",
+        note: "Sunday Special Chicken Dinner Opt-in",
+        method: "system",
+      },
+    ],
+  },
+];
+
+export default function OwnerDuesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0F5132]" />
+        </div>
+      }
+    >
+      <OwnerDuesContent />
+    </Suspense>
+  );
+}
+
+function OwnerDuesContent() {
+  const [members, setMembers] = useState<MemberDuesRecord[]>(SEED_DUES_MEMBERS);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterTab, setFilterTab] = useState<"all" | "overdue" | "clear" | "advance">("all");
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase
+      .from("memberships")
+      .select("id, status, join_note, plans(name, type, price_paise), profiles(full_name, phone)")
+      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
+      .then(async ({ data: mems }) => {
+        if (mems && mems.length > 0) {
+          const { data: allLedger } = await supabase
+            .from("ledger_entries")
+            .select("*");
+
+          const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
+            const memberLedger = ((allLedger as any[]) || [])
+              .filter((tx) => tx.membership_id === m.id)
+              .map((tx) => ({
+                id: tx.id,
+                membershipId: tx.membership_id,
+                type: tx.type,
+                amountPaise: tx.amount_paise,
+                date: tx.date,
+                note: tx.note || "",
+                method: tx.method,
+                createdAt: tx.created_at,
+              }));
+
+            const lastPay = memberLedger.find((l) => l.type === "payment");
+
+            return {
+              id: m.id,
+              name: m.profiles?.full_name || "Student Member",
+              phone: m.profiles?.phone || "9876543210",
+              roomNote: m.join_note || undefined,
+              planName: m.plans?.name || "Pay As You Eat",
+              planType: (m.plans?.type as any) || "monthly",
+              cyclePricePaise: m.plans?.price_paise || 280000,
+              lastPaymentDate: lastPay?.date,
+              lastPaymentAmountPaise: lastPay?.amountPaise,
+              lastPaymentMethod: lastPay?.method,
+              ledger: memberLedger.length > 0 ? memberLedger : (SEED_DUES_MEMBERS[0]?.ledger || []),
+            };
+          });
+
+          if (liveDues.length > 0) setMembers(liveDues);
+        }
+      });
+  }, []);
+
+  // Record Payment Modal State
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [selectedMemberForPayment, setSelectedMemberForPayment] = useState<MemberDuesRecord | null>(null);
+  const [paymentAmountRupees, setPaymentAmountRupees] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
+  const [paymentDate, setPaymentDate] = useState("2026-11-26");
+  const [paymentNote, setPaymentNote] = useState("");
+
+  // Ledger Detail Drawer State
+  const [isLedgerDrawerOpen, setIsLedgerDrawerOpen] = useState(false);
+  const [selectedMemberForLedger, setSelectedMemberForLedger] = useState<MemberDuesRecord | null>(null);
+
+  // WhatsApp Reminder Drawer State
+  const [isWaDrawerOpen, setIsWaDrawerOpen] = useState(false);
+  const [selectedMemberForWa, setSelectedMemberForWa] = useState<MemberDuesRecord | null>(null);
+  const [copiedToast, setCopiedToast] = useState(false);
+  const [actionSuccessToast, setActionSuccessToast] = useState<string | null>(null);
+
+  // Compute balance for each member
+  const enrichedMembers = useMemo(() => {
+    return members.map((m) => {
+      const balanceInfo = calculateKhataBalance(m.ledger);
+      return {
+        ...m,
+        balanceInfo,
+      };
+    });
+  }, [members]);
+
+  // Top 3 KPIs
+  const kpis = useMemo(() => {
+    let totalBilled = 0;
+    let totalCollected = 0;
+    let totalPendingDues = 0;
+
+    for (const m of enrichedMembers) {
+      totalBilled += m.balanceInfo.totalChargesPaise;
+      totalCollected += m.balanceInfo.totalPaymentsPaise;
+      if (m.balanceInfo.balancePaise > 0) {
+        totalPendingDues += m.balanceInfo.balancePaise;
+      }
+    }
+
+    return {
+      totalBilled,
+      totalCollected,
+      totalPendingDues,
+    };
+  }, [enrichedMembers]);
+
+  // Filtered members
+  const filteredMembers = useMemo(() => {
+    return enrichedMembers.filter((m) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchesQuery =
+        !q ||
+        m.name.toLowerCase().includes(q) ||
+        m.phone.includes(q) ||
+        (m.roomNote && m.roomNote.toLowerCase().includes(q));
+
+      if (!matchesQuery) return false;
+
+      if (filterTab === "overdue") return m.balanceInfo.isDue;
+      if (filterTab === "clear") return m.balanceInfo.isClear;
+      if (filterTab === "advance") return m.balanceInfo.isAdvance;
+      return true;
+    });
+  }, [enrichedMembers, searchQuery, filterTab]);
+
+  // Handle Export CSV
+  const handleExportCsv = () => {
+    const exportRows = enrichedMembers.map((m) => ({
+      name: m.name,
+      phone: m.phone,
+      planName: m.planName,
+      balancePaise: m.balanceInfo.balancePaise,
+      status: m.balanceInfo.isDue
+        ? "Due"
+        : m.balanceInfo.isAdvance
+        ? "Advance"
+        : "Clear",
+      lastPaymentDate: m.lastPaymentDate,
+      note: m.roomNote,
+    }));
+
+    const csvContent = generateDuesCsv(exportRows);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `MessKhata_Dues_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Open Record Payment Modal
+  const openPaymentModal = (member: MemberDuesRecord) => {
+    const balanceInfo = calculateKhataBalance(member.ledger);
+    setSelectedMemberForPayment(member);
+    setPaymentAmountRupees(
+      balanceInfo.balancePaise > 0
+        ? (balanceInfo.balancePaise / 100).toString()
+        : ""
+    );
+    setPaymentMethod("upi");
+    setPaymentDate("2026-11-26");
+    setPaymentNote("");
+    setIsPaymentModalOpen(true);
+  };
+
+  // Submit Payment Record
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMemberForPayment) return;
+
+    const amountPaise = rupeesToPaise(paymentAmountRupees);
+    if (amountPaise <= 0) return;
+
+    const newLedgerEntry: LedgerItem = {
+      id: `pay-${Date.now()}`,
+      membershipId: selectedMemberForPayment.id,
+      type: "payment",
+      amountPaise,
+      date: paymentDate,
+      note: paymentNote.trim() || `Payment via ${paymentMethod.toUpperCase()}`,
+      method: paymentMethod,
+      createdAt: new Date().toISOString(),
+    };
+
+    setMembers((prev) =>
+      prev.map((m) => {
+        if (m.id === selectedMemberForPayment.id) {
+          return {
+            ...m,
+            lastPaymentDate: paymentDate,
+            lastPaymentAmountPaise: amountPaise,
+            lastPaymentMethod: paymentMethod,
+            ledger: [...m.ledger, newLedgerEntry],
+          };
+        }
+        return m;
+      })
+    );
+
+    setIsPaymentModalOpen(false);
+    setActionSuccessToast(`Recorded ${formatPaise(amountPaise)} for ${selectedMemberForPayment.name}`);
+    setTimeout(() => setActionSuccessToast(null), 4000);
+
+    // Persist immutable ledger entry
+    await recordPaymentAction({
+      membershipId: selectedMemberForPayment.id === "mem-1" ? "a4000000-0000-0000-0000-000000000001" : selectedMemberForPayment.id,
+      amountPaise,
+      method: paymentMethod,
+      date: paymentDate,
+      note: paymentNote.trim() || `Owner dues collection for ${selectedMemberForPayment.name}`,
+    });
+  };
+
+  // Open WhatsApp Reminder Drawer
+  const openWhatsAppDrawer = (member: MemberDuesRecord) => {
+    setSelectedMemberForWa(member);
+    setIsWaDrawerOpen(true);
+  };
+
+  // Open Ledger Drawer
+  const openLedgerDrawer = (member: MemberDuesRecord) => {
+    setSelectedMemberForLedger(member);
+    setIsLedgerDrawerOpen(true);
+  };
+
+  return (
+    <AppShell role="owner" activeTab="dues">
+      <div className="space-y-6">
+        {/* Toast Notification */}
+        {actionSuccessToast && (
+          <div className="fixed top-4 right-4 z-50 bg-[#0F5132] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+            <CheckCircle2 className="w-5 h-5 text-[#A7F3D0]" />
+            <span className="text-sm font-semibold">{actionSuccessToast}</span>
+          </div>
+        )}
+
+        {/* Header with Title and CSV Export */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-[#101828] tracking-tight">
+              Khata & Dues
+            </h1>
+            <p className="text-sm text-[#475467] mt-0.5">
+              Track collections, record cash/UPI payments, and send polite WhatsApp reminders
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExportCsv}
+            leftIcon={<Download className="w-4 h-4 text-[#0F5132]" />}
+            className="self-start sm:self-auto border-[#D0D5DD] text-[#344054] font-bold hover:bg-[#F2F4F7]"
+          >
+            Export Dues CSV
+          </Button>
+        </div>
+
+        {/* Top 3 KPI Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Total Billed */}
+          <Card className="p-4 border-[#E4E7EC] bg-white shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#475467]">
+                Total Billed (Nov)
+              </span>
+              <Receipt className="w-4 h-4 text-[#667085]" />
+            </div>
+            <div className="mt-2 text-2xl font-black font-numeric text-[#101828]">
+              {formatPaise(kpis.totalBilled)}
+            </div>
+            <div className="text-xs text-[#667085] mt-0.5">
+              Across {enrichedMembers.length} active students
+            </div>
+          </Card>
+
+          {/* Collected */}
+          <Card className="p-4 border-[#A7F3D0] bg-[#ECFDF3]/40 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#0F5132]">
+                Total Collected
+              </span>
+              <CheckCircle2 className="w-4 h-4 text-[#0F5132]" />
+            </div>
+            <div className="mt-2 text-2xl font-black font-numeric text-[#0F5132]">
+              {formatPaise(kpis.totalCollected)}
+            </div>
+            <div className="text-xs text-[#065F46] mt-0.5">
+              Verified Cash & UPI payments
+            </div>
+          </Card>
+
+          {/* Pending Dues */}
+          <Card className="p-4 border-[#FEDF89] bg-[#FFFAEB]/60 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
+                Pending Dues
+              </span>
+              <AlertCircle className="w-4 h-4 text-[#B45309]" />
+            </div>
+            <div className="mt-2 text-2xl font-black font-numeric text-[#B45309]">
+              {formatPaise(kpis.totalPendingDues)}
+            </div>
+            <div className="text-xs text-[#92400E] mt-0.5">
+              Awaiting student settlement
+            </div>
+          </Card>
+        </div>
+
+        {/* Search & Filter Strip */}
+        <div className="space-y-3">
+          <Input
+            placeholder="Search by student name, phone, or room..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            leftIcon={<Search className="w-4 h-4 text-[#98A2B3]" />}
+            className="w-full bg-white"
+          />
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setFilterTab("all")}
+              className={`px-3 py-1.5 rounded-full border transition-all ${
+                filterTab === "all"
+                  ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                  : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+              }`}
+            >
+              All ({enrichedMembers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab("overdue")}
+              className={`px-3 py-1.5 rounded-full border transition-all ${
+                filterTab === "overdue"
+                  ? "bg-[#B45309] text-white border-[#B45309] shadow-xs"
+                  : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+              }`}
+            >
+              Pending Dues ({enrichedMembers.filter((m) => m.balanceInfo.isDue).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab("clear")}
+              className={`px-3 py-1.5 rounded-full border transition-all ${
+                filterTab === "clear"
+                  ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                  : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+              }`}
+            >
+              Clear / Settled ({enrichedMembers.filter((m) => m.balanceInfo.isClear).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterTab("advance")}
+              className={`px-3 py-1.5 rounded-full border transition-all ${
+                filterTab === "advance"
+                  ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                  : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+              }`}
+            >
+              In Advance ({enrichedMembers.filter((m) => m.balanceInfo.isAdvance).length})
+            </button>
+          </div>
+        </div>
+
+        {/* Member Khata Cards List */}
+        <div className="space-y-3">
+          {filteredMembers.length === 0 ? (
+            <Card className="p-8 text-center bg-white border-[#E4E7EC]">
+              <FileText className="w-10 h-10 text-[#98A2B3] mx-auto mb-2" />
+              <p className="text-sm font-bold text-[#101828]">No member khata records found</p>
+              <p className="text-xs text-[#667085] mt-1">Try clearing your search query or filter tab.</p>
+            </Card>
+          ) : (
+            filteredMembers.map((member) => {
+              const { balanceInfo } = member;
+
+              return (
+                <Card
+                  key={member.id}
+                  className="p-4 border-[#E4E7EC] bg-white shadow-xs hover:border-[#D0D5DD] transition-all"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    {/* Member Details */}
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-[#101828] text-base">
+                          {member.name}
+                        </span>
+                        <Badge variant="neutral" size="sm" className="text-xs">
+                          {member.planName}
+                        </Badge>
+                      </div>
+
+                      <div className="text-xs text-[#667085] mt-1 space-x-2">
+                        <span>{member.phone}</span>
+                        {member.roomNote && (
+                          <>
+                            <span>•</span>
+                            <span className="text-[#344054] font-medium">{member.roomNote}</span>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Last Payment Indicator */}
+                      <div className="text-xs text-[#667085] mt-2 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#98A2B3]" />
+                        {member.lastPaymentDate ? (
+                          <span>
+                            Last paid{" "}
+                            <strong className="text-[#344054]">
+                              {formatPaise(member.lastPaymentAmountPaise || 0)}
+                            </strong>{" "}
+                            on {member.lastPaymentDate} ({member.lastPaymentMethod?.toUpperCase()})
+                          </span>
+                        ) : (
+                          <span className="text-[#98A2B3]">No payments recorded yet</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Balance Due Display */}
+                    <div className="text-right flex-shrink-0">
+                      <div
+                        className={`text-xl font-black font-numeric tracking-tight ${
+                          balanceInfo.isDue
+                            ? "text-[#B45309]"
+                            : balanceInfo.isAdvance
+                            ? "text-[#0F5132]"
+                            : "text-[#667085]"
+                        }`}
+                      >
+                        {balanceInfo.isDue
+                          ? formatPaise(balanceInfo.balancePaise)
+                          : balanceInfo.isAdvance
+                          ? `-${formatPaise(Math.abs(balanceInfo.balancePaise))}`
+                          : "₹0"}
+                      </div>
+                      <div className="text-xs font-bold uppercase tracking-wider mt-0.5">
+                        {balanceInfo.isDue ? (
+                          <span className="text-[#B45309]">Due</span>
+                        ) : balanceInfo.isAdvance ? (
+                          <span className="text-[#0F5132]">In Advance</span>
+                        ) : (
+                          <span className="text-[#667085]">Settled</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons Strip */}
+                  <div className="mt-4 pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2 flex-wrap">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openLedgerDrawer(member)}
+                      leftIcon={<FileText className="w-3.5 h-3.5 text-[#667085]" />}
+                      className="text-xs font-bold text-[#475467] hover:bg-[#F2F4F7]"
+                    >
+                      View Passbook
+                    </Button>
+
+                    <div className="flex items-center gap-2">
+                      {/* WhatsApp Reminder (enabled if due) */}
+                      {balanceInfo.isDue && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openWhatsAppDrawer(member)}
+                          leftIcon={<Send className="w-3.5 h-3.5 text-[#0F5132]" />}
+                          className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3]"
+                        >
+                          WhatsApp
+                        </Button>
+                      )}
+
+                      {/* Record Payment Button */}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => openPaymentModal(member)}
+                        leftIcon={<PlusCircle className="w-3.5 h-3.5" />}
+                        className="text-xs font-bold bg-[#0F5132] hover:bg-[#0B3D26] text-white"
+                      >
+                        Record Payment
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
+
+        {/* 1. RECORD PAYMENT BOTTOMSHEET MODAL */}
+        <BottomSheet
+          isOpen={isPaymentModalOpen}
+          onClose={() => setIsPaymentModalOpen(false)}
+          title="Record Payment"
+        >
+          {selectedMemberForPayment && (
+            <form onSubmit={handleRecordPayment} className="space-y-4">
+              <div className="p-3 bg-[#F9FAFB] rounded-lg border border-[#EAECF0] flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-[#101828] text-sm">
+                    {selectedMemberForPayment.name}
+                  </div>
+                  <div className="text-xs text-[#667085]">
+                    {selectedMemberForPayment.planName}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-[#667085]">Current Balance</div>
+                  <div className="text-sm font-black font-numeric text-[#B45309]">
+                    {calculateKhataBalance(selectedMemberForPayment.ledger).formattedBalance} Due
+                  </div>
+                </div>
+              </div>
+
+              {/* Amount Input */}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1">
+                  Amount Received (₹) <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-[#667085]">
+                    ₹
+                  </span>
+                  <Input
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 2800"
+                    value={paymentAmountRupees}
+                    onChange={(e) => setPaymentAmountRupees(e.target.value)}
+                    className="pl-8 text-lg font-bold font-numeric"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Payment Method Pills */}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1">
+                  Payment Mode
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["upi", "cash", "other"] as PaymentMethod[]).map((method) => {
+                    const isSelected = paymentMethod === method;
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPaymentMethod(method)}
+                        className={`py-2 px-3 text-xs font-bold rounded-lg border text-center uppercase tracking-wider transition-all ${
+                          isSelected
+                            ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                            : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                        }`}
+                      >
+                        {method === "upi" ? "UPI / GPay" : method}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Date Input */}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1">
+                  Payment Date
+                </label>
+                <Input
+                  type="date"
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className="font-numeric"
+                  required
+                />
+              </div>
+
+              {/* Note / Reference Input */}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1">
+                  Note / Reference (Optional)
+                </label>
+                <Input
+                  type="text"
+                  placeholder="e.g. GPay UPI Ref 92837482, or Cash collected by cook"
+                  value={paymentNote}
+                  onChange={(e) => setPaymentNote(e.target.value)}
+                />
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setIsPaymentModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="bg-[#0F5132] hover:bg-[#0B3D26] text-white font-bold"
+                >
+                  Save Payment Entry
+                </Button>
+              </div>
+            </form>
+          )}
+        </BottomSheet>
+
+        {/* 2. WHATSAPP REMINDER DRAWER */}
+        <BottomSheet
+          isOpen={isWaDrawerOpen}
+          onClose={() => setIsWaDrawerOpen(false)}
+          title="Send WhatsApp Reminder"
+        >
+          {selectedMemberForWa && (
+            <div className="space-y-4">
+              <div className="text-xs text-[#475467]">
+                Preview message before sending to{" "}
+                <strong className="text-[#101828]">{selectedMemberForWa.name}</strong> ({selectedMemberForWa.phone}):
+              </div>
+
+              {/* Preview Bubble */}
+              {(() => {
+                const bal = calculateKhataBalance(selectedMemberForWa.ledger);
+                const reminder = formatWhatsAppReminderMessage({
+                  customerName: selectedMemberForWa.name,
+                  phone: selectedMemberForWa.phone,
+                  messName: "Annapurna Mess",
+                  balancePaise: bal.balancePaise,
+                  upiId: "annapurna@okaxis",
+                  cycleMonth: "November 2026",
+                });
+
+                return (
+                  <>
+                    <div className="p-3.5 bg-[#ECFDF3] rounded-xl border border-[#A7F3D0] text-xs font-mono text-[#0F5132] whitespace-pre-wrap leading-relaxed">
+                      {reminder.rawMessage}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          navigator.clipboard.writeText(reminder.rawMessage);
+                          setCopiedToast(true);
+                          setTimeout(() => setCopiedToast(false), 2500);
+                        }}
+                        leftIcon={<Copy className="w-4 h-4 text-[#344054]" />}
+                        className="flex-1 font-bold text-xs"
+                      >
+                        {copiedToast ? "Copied to Clipboard!" : "Copy Text"}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => {
+                          window.open(reminder.waLink, "_blank");
+                          setIsWaDrawerOpen(false);
+                        }}
+                        leftIcon={<Send className="w-4 h-4" />}
+                        className="flex-1 font-bold text-xs bg-[#0F5132] hover:bg-[#0B3D26] text-white"
+                      >
+                        Open WhatsApp
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          )}
+        </BottomSheet>
+
+        {/* 3. MEMBER LEDGER PASSBOOK DRAWER */}
+        <BottomSheet
+          isOpen={isLedgerDrawerOpen}
+          onClose={() => setIsLedgerDrawerOpen(false)}
+          title="Member Khata Audit"
+        >
+          {selectedMemberForLedger && (
+            <div className="space-y-4">
+              {/* Member Summary Header */}
+              <div className="p-3 bg-[#F9FAFB] rounded-xl border border-[#EAECF0] flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-[#101828] text-sm">
+                    {selectedMemberForLedger.name}
+                  </h3>
+                  <p className="text-xs text-[#667085]">
+                    {selectedMemberForLedger.phone} • {selectedMemberForLedger.planName}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="text-xs text-[#667085]">Balance Due</div>
+                  <div className="text-base font-black font-numeric text-[#B45309]">
+                    {calculateKhataBalance(selectedMemberForLedger.ledger).formattedBalance}
+                  </div>
+                </div>
+              </div>
+
+              {/* Ledger Entries List */}
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-[#344054] uppercase tracking-wider">
+                  Transaction Audit Trail
+                </span>
+
+                <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl bg-white overflow-hidden">
+                  {selectedMemberForLedger.ledger.map((entry) => {
+                    const isCreditOrPayment =
+                      entry.type === "payment" || entry.type === "credit";
+
+                    return (
+                      <div key={entry.id} className="p-3 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant={
+                                entry.type === "payment"
+                                  ? "emerald"
+                                  : entry.type === "credit"
+                                  ? "blue"
+                                  : "amber"
+                              }
+                              size="sm"
+                              className="uppercase tracking-wider font-bold text-[10px]"
+                            >
+                              {entry.type}
+                            </Badge>
+                            <span className="font-numeric text-[#667085]">{entry.date}</span>
+                          </div>
+                          <div className="text-[#344054] font-medium mt-1">
+                            {entry.note || `Entry (${entry.type})`}
+                          </div>
+                        </div>
+
+                        <div className="text-right flex-shrink-0">
+                          <div
+                            className={`font-black font-numeric text-sm ${
+                              isCreditOrPayment ? "text-[#0F5132]" : "text-[#B45309]"
+                            }`}
+                          >
+                            {isCreditOrPayment ? "-" : "+"}
+                            {formatPaise(entry.amountPaise)}
+                          </div>
+                          {entry.method && (
+                            <span className="text-[10px] text-[#98A2B3] uppercase">
+                              via {entry.method}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Close Button */}
+              <div className="pt-2">
+                <Button
+                  variant="secondary"
+                  className="w-full font-bold text-xs"
+                  onClick={() => setIsLedgerDrawerOpen(false)}
+                >
+                  Close Passbook
+                </Button>
+              </div>
+            </div>
+          )}
+        </BottomSheet>
+      </div>
+    </AppShell>
+  );
+}

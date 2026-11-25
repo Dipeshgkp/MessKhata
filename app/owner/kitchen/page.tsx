@@ -1,0 +1,781 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, Suspense } from "react";
+import Link from "next/link";
+import {
+  ChefHat,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Search,
+  Plus,
+  Share2,
+  RotateCcw,
+  Users,
+  IndianRupee,
+  UtensilsCrossed,
+  Printer,
+  FileText,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  ShieldCheck,
+  Edit2,
+  CalendarDays,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { OwnerSetupChecklist } from "@/components/owner/OwnerSetupChecklist";
+import { CookSlipModal } from "@/components/owner/CookSlipModal";
+import { WalkInModal } from "@/components/owner/WalkInModal";
+import { OverrideModal } from "@/components/owner/OverrideModal";
+import { formatPaise } from "@/lib/domain/currency";
+import { getMealCutoffStatus } from "@/lib/domain/cutoff";
+import {
+  KitchenMealRecord,
+  calculateKitchenKPIs,
+  KitchenHeadcountKPIs,
+} from "@/lib/domain/kitchen";
+import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import {
+  recordKitchenOverrideAction,
+  recordWalkInMealAction,
+} from "@/app/actions/ownerActions";
+
+// Sample initial kitchen attendance records
+const SEED_KITCHEN_MEALS: KitchenMealRecord[] = [
+  {
+    id: "km-1",
+    name: "Rahul Sharma",
+    phone: "+91 98765 43210",
+    portion: "FULL",
+    isSpecial: true,
+    status: "expected",
+    pricePaise: 12000, // ₹120 Chicken special
+  },
+  {
+    id: "km-2",
+    name: "Amit Verma",
+    phone: "+91 97654 32109",
+    portion: "HALF",
+    isSpecial: false,
+    status: "expected",
+    pricePaise: 6000,
+  },
+  {
+    id: "km-3",
+    name: "Vikram Joshi",
+    phone: "+91 98234 56789",
+    portion: "FULL",
+    isSpecial: true,
+    status: "eaten",
+    pricePaise: 12000,
+  },
+  {
+    id: "km-4",
+    name: "Sneha Kulkarni",
+    phone: "+91 99887 65432",
+    portion: "HALF",
+    isSpecial: false,
+    status: "skipped",
+    pricePaise: 0,
+    overrideNote: "Skipped before 5:30 PM cutoff",
+  },
+  {
+    id: "km-5",
+    name: "Pratik Deshpande",
+    phone: "+91 98112 23344",
+    portion: "FULL",
+    isSpecial: false,
+    status: "expected",
+    pricePaise: 8000,
+  },
+  {
+    id: "km-6",
+    name: "Aditya Nair",
+    phone: "+91 98334 45566",
+    portion: "FULL",
+    isSpecial: false,
+    status: "expected",
+    pricePaise: 8000,
+  },
+  {
+    id: "km-7",
+    name: "Pooja Patil",
+    phone: "+91 98445 56677",
+    portion: "HALF",
+    isSpecial: false,
+    status: "eaten",
+    pricePaise: 6000,
+  },
+  {
+    id: "km-8",
+    name: "Walk-in Guest (Cash)",
+    phone: "Walk-in",
+    portion: "FULL",
+    isSpecial: false,
+    status: "eaten",
+    pricePaise: 8000,
+    isWalkIn: true,
+  },
+];
+
+function KitchenDashboardContent() {
+  // Date & Slot state
+  const [selectedDate, setSelectedDate] = useState("Today, 26 Nov 2026");
+  const [selectedSlot, setSelectedSlot] = useState<"Morning" | "Lunch" | "Dinner">("Dinner");
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => {
+    setIsMounted(true);
+
+    // Supabase Realtime channel subscription for meal_entries
+    const supabase = createClient();
+    const channel = supabase
+      .channel("realtime-kitchen-meal-entries")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "meal_entries",
+        },
+        (payload: any) => {
+          if (payload.eventType === "UPDATE" && payload.new) {
+            const updated = payload.new as {
+              id: string;
+              status: "expected" | "eaten" | "skipped" | "no_show";
+              override_note?: string;
+            };
+            setMeals((prev) =>
+              prev.map((m) =>
+                m.id === updated.id
+                  ? {
+                      ...m,
+                      status: updated.status,
+                      overrideNote: updated.override_note || m.overrideNote,
+                    }
+                  : m
+              )
+            );
+          }
+        }
+      )
+      .subscribe();
+
+    // Fetch live kitchen attendance records from Supabase
+    supabase
+      .from("meal_entries")
+      .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
+      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
+      .limit(30)
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
+            id: entry.id,
+            name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
+            phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
+            portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
+            isSpecial: entry.price_paise_snapshot > 8000,
+            status: entry.status || "expected",
+            pricePaise: entry.price_paise_snapshot || 8000,
+            overrideNote: entry.override_note || undefined,
+          }));
+          setMeals(liveMeals);
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const cutoffTime24h = selectedSlot === "Lunch" ? "10:30" : "19:30";
+  const cutoffStatus = getMealCutoffStatus(
+    cutoffTime24h,
+    isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")
+  );
+
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "eating" | "skipped" | "pending">("all");
+
+  // Attendance Records state
+  const [meals, setMeals] = useState<KitchenMealRecord[]>(SEED_KITCHEN_MEALS);
+
+  // Bulk Action Undo state
+  const [undoToastVisible, setUndoToastVisible] = useState(false);
+  const [previousMealsState, setPreviousMealsState] = useState<KitchenMealRecord[] | null>(null);
+  const [undoCountdown, setUndoCountdown] = useState(5);
+
+  // Modals state
+  const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
+  const [isCookSlipModalOpen, setIsCookSlipModalOpen] = useState(false);
+  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
+  const [selectedMemberForOverride, setSelectedMemberForOverride] = useState<KitchenMealRecord | null>(null);
+
+  // 1-Tap Toggle: Mark Eaten
+  const handleToggleEaten = (id: string) => {
+    setMeals((prev) =>
+      prev.map((m) => {
+        if (m.id === id) {
+          const nextStatus = m.status === "eaten" ? "expected" : "eaten";
+          return { ...m, status: nextStatus };
+        }
+        return m;
+      })
+    );
+  };
+
+  // 1-Tap Mark No-Show
+  const handleMarkNoShow = (id: string) => {
+    setMeals((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, status: "no_show" } : m))
+    );
+  };
+
+  // Bulk Action: Mark All Expected as Eaten
+  const handleBulkMarkEaten = () => {
+    setPreviousMealsState([...meals]);
+    setMeals((prev) =>
+      prev.map((m) => (m.status === "expected" ? { ...m, status: "eaten" } : m))
+    );
+    setUndoToastVisible(true);
+    setUndoCountdown(5);
+
+    const timer = setInterval(() => {
+      setUndoCountdown((c) => {
+        if (c <= 1) {
+          clearInterval(timer);
+          setUndoToastVisible(false);
+          return 0;
+        }
+        return c - 1;
+      });
+    }, 1000);
+  };
+
+  const handleUndoBulkAction = () => {
+    if (previousMealsState) {
+      setMeals(previousMealsState);
+      setPreviousMealsState(null);
+      setUndoToastVisible(false);
+    }
+  };
+
+  // Add Walk-in Guest
+  const handleAddWalkIn = async (guest: {
+    name: string;
+    portion: "HALF" | "FULL" | "CUSTOM";
+    pricePaise: number;
+    paymentMode: "cash" | "upi";
+  }) => {
+    const newGuest: KitchenMealRecord = {
+      id: `walkin-${Date.now()}`,
+      name: guest.name,
+      phone: "Walk-in Guest",
+      portion: guest.portion,
+      isSpecial: false,
+      status: "eaten",
+      pricePaise: guest.pricePaise,
+      isWalkIn: true,
+      overrideNote: `Paid via ${guest.paymentMode.toUpperCase()}`,
+    };
+    setMeals((prev) => [newGuest, ...prev]);
+
+    // Persist to Supabase
+    await recordWalkInMealAction({
+      guestName: guest.name,
+      portion: guest.portion === "HALF" ? "HALF" : "FULL",
+      pricePaise: guest.pricePaise,
+      paymentMode: guest.paymentMode,
+    });
+  };
+
+  // Post-Cutoff Override Handler (With Mandatory DB Audit Note)
+  const handleSaveOverride = async (params: {
+    mealId: string;
+    newStatus: "expected" | "eaten" | "skipped" | "no_show";
+    overrideNote: string;
+  }) => {
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === params.mealId
+          ? {
+              ...m,
+              status: params.newStatus,
+              overrideNote: params.overrideNote,
+            }
+          : m
+      )
+    );
+
+    // Persist override to Supabase audit record
+    await recordKitchenOverrideAction({
+      mealId: params.mealId,
+      newStatus: params.newStatus,
+      overrideNote: params.overrideNote,
+    });
+  };
+
+  // Calculated Headcount KPIs
+  const kpis: KitchenHeadcountKPIs = useMemo(() => {
+    return calculateKitchenKPIs(meals);
+  }, [meals]);
+
+  // Filtered members list
+  const filteredMeals = meals.filter((m) => {
+    const matchesFilter =
+      activeFilter === "all"
+        ? true
+        : activeFilter === "eating"
+        ? m.status === "expected" || m.status === "eaten"
+        : activeFilter === "pending"
+        ? m.status === "expected"
+        : m.status === "skipped";
+
+    const query = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !query ||
+      m.name.toLowerCase().includes(query) ||
+      (m.phone ? m.phone.includes(query) : false);
+
+    return matchesFilter && matchesQuery;
+  });
+
+  return (
+    <AppShell
+      role="owner"
+      activeTab="kitchen"
+      messName="Annapurna Tiffin & Mess"
+      messCode="ANNAP1"
+      userName="Ramesh Patil"
+    >
+      <div className="space-y-4 max-w-lg mx-auto w-full pb-24">
+        {/* ======================================================= */}
+        {/* 1. STICKY DATE & SLOT CONTROLS BAR                      */}
+        {/* ======================================================= */}
+        <div className="sticky top-14 md:top-0 z-30 bg-white/95 backdrop-blur-md -mx-3 sm:-mx-6 px-3 sm:px-6 py-2.5 border-b border-[#E4E7EC] shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            {/* Date Switcher */}
+            <div className="flex items-center gap-1 bg-[#F2F4F7] p-1 rounded-lg border border-[#E4E7EC]">
+              <button
+                type="button"
+                onClick={() => setSelectedDate("Yesterday, 25 Nov 2026")}
+                className="p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+                title="Yesterday"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-bold text-[#101828] px-2 select-none">
+                {selectedDate}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedDate("Tomorrow, 27 Nov 2026")}
+                className="p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+                title="Tomorrow"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Share Cook Slip Button */}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsCookSlipModalOpen(true)}
+              leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
+              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3]"
+            >
+              Cook Slip
+            </Button>
+          </div>
+
+          {/* Slot Tabs (Morning | Lunch | Dinner) */}
+          <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAECF0] rounded-lg mt-2 border border-[#D0D5DD]/70 text-xs font-bold">
+            {(["Morning", "Lunch", "Dinner"] as const).map((slot) => {
+              const isSelected = selectedSlot === slot;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => setSelectedSlot(slot)}
+                  className={cn(
+                    "py-1.5 rounded-md transition-all text-center touch-target select-none",
+                    isSelected
+                      ? "bg-white text-[#0F5132] shadow-xs"
+                      : "text-[#475467] hover:text-[#101828]"
+                  )}
+                >
+                  {slot}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Cutoff Status Indicator */}
+        <div className="flex items-center justify-between" suppressHydrationWarning>
+          <Badge
+            variant={cutoffStatus.isPassed ? "amber" : "emerald"}
+            size="md"
+            dot
+            className="font-numeric"
+            suppressHydrationWarning
+          >
+            {cutoffStatus.isPassed
+              ? "Final Count • Cutoff Passed"
+              : `${cutoffStatus.formattedRemaining} • Live Headcount`}
+          </Badge>
+
+          <span className="text-xs text-[#667085] font-numeric" suppressHydrationWarning>
+            Cutoff: {cutoffStatus.formattedCutoffTime}
+          </span>
+        </div>
+
+        {/* Owner Onboarding Setup Checklist Card */}
+        <OwnerSetupChecklist />
+
+        {/* ======================================================= */}
+        {/* 2. 2X2 HIGH-CONTRAST HEADCOUNT KPI GRID                 */}
+        {/* Bold tabular numerals for instant kitchen visibility    */}
+        {/* ======================================================= */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* KPI 1: TOTAL PLATES TO COOK */}
+          <div className="p-4 rounded-xl bg-[#0F5132] text-white shadow-sm flex flex-col justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#A7F3D0]">
+              Total Plates to Cook
+            </span>
+            <div className="text-3xl sm:text-4xl font-black font-numeric mt-1 tracking-tight">
+              {kpis.totalPlatesToCook}
+            </div>
+            <span className="text-[10px] text-white/80 font-numeric mt-1">
+              {kpis.eatenPlates} marked eaten so far
+            </span>
+          </div>
+
+          {/* KPI 2: FULL PLATES */}
+          <div className="p-4 rounded-xl bg-white border border-[#E4E7EC] shadow-xs flex flex-col justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
+              Full Thalis
+            </span>
+            <div className="text-3xl sm:text-4xl font-black font-numeric text-[#101828] mt-1 tracking-tight">
+              {kpis.fullPlates}
+            </div>
+            <span className="text-[10px] text-[#0F5132] font-bold font-numeric mt-1">
+              3 Rotis + Full Bowl
+            </span>
+          </div>
+
+          {/* KPI 3: HALF PLATES */}
+          <div className="p-4 rounded-xl bg-white border border-[#E4E7EC] shadow-xs flex flex-col justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
+              Half Thalis
+            </span>
+            <div className="text-3xl sm:text-4xl font-black font-numeric text-[#101828] mt-1 tracking-tight">
+              {kpis.halfPlates}
+            </div>
+            <span className="text-[10px] text-[#475467] font-medium font-numeric mt-1">
+              2 Rotis + Medium Bowl
+            </span>
+          </div>
+
+          {/* KPI 4: SPECIALS / SKIPPED */}
+          <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] shadow-xs flex flex-col justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
+              Specials / Skips
+            </span>
+            <div className="text-2xl sm:text-3xl font-black font-numeric text-[#B45309] mt-1 tracking-tight">
+              {kpis.specialOptIns} Special
+            </div>
+            <span className="text-[10px] text-[#B45309] font-bold font-numeric mt-1">
+              {kpis.skippedPlates} Skipped (₹0)
+            </span>
+          </div>
+        </div>
+
+        {/* 5-Second Undo Bulk Action Banner */}
+        {undoToastVisible && (
+          <div className="p-3 bg-[#101828] text-white rounded-xl flex items-center justify-between text-xs shadow-lg animate-in slide-in-from-top">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#A7F3D0]" />
+              <span>Marked all expected as eaten ({undoCountdown}s)</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleUndoBulkAction}
+              className="h-7 px-2.5 text-xs font-bold text-[#101828] bg-white hover:bg-[#F2F4F7]"
+              leftIcon={<RotateCcw className="w-3 h-3" />}
+            >
+              Undo
+            </Button>
+          </div>
+        )}
+
+        {/* ======================================================= */}
+        {/* 3. SEARCH & FILTER PILLS                                */}
+        {/* ======================================================= */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <Input
+                placeholder="Search member by name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                leftIcon={<Search className="w-4 h-4 text-[#667085]" />}
+              />
+            </div>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setIsWalkInModalOpen(true)}
+              leftIcon={<Plus className="w-4 h-4" />}
+              className="shrink-0"
+            >
+              + Walk-in
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
+            {(
+              [
+                { id: "all", label: "All Members" },
+                { id: "pending", label: "Pending Mark" },
+                { id: "eating", label: "All Eating" },
+                { id: "skipped", label: "Skipped" },
+              ] as const
+            ).map((filter) => {
+              const isSelected = activeFilter === filter.id;
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => setActiveFilter(filter.id)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg border whitespace-nowrap transition-colors touch-target",
+                    isSelected
+                      ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                      : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]"
+                  )}
+                >
+                  {filter.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ======================================================= */}
+        {/* 4. LIVE MEMBER ROWS (48px Touch Targets)                */}
+        {/* Fast one-handed operation                               */}
+        {/* ======================================================= */}
+        <div className="space-y-2.5">
+          {filteredMeals.length === 0 ? (
+            <Card className="p-8 text-center text-xs text-[#667085]">
+              No members found matching &quot;{searchQuery}&quot;.
+            </Card>
+          ) : (
+            filteredMeals.map((member) => {
+              const isEaten = member.status === "eaten";
+              const isSkipped = member.status === "skipped";
+              const isNoShow = member.status === "no_show";
+
+              return (
+                <div
+                  key={member.id}
+                  className={cn(
+                    "p-3 sm:p-3.5 rounded-xl border bg-white flex items-center justify-between gap-2.5 transition-all shadow-xs min-h-[58px]",
+                    isEaten
+                      ? "border-[#A7F3D0] bg-[#ECFDF3]/20"
+                      : isSkipped
+                      ? "border-[#FECDCA] bg-[#FEF3F2]/30 opacity-75"
+                      : isNoShow
+                      ? "border-[#FECDCA] bg-[#FEF3F2]/60"
+                      : "border-[#E4E7EC]"
+                  )}
+                >
+                  {/* Left: Name, Portion & Notes */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-sm text-[#101828] truncate">
+                        {member.name}
+                      </span>
+                      {member.isWalkIn && (
+                        <span className="text-[10px] font-bold bg-[#FEF3C7] text-[#B45309] px-1.5 rounded">
+                          Walk-in
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 mt-0.5 text-xs">
+                      {/* Portion Pill */}
+                      <span
+                        className={cn(
+                          "px-2 py-0.2 rounded font-bold font-numeric text-[11px]",
+                          member.portion === "FULL"
+                            ? "bg-[#F2F4F7] text-[#101828]"
+                            : "bg-[#FEF3C7] text-[#B45309]"
+                        )}
+                      >
+                        {member.portion === "FULL" ? "Full Thali" : "Half Thali"}
+                      </span>
+
+                      {member.isSpecial && (
+                        <span className="text-[10px] font-bold text-[#B45309] bg-[#FEF3C7] px-1.5 rounded">
+                          +Special Feast
+                        </span>
+                      )}
+
+                      <span className="font-numeric text-[#667085] text-[11px]">
+                        {formatPaise(member.pricePaise)}
+                      </span>
+                    </div>
+
+                    {member.overrideNote && (
+                      <p className="text-[10px] text-[#667085] italic truncate mt-0.5">
+                        {member.overrideNote}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Right: Fast 48px Touch Toggle Controls */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* Post-Cutoff Override Trigger */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMemberForOverride(member);
+                        setIsOverrideModalOpen(true);
+                      }}
+                      className="p-2 text-[#667085] hover:text-[#0F5132] hover:bg-[#F2F4F7] rounded-lg transition-colors touch-target"
+                      title="Adjust status with override note"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+
+                    {/* 1-Tap Toggle Eaten */}
+                    {isSkipped ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEaten(member.id)}
+                        className="h-10 px-3 rounded-lg border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] text-xs font-bold flex items-center gap-1 hover:bg-[#FDE68A] transition-colors touch-target"
+                      >
+                        <span>Skipped</span>
+                      </button>
+                    ) : isEaten ? (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEaten(member.id)}
+                        className="h-10 px-3 rounded-lg bg-[#0F5132] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs touch-target select-none"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-[#A7F3D0]" />
+                        <span>Eaten</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEaten(member.id)}
+                        className="h-10 px-3 rounded-lg border border-[#0F5132] text-[#0F5132] hover:bg-[#ECFDF3] text-xs font-bold flex items-center gap-1 touch-target select-none"
+                      >
+                        <span>Mark Eaten</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* ======================================================= */}
+        {/* 5. STICKY BULK ACTION BAR                               */}
+        {/* ======================================================= */}
+        <div className="pt-2">
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={handleBulkMarkEaten}
+            className="w-full h-12 text-sm font-bold border-[#0F5132] text-[#0F5132] hover:bg-[#ECFDF3]"
+            leftIcon={<CheckCircle2 className="w-4 h-4 text-[#0F5132]" />}
+          >
+            Mark All Remaining Expected as Eaten
+          </Button>
+        </div>
+
+        {/* ======================================================= */}
+        {/* 6. BOTTOM DAILY REVENUE STRIP                           */}
+        {/* Realtime Live Pulse Indicator                           */}
+        {/* ======================================================= */}
+        <Card className="p-4 bg-white border-[#E4E7EC] space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-[#667085] font-medium flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#0F5132] animate-pulse" />
+              <span>Realtime Kitchen Sync</span>
+            </span>
+            <span className="text-[11px] text-[#0F5132] font-semibold">
+              Updated just now
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between pt-1 border-t border-[#F2F4F7] text-xs font-numeric">
+            <div>
+              <span className="text-[#667085] block text-[11px]">Marked Eaten Revenue</span>
+              <span className="text-base font-black text-[#0F5132]">
+                {formatPaise(kpis.markedEatenRevenuePaise)}
+              </span>
+            </div>
+
+            <div className="text-right">
+              <span className="text-[#667085] block text-[11px]">Total Expected Slot Revenue</span>
+              <span className="text-base font-black text-[#101828]">
+                {formatPaise(kpis.totalExpectedRevenuePaise)}
+              </span>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Modals */}
+      <CookSlipModal
+        isOpen={isCookSlipModalOpen}
+        onClose={() => setIsCookSlipModalOpen(false)}
+        messName="Annapurna Tiffin & Mess"
+        dateStr={selectedDate}
+        slotName={selectedSlot}
+        servingTime={selectedSlot === "Dinner" ? "07:30 - 09:30 PM" : "12:30 - 02:30 PM"}
+        cutoffTime={cutoffStatus.formattedCutoffTime}
+        kpis={kpis}
+      />
+
+      <WalkInModal
+        isOpen={isWalkInModalOpen}
+        onClose={() => setIsWalkInModalOpen(false)}
+        onAddWalkIn={handleAddWalkIn}
+        defaultFullPricePaise={8000}
+        defaultHalfPricePaise={6000}
+      />
+
+      <OverrideModal
+        isOpen={isOverrideModalOpen}
+        onClose={() => setIsOverrideModalOpen(false)}
+        meal={selectedMemberForOverride}
+        onSaveOverride={handleSaveOverride}
+      />
+    </AppShell>
+  );
+}
+
+export default function KitchenDashboardPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-[#667085]">Loading kitchen dashboard...</div>}>
+      <KitchenDashboardContent />
+    </Suspense>
+  );
+}

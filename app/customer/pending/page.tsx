@@ -1,0 +1,199 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Clock,
+  CheckCircle2,
+  Phone,
+  AlertTriangle,
+  ArrowLeft,
+  XCircle,
+  Building2,
+  CalendarDays,
+  ShieldCheck,
+  RotateCcw,
+} from "lucide-react";
+import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+
+export default function CustomerPendingPage() {
+  const router = useRouter();
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [membershipData, setMembershipData] = useState<{
+    messName: string;
+    messPhone: string;
+    planName: string;
+    portions: Record<string, string>;
+    note: string;
+    joinedAt: string;
+  }>({
+    messName: "Annapurna Tiffin & Mess",
+    messPhone: "+91 98220 12345",
+    planName: "Pay As You Eat (Per Meal)",
+    portions: { "slot-lunch": "FULL", "slot-dinner": "FULL" },
+    note: "Hostel Room 304, MIT Boys Campus",
+    joinedAt: "Today at 07:15 PM IST",
+  });
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("messkhata_last_pending");
+      if (stored) {
+        setMembershipData((prev) => ({ ...prev, ...JSON.parse(stored) }));
+      }
+    } catch {
+      // Keep mock default
+    }
+  }, []);
+
+  const handleConfirmCancel = () => {
+    localStorage.removeItem("messkhata_membership_a1111111-1111-1111-1111-111111111111");
+    localStorage.removeItem("messkhata_last_pending");
+    setIsCancelModalOpen(false);
+    router.push("/");
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
+      {/* Top Header */}
+      <header className="px-4 py-3.5 sm:px-6 border-b border-[#E4E7EC] bg-white sticky top-0 z-30">
+        <div className="max-w-xl mx-auto flex items-center justify-between">
+          <Link href="/" className="hover:opacity-90">
+            <MessKhataLogo size="sm" withBadge />
+          </Link>
+          <Badge variant="amber" size="sm" dot>
+            Pending Owner Approval
+          </Badge>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <main className="flex-1 max-w-xl mx-auto w-full px-4 py-6 pb-20 space-y-5">
+        {/* Waiting Card */}
+        <Card elevated className="p-6 sm:p-8 space-y-6 text-center">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309] shadow-xs">
+            <Clock className="w-7 h-7 animate-pulse" />
+          </div>
+
+          <div className="space-y-1.5">
+            <h1 className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">
+              Request Sent to {membershipData.messName}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#475467] max-w-sm mx-auto leading-relaxed">
+              Your request is in the owner&apos;s approval queue. Once approved, your daily meal card will activate immediately.
+            </p>
+          </div>
+
+          {/* Details Card */}
+          <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-left text-xs space-y-2.5">
+            <div className="flex justify-between py-1 border-b border-[#E4E7EC]">
+              <span className="text-[#667085]">Status</span>
+              <Badge variant="amber" size="sm">
+                Awaiting Approval
+              </Badge>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#E4E7EC]">
+              <span className="text-[#667085]">Selected Plan</span>
+              <span className="font-bold text-[#101828]">
+                {membershipData.planName}
+              </span>
+            </div>
+            <div className="flex justify-between py-1 border-b border-[#E4E7EC]">
+              <span className="text-[#667085]">Default Diet</span>
+              <span className="font-bold text-[#101828]">
+                Lunch (Full) • Dinner (Full)
+              </span>
+            </div>
+            {membershipData.note && (
+              <div className="py-1">
+                <span className="text-[#667085] block mb-0.5">Note to Owner</span>
+                <span className="font-medium text-[#101828]">
+                  {membershipData.note}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Owner Contact */}
+          <div className="p-3.5 bg-white border border-[#E4E7EC] rounded-xl flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <Phone className="w-4 h-4 text-[#0F5132]" />
+              <span className="font-medium text-[#101828]">
+                Mess Contact:{" "}
+                <span className="font-numeric font-bold">{membershipData.messPhone}</span>
+              </span>
+            </div>
+            <a
+              href={`https://wa.me/${membershipData.messPhone.replace(/\D/g, "")}?text=Hi%2C%20I%20have%20sent%20a%20join%20request%20on%20MessKhata.`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-bold text-[#0F5132] hover:underline"
+            >
+              WhatsApp Owner
+            </a>
+          </div>
+
+          {/* Actions */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="lg"
+              className="w-full text-[#B42318] hover:bg-[#FEF3F2] border-[#FECDCA]"
+              onClick={() => setIsCancelModalOpen(true)}
+              leftIcon={<XCircle className="w-4 h-4 text-[#B42318]" />}
+            >
+              Cancel Request
+            </Button>
+            <Link href="/" className="w-full">
+              <Button variant="primary" size="lg" className="w-full">
+                Back to Home
+              </Button>
+            </Link>
+          </div>
+        </Card>
+
+        {/* Reassurance pill */}
+        <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
+          <span>Zero upfront charge until your membership is approved</span>
+        </div>
+      </main>
+
+      {/* Cancel Confirmation BottomSheet */}
+      <BottomSheet
+        isOpen={isCancelModalOpen}
+        onClose={() => setIsCancelModalOpen(false)}
+        title="Cancel Join Request?"
+        description="Are you sure you want to cancel your membership request to Annapurna Tiffin?"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-[#475467] leading-relaxed">
+            Your pending request will be deleted. You can re-apply anytime using the mess join code.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => setIsCancelModalOpen(false)}
+            >
+              Keep Waiting
+            </Button>
+            <Button
+              variant="danger"
+              size="lg"
+              onClick={handleConfirmCancel}
+            >
+              Yes, Cancel
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+    </div>
+  );
+}

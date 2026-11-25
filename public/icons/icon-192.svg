@@ -1,0 +1,30 @@
+<svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="192" height="192" rx="40" fill="#ECFDF3"/>
+  <rect x="1.5" y="1.5" width="189" height="189" rx="38.5" stroke="#A7F3D0" stroke-width="3"/>
+  <g transform="translate(24, 24) scale(2.25)">
+    <!-- Top Carrier Handle -->
+    <rect x="22" y="6" width="20" height="10" rx="2.5" stroke="#0F5132" stroke-width="3" fill="none"/>
+    <!-- Top Handle Latch / Clasp in Warm Amber -->
+    <rect x="27" y="12" width="10" height="12" rx="2" fill="#B45309"/>
+    <!-- Steam / Aroma Accent -->
+    <path d="M38 4C40 2.5 43 3.5 44 5.5" stroke="#B45309" stroke-width="2" stroke-linecap="round"/>
+    <!-- Tier 1 -->
+    <rect x="13" y="18" width="38" height="11" rx="2" fill="#B45309"/>
+    <rect x="20" y="18" width="24" height="11" fill="#0F5132"/>
+    <!-- Tier 2 -->
+    <rect x="13" y="31" width="38" height="11" rx="2" fill="#B45309"/>
+    <rect x="20" y="31" width="24" height="11" fill="#0F5132"/>
+    <!-- Tier 3 -->
+    <rect x="13" y="44" width="38" height="12" rx="3" fill="#B45309"/>
+    <rect x="20" y="44" width="24" height="12" rx="1" fill="#0F5132"/>
+    <!-- Outer Green Bracket Frame -->
+    <path d="M10 20V50C10 52.2 11.8 54 14 54H50C52.2 54 54 52.2 54 50V20" stroke="#0F5132" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="10" y1="18" x2="54" y2="18" stroke="#0F5132" stroke-width="3" stroke-linecap="round"/>
+    <line x1="10" y1="30" x2="54" y2="30" stroke="#0F5132" stroke-width="2.5"/>
+    <line x1="10" y1="43" x2="54" y2="43" stroke="#0F5132" stroke-width="2.5"/>
+    <rect x="8" y="27" width="3" height="6" rx="1.5" fill="#0F5132"/>
+    <rect x="53" y="27" width="3" height="6" rx="1.5" fill="#0F5132"/>
+    <rect x="8" y="40" width="3" height="6" rx="1.5" fill="#0F5132"/>
+    <rect x="53" y="40" width="3" height="6" rx="1.5" fill="#0F5132"/>
+  </g>
+</svg>

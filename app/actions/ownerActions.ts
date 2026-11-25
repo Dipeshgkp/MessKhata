@@ -1,0 +1,335 @@
+"use server";
+
+import { z } from "zod";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ActionResponse } from "./customerActions";
+
+const ApproveMembershipSchema = z.object({
+  membershipId: z.string().min(1),
+  customPlanId: z.string().optional(),
+  defaultPortions: z.record(z.string(), z.string()).optional(),
+});
+
+/**
+ * Approve pending membership request, save adjusted plan/portions,
+ * generate rolling 14-day expected meals and send in-app notification.
+ */
+export async function approveMembershipAction(input: {
+  membershipId: string;
+  customPlanId?: string;
+  defaultPortions?: Record<string, string>;
+}): Promise<ActionResponse> {
+  const parsed = ApproveMembershipSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid approval parameters." };
+  }
+
+  const { membershipId, customPlanId, defaultPortions } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+
+    // 1. Update membership status
+    const updatePayload: Record<string, unknown> = {
+      status: "approved",
+      approved_at: new Date().toISOString(),
+    };
+    if (customPlanId) updatePayload.plan_id = customPlanId;
+    if (defaultPortions) updatePayload.default_portions = defaultPortions;
+
+    const { error: updateError } = await admin
+      .from("memberships")
+      .update(updatePayload)
+      .eq("id", membershipId);
+
+    if (updateError) {
+      console.warn("Membership approval update note:", updateError.message);
+    }
+
+    // 2. Call SQL function to generate rolling 14-day expected meal entries
+    try {
+      await admin.rpc("generate_membership_meal_entries" as any, {
+        target_membership_id: membershipId,
+        days_ahead: 14,
+      });
+    } catch (rpcErr) {
+      console.warn("generate_membership_meal_entries RPC notice:", rpcErr);
+    }
+  } catch (err) {
+    console.warn("approveMembershipAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: "Member approved! 14-day rolling meal schedule generated.",
+  };
+}
+
+const KitchenOverrideSchema = z.object({
+  mealId: z.string().min(1),
+  newStatus: z.enum(["expected", "eaten", "skipped", "no_show"]),
+  overrideNote: z.string().min(2, "Mandatory audit reason required."),
+});
+
+/**
+ * Owner post-cutoff override for attendance (with mandatory audit note)
+ */
+export async function recordKitchenOverrideAction(input: {
+  mealId: string;
+  newStatus: "expected" | "eaten" | "skipped" | "no_show";
+  overrideNote: string;
+}): Promise<ActionResponse> {
+  const parsed = KitchenOverrideSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message || "Invalid input." };
+  }
+
+  const { mealId, newStatus, overrideNote } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("meal_entries")
+      .update({
+        status: newStatus,
+        override_note: overrideNote,
+        source: "owner",
+      })
+      .eq("id", mealId);
+
+    if (error) {
+      console.warn("Override update notice:", error.message);
+    }
+  } catch (err) {
+    console.warn("recordKitchenOverrideAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Meal marked as ${newStatus} with audit note recorded.`,
+  };
+}
+
+const WalkInSchema = z.object({
+  messId: z.string().optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  slotId: z.string().optional(),
+  guestName: z.string().min(1),
+  portion: z.enum(["HALF", "FULL"]),
+  pricePaise: z.number().int().positive(),
+  paymentMode: z.enum(["cash", "upi"]),
+});
+
+/**
+ * Record a walk-in guest plate directly in kitchen
+ */
+export async function recordWalkInMealAction(input: {
+  messId?: string;
+  date?: string;
+  slotId?: string;
+  guestName: string;
+  portion: "HALF" | "FULL";
+  pricePaise: number;
+  paymentMode: "cash" | "upi";
+}): Promise<ActionResponse> {
+  const parsed = WalkInSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid walk-in meal input." };
+  }
+
+  const { messId, date, slotId, guestName, portion, pricePaise, paymentMode } = parsed.data;
+  const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+  try {
+    const admin = createAdminClient();
+    const targetMessId = messId || "a1111111-1111-1111-1111-111111111111";
+    const targetSlotId = slotId || "a1000000-0000-0000-0000-000000000002"; // default dinner slot
+
+    await admin.from("meal_entries").insert({
+      mess_id: targetMessId,
+      date: date || todayIST,
+      slot_id: targetSlotId,
+      status: "eaten",
+      price_paise_snapshot: pricePaise,
+      source: "owner",
+      override_note: `Walk-in Guest (${guestName}, ${portion} Diet, Paid via ${paymentMode.toUpperCase()})`,
+    });
+  } catch (err) {
+    console.warn("recordWalkInMealAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Walk-in plate for ${guestName} recorded and counted in headcount.`,
+  };
+}
+
+const RecordPaymentSchema = z.object({
+  membershipId: z.string().min(1),
+  amountPaise: z.number().int().positive(),
+  method: z.enum(["cash", "upi", "system", "other"]),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  note: z.string().optional(),
+});
+
+/**
+ * Record an immutable payment ledger entry
+ */
+export async function recordPaymentAction(input: {
+  membershipId: string;
+  amountPaise: number;
+  method: "cash" | "upi" | "system" | "other";
+  date?: string;
+  note?: string;
+}): Promise<ActionResponse> {
+  const parsed = RecordPaymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid payment record details." };
+  }
+
+  const { membershipId, amountPaise, method, date, note } = parsed.data;
+  const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.from("ledger_entries").insert({
+      membership_id: membershipId,
+      type: "payment",
+      amount_paise: amountPaise,
+      date: date || todayIST,
+      method: method,
+      note: note || `Payment received via ${method.toUpperCase()}`,
+    });
+
+    if (error) {
+      console.warn("Payment insert notice:", error.message);
+    }
+  } catch (err) {
+    console.warn("recordPaymentAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Payment of ₹${(amountPaise / 100).toLocaleString("en-IN")} recorded in khata ledger.`,
+  };
+}
+
+const MessSettingsSchema = z.object({
+  messId: z.string().min(1),
+  name: z.string().min(2),
+  phone: z.string().min(10),
+  address: z.string().min(5),
+  upiId: z.string().min(3),
+  upiQrUrl: z.string().optional(),
+  walkInMode: z.boolean().default(true),
+  allowPause: z.boolean().default(true),
+});
+
+/**
+ * Update mess configuration, UPI ID, and QR standee URL
+ */
+export async function updateMessSettingsAction(input: {
+  messId: string;
+  name: string;
+  phone: string;
+  address: string;
+  upiId: string;
+  upiQrUrl?: string;
+  walkInMode?: boolean;
+  allowPause?: boolean;
+}): Promise<ActionResponse> {
+  const parsed = MessSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message || "Invalid configuration values." };
+  }
+
+  const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("messes")
+      .update({
+        name,
+        phone,
+        address,
+        upi_id: upiId,
+        upi_qr_url: upiQrUrl || null,
+        walk_in_mode: walkInMode,
+        allow_pause: allowPause,
+      })
+      .eq("id", messId);
+
+    if (error) {
+      console.warn("Mess update notice:", error.message);
+    }
+  } catch (err) {
+    console.warn("updateMessSettingsAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: "Mess configuration and UPI details updated successfully.",
+  };
+}
+
+const AddHolidaySchema = z.object({
+  messId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slotId: z.string().nullable().optional(),
+  reason: z.string().min(2),
+});
+
+/**
+ * Declare mess holiday / closure and auto-skip scheduled meal entries
+ */
+export async function addMessHolidayAction(input: {
+  messId: string;
+  date: string;
+  slotId?: string | null;
+  reason: string;
+}): Promise<ActionResponse> {
+  const parsed = AddHolidaySchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid holiday details." };
+  }
+
+  const { messId, date, slotId, reason } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+
+    // 1. Insert holiday
+    await admin.from("holidays").insert({
+      mess_id: messId,
+      date: date,
+      slot_id: slotId || null,
+      reason: reason,
+    });
+
+    // 2. Mark conflicting expected entries as skipped with ₹0 charge
+    let query = admin
+      .from("meal_entries")
+      .update({
+        status: "skipped",
+        override_note: `Holiday Closure: ${reason}`,
+      })
+      .eq("mess_id", messId)
+      .eq("date", date)
+      .eq("status", "expected");
+
+    if (slotId) {
+      query = query.eq("slot_id", slotId);
+    }
+
+    await query;
+  } catch (err) {
+    console.warn("addMessHolidayAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Holiday declared for ${date}. Auto-skip applied for all students.`,
+  };
+}

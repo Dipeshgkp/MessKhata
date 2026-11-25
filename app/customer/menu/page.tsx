@@ -1,0 +1,301 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import {
+  UtensilsCrossed,
+  Sparkles,
+  CalendarDays,
+  Clock,
+  ChefHat,
+  ChevronRight,
+  ShieldCheck,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { cn } from "@/lib/utils";
+
+interface DayMenuPlan {
+  dayName: string;
+  dateStr: string;
+  isToday?: boolean;
+  lunch: {
+    items: string[];
+    special?: string;
+  };
+  dinner: {
+    items: string[];
+    special?: string;
+  };
+}
+
+const WEEKLY_MENU: DayMenuPlan[] = [
+  {
+    dayName: "Monday",
+    dateStr: "24 Nov",
+    lunch: {
+      items: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Cucumber Salad"],
+    },
+    dinner: {
+      items: ["Aloo Gobhi Adraki", "Moong Dal", "3 Phulkas", "Jeera Rice", "Semolina Kheer"],
+    },
+  },
+  {
+    dayName: "Tuesday",
+    dateStr: "25 Nov",
+    lunch: {
+      items: ["Rajma Masala (Punjabi)", "Boondi Raita", "3 Rotis", "Steamed Basmati Rice"],
+    },
+    dinner: {
+      items: ["Baingan Bharta (Desi Style)", "Toor Dal", "3 Phulkas", "Rice", "Papad"],
+    },
+  },
+  {
+    dayName: "Wednesday",
+    dateStr: "26 Nov",
+    isToday: true,
+    lunch: {
+      items: ["Mix Veg Curry", "Dal Fry", "3 Butter Rotis", "Jeera Rice", "Green Salad"],
+    },
+    dinner: {
+      items: [
+        "Kolhapuri Chicken Curry / Shahi Paneer",
+        "Dal Makhani",
+        "3 Butter Phulkas",
+        "Biryani Rice",
+        "Gulab Jamun",
+      ],
+      special: "Wednesday Chicken Feast (₹120) / Shahi Paneer",
+    },
+  },
+  {
+    dayName: "Thursday",
+    dateStr: "27 Nov",
+    lunch: {
+      items: ["Chole Bhature / 3 Rotis", "Pulao Rice", "Pickle & Onion", "Masala Buttermilk"],
+    },
+    dinner: {
+      items: ["Lauki Kofta Curry", "Panchratna Dal", "3 Phulkas", "Steamed Rice"],
+    },
+  },
+  {
+    dayName: "Friday",
+    dateStr: "28 Nov",
+    lunch: {
+      items: ["Matar Mushroom / Soya Chaap", "Dal Tadka", "3 Butter Rotis", "Rice"],
+    },
+    dinner: {
+      items: ["Sev Tamatar (Kathiyawadi)", "Kadhi Pakoda", "Khichdi & 3 Rotis"],
+    },
+  },
+  {
+    dayName: "Saturday",
+    dateStr: "29 Nov",
+    lunch: {
+      items: ["Kadhai Paneer", "Yellow Dal", "3 Phulkas", "Jeera Rice", "Boondi Raita"],
+    },
+    dinner: {
+      items: ["Pav Bhaji (Butter Toasted) / Dal Khichdi", "Gulab Jamun"],
+    },
+  },
+  {
+    dayName: "Sunday",
+    dateStr: "30 Nov",
+    lunch: {
+      items: ["Special Veg Biryani with Raita", "Paneer Tikka Masala", "3 Naan / Roti"],
+      special: "Sunday Grand Feast",
+    },
+    dinner: {
+      items: ["Light Khichdi & Moong Dal", "Roasted Papad", "Fruit Custard"],
+    },
+  },
+];
+
+export default function CustomerMenuPage() {
+  const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>(WEEKLY_MENU);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(2); // Wednesday (today)
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase
+      .from("menus")
+      .select("date, items, is_special, special_label, meal_slots(name)")
+      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
+      .then(({ data }) => {
+        if (data && data.length > 0) {
+          setMenuPlans((prev) =>
+            prev.map((day) => {
+              const matching = (data as any[]).filter((m) => m.date.includes(day.dateStr.split(" ")[0]));
+              if (matching.length > 0) {
+                const lunchRow = matching.find((m) => m.meal_slots?.name === "Lunch");
+                const dinnerRow = matching.find((m) => m.meal_slots?.name === "Dinner");
+                return {
+                  ...day,
+                  lunch: lunchRow ? { items: lunchRow.items, special: lunchRow.special_label } : day.lunch,
+                  dinner: dinnerRow ? { items: dinnerRow.items, special: dinnerRow.special_label } : day.dinner,
+                };
+              }
+              return day;
+            })
+          );
+        }
+      });
+  }, []);
+
+  const currentPlan = menuPlans[selectedDayIndex] || WEEKLY_MENU[0];
+
+  return (
+    <AppShell
+      role="customer"
+      activeTab="menu"
+      messName="Annapurna Tiffin & Mess"
+      messCode="ANNAP1"
+      userName="Rahul Sharma"
+    >
+      <div className="space-y-4 max-w-lg mx-auto w-full">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">
+              Weekly Mess Menu
+            </h1>
+            <p className="text-xs text-[#475467]">
+              Freshly prepared home-style food • Desi Ghee
+            </p>
+          </div>
+          <Badge variant="emerald" size="sm" dot>
+            Verified Pure Veg + Non-Veg
+          </Badge>
+        </div>
+
+        {/* 7-Day Day Selector Bar */}
+        <div className="overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-1.5 min-w-max">
+            {WEEKLY_MENU.map((day, idx) => {
+              const isSelected = selectedDayIndex === idx;
+              return (
+                <button
+                  key={day.dayName}
+                  type="button"
+                  onClick={() => setSelectedDayIndex(idx)}
+                  className={cn(
+                    "px-3 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center min-w-[62px] touch-target",
+                    isSelected
+                      ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                      : "bg-white text-[#475467] border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold uppercase",
+                      isSelected ? "text-[#A7F3D0]" : "text-[#667085]"
+                    )}
+                  >
+                    {day.isToday ? "Today" : day.dayName.slice(0, 3)}
+                  </span>
+                  <span className="text-xs font-numeric font-bold mt-0.5">
+                    {day.dateStr}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Selected Day Dishes Cards */}
+        <div className="space-y-4">
+          {/* Lunch Card */}
+          <Card elevated className="p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
+                  <UtensilsCrossed className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#101828]">
+                    Lunch Menu • {currentPlan.dayName}
+                  </h3>
+                  <span className="text-[11px] text-[#667085] font-numeric">
+                    12:30 PM - 02:30 PM
+                  </span>
+                </div>
+              </div>
+              <Badge variant="neutral" size="sm">
+                Half ₹60 • Full ₹80
+              </Badge>
+            </div>
+
+            {currentPlan.lunch.special && (
+              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{currentPlan.lunch.special}</span>
+              </div>
+            )}
+
+            <div className="p-3 bg-[#F9FAFB] rounded-lg border border-[#E4E7EC] text-xs text-[#101828] space-y-1.5">
+              {currentPlan.lunch.items.map((dish, i) => (
+                <p key={i} className="font-medium">
+                  • {dish}
+                </p>
+              ))}
+            </div>
+          </Card>
+
+          {/* Dinner Card */}
+          <Card elevated className="p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309]">
+                  <ChefHat className="w-3.5 h-3.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#101828]">
+                    Dinner Menu • {currentPlan.dayName}
+                  </h3>
+                  <span className="text-[11px] text-[#667085] font-numeric">
+                    07:30 PM - 09:30 PM
+                  </span>
+                </div>
+              </div>
+              <Badge variant="neutral" size="sm">
+                Half ₹60 • Full ₹80
+              </Badge>
+            </div>
+
+            {currentPlan.dinner.special && (
+              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{currentPlan.dinner.special}</span>
+              </div>
+            )}
+
+            <div className="p-3 bg-[#F9FAFB] rounded-lg border border-[#E4E7EC] text-xs text-[#101828] space-y-1.5">
+              {currentPlan.dinner.items.map((dish, i) => (
+                <p key={i} className="font-medium">
+                  • {dish}
+                </p>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        {/* Shortcut to Today skip action */}
+        <div className="pt-2">
+          <Link href="/customer/today" className="block">
+            <div className="p-3 bg-white border border-[#E4E7EC] rounded-xl flex items-center justify-between text-xs hover:border-[#0F5132] transition-colors">
+              <span className="font-bold text-[#101828]">
+                Going out tonight? Mark skip before 07:30 PM
+              </span>
+              <span className="text-[#0F5132] font-bold flex items-center gap-1">
+                <span>Go to Today</span>
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </div>
+          </Link>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

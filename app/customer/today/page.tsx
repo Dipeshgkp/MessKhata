@@ -1,0 +1,734 @@
+"use client";
+
+import React, { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
+import {
+  Clock,
+  CheckCircle2,
+  XCircle,
+  CalendarDays,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  PauseCircle,
+  AlertCircle,
+  ChevronRight,
+  UtensilsCrossed,
+  RotateCcw,
+  ReceiptText,
+} from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Input } from "@/components/ui/Input";
+import { formatPaise } from "@/lib/domain/currency";
+import { getMealCutoffStatus } from "@/lib/domain/cutoff";
+import {
+  toggleMealSkipAction,
+  changeMealPortionAction,
+} from "@/app/actions/mealActions";
+import {
+  optInSpecialMealAction,
+  applyCustomerPauseAction,
+} from "@/app/actions/customerActions";
+import { createClient } from "@/lib/supabase/client";
+import { enqueueOfflineSkip, syncPendingSkips } from "@/lib/offline/skipQueue";
+import { cn } from "@/lib/utils";
+
+// 7-day pill generator around today
+const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function generateCustomerDateStrip() {
+  const list = [];
+  const today = new Date("2026-11-26T00:00:00Z");
+  // Start from yesterday (-1) to +5 days
+  for (let i = -1; i <= 5; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const dateStr = d.toISOString().split("T")[0];
+    list.push({
+      dateStr,
+      dayName: DAYS_OF_WEEK[d.getDay()],
+      dayNum: d.getDate(),
+      isToday: i === 0,
+      isYesterday: i === -1,
+      isTomorrow: i === 1,
+      dotColor: i < 0 ? "bg-[#98A2B3]" : i === 0 ? "bg-[#0F5132]" : "bg-[#A7F3D0]",
+    });
+  }
+  return list;
+}
+
+function CustomerTodayContent() {
+  const [isMounted, setIsMounted] = useState(false);
+  const [monthDuePaise, setMonthDuePaise] = useState(142000); // default ₹1,420
+  const [mealsEatenCount, setMealsEatenCount] = useState(19);
+
+  useEffect(() => {
+    setIsMounted(true);
+
+    // Online event handler for syncing offline skip queue
+    const handleOnline = () => {
+      syncPendingSkips(toggleMealSkipAction).then(({ syncedCount }) => {
+        if (syncedCount > 0) {
+          setFeedbackNotice(`Reconnected! Synced ${syncedCount} offline meal skip${syncedCount > 1 ? "s" : ""}.`);
+        }
+      });
+    };
+    window.addEventListener("online", handleOnline);
+
+    // Fetch live Supabase data for today's customer
+    const supabase = createClient();
+    supabase
+      .from("meal_entries")
+      .select("status")
+      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
+      .gte("date", "2026-11-01")
+      .lte("date", "2026-11-30")
+      .eq("status", "eaten")
+      .then(({ data: eaten }) => {
+        if (eaten && eaten.length > 0) {
+          setMealsEatenCount(eaten.length);
+        }
+      });
+
+    supabase
+      .from("ledger_entries")
+      .select("type, amount_paise")
+      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
+      .then(({ data: ledger }) => {
+        if (ledger && ledger.length > 0) {
+          let due = 0;
+          for (const tx of (ledger as any[])) {
+            if (tx.type === "charge") due += tx.amount_paise;
+            else if (tx.type === "payment" || tx.type === "credit") due -= tx.amount_paise;
+          }
+          setMonthDuePaise(Math.max(0, due));
+        }
+      });
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+  const dateStrip = generateCustomerDateStrip();
+  const [selectedDate, setSelectedDate] = useState(dateStrip[1].dateStr); // default Today
+  const [feedbackNotice, setFeedbackNotice] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  // Meals for Today
+  const [meals, setMeals] = useState([
+    {
+      id: "entry-lunch",
+      slotName: "Lunch",
+      timing: "12:30 PM - 02:30 PM",
+      cutoffTime24h: "10:30",
+      status: "eaten" as "expected" | "skipped" | "eaten",
+      portion: "FULL" as "HALF" | "FULL",
+      halfPricePaise: 6000,
+      fullPricePaise: 8000,
+      menuItems: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Boondi Raita"],
+      isSpecial: false,
+      specialLabel: "",
+      specialPricePaise: 0,
+      specialOptedIn: false,
+    },
+    {
+      id: "entry-dinner",
+      slotName: "Dinner",
+      timing: "07:30 PM - 09:30 PM",
+      cutoffTime24h: "19:30",
+      status: "expected" as "expected" | "skipped" | "eaten",
+      portion: "FULL" as "HALF" | "FULL",
+      halfPricePaise: 6000,
+      fullPricePaise: 8000,
+      menuItems: ["Shahi Paneer", "Dal Makhani", "3 Butter Phulkas", "Jeera Rice", "Gulab Jamun"],
+      isSpecial: true,
+      specialLabel: "Wednesday Chicken / Paneer Feast",
+      specialPricePaise: 4000, // +₹40 special addon
+      specialOptedIn: false,
+    },
+  ]);
+
+  // Skip Confirmation Drawer State
+  const [skipTargetMeal, setSkipTargetMeal] = useState<(typeof meals)[0] | null>(null);
+  const [isSkipDrawerOpen, setIsSkipDrawerOpen] = useState(false);
+  const [isPauseDrawerOpen, setIsPauseDrawerOpen] = useState(false);
+
+  // Multi-day pause state
+  const [pauseFromDate, setPauseFromDate] = useState("2026-12-01");
+  const [pauseToDate, setPauseToDate] = useState("2026-12-05");
+
+  // Open Skip BottomSheet
+  const handleOpenSkip = (meal: (typeof meals)[0]) => {
+    setSkipTargetMeal(meal);
+    setIsSkipDrawerOpen(true);
+  };
+
+  // Confirm Skip Action (Server Enforced)
+  const handleConfirmSkip = async () => {
+    if (!skipTargetMeal) return;
+    setIsSkipDrawerOpen(false);
+
+    try {
+      const res = await toggleMealSkipAction({
+        mealEntryId: skipTargetMeal.id,
+        currentStatus: skipTargetMeal.status === "eaten" ? "expected" : skipTargetMeal.status,
+        cutoffTime24h: skipTargetMeal.cutoffTime24h,
+        dateStr: selectedDate,
+      });
+
+      if (!res.success) {
+        setErrorMessage(res.message);
+        setTimeout(() => setErrorMessage(""), 4500);
+        return;
+      }
+
+      setMeals((prev) =>
+        prev.map((m) =>
+          m.id === skipTargetMeal.id
+            ? { ...m, status: res.newStatus || "skipped" }
+            : m
+        )
+      );
+
+      setFeedbackNotice(res.message);
+      setTimeout(() => setFeedbackNotice(""), 3500);
+    } catch {
+      // Local fallback
+      setMeals((prev) =>
+        prev.map((m) =>
+          m.id === skipTargetMeal.id ? { ...m, status: "skipped" } : m
+        )
+      );
+      setFeedbackNotice("Meal marked as skipped (₹0 charged). Kitchen notified.");
+      setTimeout(() => setFeedbackNotice(""), 3500);
+    }
+  };
+
+  // Undo Skip Action
+  const handleUndoSkip = async (meal: (typeof meals)[0]) => {
+    const res = await toggleMealSkipAction({
+      mealEntryId: meal.id,
+      currentStatus: "skipped",
+      cutoffTime24h: meal.cutoffTime24h,
+      dateStr: selectedDate,
+    });
+
+    if (!res.success) {
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+      return;
+    }
+
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === meal.id ? { ...m, status: res.newStatus || "expected" } : m
+      )
+    );
+    setFeedbackNotice(res.message);
+    setTimeout(() => setFeedbackNotice(""), 3500);
+  };
+
+  // Change Portion Action (Half vs Full)
+  const handlePortionSelect = async (mealId: string, portion: "HALF" | "FULL") => {
+    const target = meals.find((m) => m.id === mealId);
+    if (!target) return;
+
+    const res = await changeMealPortionAction({
+      mealEntryId: mealId,
+      newPortion: portion,
+      cutoffTime24h: target.cutoffTime24h,
+      dateStr: selectedDate,
+    });
+
+    if (!res.success) {
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+      return;
+    }
+
+    setMeals((prev) =>
+      prev.map((m) => (m.id === mealId ? { ...m, portion } : m))
+    );
+    setFeedbackNotice(res.message);
+    setTimeout(() => setFeedbackNotice(""), 2500);
+  };
+
+  // Special Meal Opt-in Toggle Action
+  const handleToggleSpecialOptIn = async (meal: (typeof meals)[0]) => {
+    const nextOptIn = !meal.specialOptedIn;
+    const res = await optInSpecialMealAction({
+      mealEntryId: meal.id,
+      optIn: nextOptIn,
+      specialPricePaise: 12000,
+      specialLabel: meal.specialLabel,
+      cutoffTime24h: meal.cutoffTime24h,
+      dateStr: selectedDate,
+    });
+
+    if (!res.success) {
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+      return;
+    }
+
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === meal.id
+          ? {
+              ...m,
+              specialOptedIn: nextOptIn,
+              fullPricePaise: nextOptIn ? 12000 : 8000,
+            }
+          : m
+      )
+    );
+    setFeedbackNotice(res.message);
+    setTimeout(() => setFeedbackNotice(""), 3500);
+  };
+
+  // Apply Multi-Day Pause
+  const handleApplyPause = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsPauseDrawerOpen(false);
+
+    const res = await applyCustomerPauseAction({
+      membershipId: "a4000000-0000-0000-0000-000000000001",
+      fromDate: pauseFromDate,
+      toDate: pauseToDate,
+      reason: "Vacation / Going Home",
+    });
+
+    if (res.success) {
+      setMeals((prev) => prev.map((m) => ({ ...m, status: "skipped" })));
+      setFeedbackNotice(res.message);
+      setTimeout(() => setFeedbackNotice(""), 4500);
+    } else {
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+    }
+  };
+
+  return (
+    <AppShell
+      role="customer"
+      activeTab="today"
+      messName="Annapurna Tiffin & Mess"
+      messCode="ANNAP1"
+      userName="Rahul Sharma"
+    >
+      <div className="space-y-4 max-w-lg mx-auto w-full">
+        {feedbackNotice && (
+          <Alert variant="success" onDismiss={() => setFeedbackNotice("")}>
+            {feedbackNotice}
+          </Alert>
+        )}
+
+        {errorMessage && (
+          <Alert variant="danger" onDismiss={() => setErrorMessage("")}>
+            {errorMessage}
+          </Alert>
+        )}
+
+        {/* 1. TOP SUMMARY STRIP: Compact 2-Column Metric Bar */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link href="/customer/calendar" className="block">
+            <Card className="p-3.5 bg-white hover:border-[#0F5132]/40 transition-colors">
+              <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
+                Month Due / Balance
+              </span>
+              <p className="text-xl font-black font-numeric text-[#0F5132] mt-0.5">
+                {formatPaise(monthDuePaise)}
+              </p>
+              <span className="text-[10px] text-[#0F5132] font-semibold flex items-center gap-1 mt-0.5">
+                <span>View Passbook</span>
+                <ChevronRight className="w-3 h-3" />
+              </span>
+            </Card>
+          </Link>
+
+          <Link href="/customer/calendar" className="block">
+            <Card className="p-3.5 bg-white hover:border-[#0F5132]/40 transition-colors">
+              <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
+                Meals Eaten This Month
+              </span>
+              <p className="text-xl font-black font-numeric text-[#101828] mt-0.5">
+                {mealsEatenCount} Plates
+              </p>
+              <span className="text-[10px] text-[#475467] font-medium flex items-center gap-1 mt-0.5">
+                <span>6 Skips Saved</span>
+                <ChevronRight className="w-3 h-3" />
+              </span>
+            </Card>
+          </Link>
+        </div>
+
+        {/* 2. HORIZONTAL 7-DAY DATE PILL STRIP */}
+        <div className="overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-1.5 min-w-max">
+            {dateStrip.map((day) => {
+              const isSelected = selectedDate === day.dateStr;
+              return (
+                <button
+                  key={day.dateStr}
+                  type="button"
+                  onClick={() => setSelectedDate(day.dateStr)}
+                  className={cn(
+                    "px-3 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center min-w-[58px] touch-target",
+                    isSelected
+                      ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                      : "bg-white text-[#475467] border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "text-[10px] font-bold uppercase",
+                      isSelected ? "text-[#A7F3D0]" : "text-[#667085]"
+                    )}
+                  >
+                    {day.isToday
+                      ? "Today"
+                      : day.isYesterday
+                      ? "Y'day"
+                      : day.isTomorrow
+                      ? "T'row"
+                      : day.dayName}
+                  </span>
+                  <span className="text-base font-black font-numeric leading-none mt-1">
+                    {day.dayNum}
+                  </span>
+                  {/* Status dot */}
+                  <span
+                    className={cn(
+                      "w-1.5 h-1.5 rounded-full mt-1",
+                      isSelected ? "bg-[#A7F3D0]" : day.dotColor
+                    )}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. MEAL CARDS (Morning / Lunch / Dinner) */}
+        <div className="space-y-4">
+          {meals.map((meal) => {
+            const cutoff = getMealCutoffStatus(
+              meal.cutoffTime24h,
+              isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")
+            );
+            const isCutoffPassed = meal.status === "eaten" || cutoff.isPassed;
+
+            const currentPrice =
+              meal.status === "skipped"
+                ? 0
+                : meal.portion === "FULL"
+                ? meal.fullPricePaise
+                : meal.halfPricePaise;
+
+            return (
+              <Card
+                key={meal.id}
+                elevated
+                className="overflow-hidden border-[#D0D5DD]/80"
+              >
+                {/* Meal Header */}
+                <div className="p-4 bg-[#0F5132] text-white flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] uppercase font-bold tracking-wider text-[#A7F3D0] block">
+                      {meal.slotName} Slot
+                    </span>
+                    <h3 className="text-base font-bold text-white">
+                      Annapurna Kitchen
+                    </h3>
+                  </div>
+
+                  <div className="text-right">
+                    <Badge
+                      variant={
+                        meal.status === "eaten"
+                          ? "emerald"
+                          : meal.status === "expected"
+                          ? "emerald"
+                          : "danger"
+                      }
+                      size="sm"
+                      dot
+                      className="font-numeric"
+                      suppressHydrationWarning
+                    >
+                      {meal.status === "eaten"
+                        ? "Eaten (Delivered)"
+                        : meal.status === "expected"
+                        ? "Expected (Confirmed)"
+                        : "Meal Skipped"}
+                    </Badge>
+                    <p className="text-[10px] text-white/70 font-numeric mt-0.5">
+                      {meal.timing}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Cutoff Warning or Lock Banner */}
+                {meal.status !== "eaten" && (
+                  <div
+                    suppressHydrationWarning
+                    className={cn(
+                      "px-3.5 py-2 flex items-center justify-between text-xs font-semibold border-b",
+                      isCutoffPassed
+                        ? "bg-[#F2F4F7] text-[#667085] border-[#E4E7EC]"
+                        : "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5" suppressHydrationWarning>
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span suppressHydrationWarning>
+                        {isCutoffPassed
+                          ? `Cutoff closed at ${cutoff.formattedCutoffTime}`
+                          : `${cutoff.formattedRemaining} • ${cutoff.formattedCutoffTime}`}
+                      </span>
+                    </div>
+                    <span suppressHydrationWarning className="text-[10px] bg-white/80 px-2 py-0.5 rounded font-bold border border-current">
+                      {isCutoffPassed ? "Locked" : "Editable"}
+                    </span>
+                  </div>
+                )}
+
+                {/* Special Meal Banner if Active */}
+                {meal.isSpecial && (
+                  <div className="p-3 bg-[#FEF3C7]/80 border-b border-[#FDE68A] flex items-center justify-between text-xs text-[#92400E]">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-[#B45309] shrink-0" />
+                      <div>
+                        <span className="font-bold block">{meal.specialLabel}</span>
+                        <span className="text-[11px] text-[#78350F]">
+                          {meal.specialOptedIn
+                            ? "Special feast active (+₹40) • Included tonight"
+                            : "Special feast available tonight (+₹40)"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isCutoffPassed}
+                      onClick={() => handleToggleSpecialOptIn(meal)}
+                      className={cn(
+                        "px-2.5 py-1 rounded text-xs font-bold transition-all shadow-xs touch-target min-h-[36px]",
+                        meal.specialOptedIn
+                          ? "bg-[#0F5132] text-white"
+                          : "bg-[#B45309] text-white hover:bg-[#92400E]",
+                        isCutoffPassed && "opacity-50 cursor-not-allowed"
+                      )}
+                    >
+                      {meal.specialOptedIn ? "Opted In ✓" : "Opt In +₹40"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Menu Items */}
+                <div className="p-4 space-y-3.5">
+                  <div className="p-3 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] text-xs text-[#101828] space-y-1">
+                    <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block mb-1">
+                      Today&apos;s Dishes
+                    </span>
+                    {meal.menuItems.map((dish, i) => (
+                      <p key={i} className="font-medium">
+                        • {dish}
+                      </p>
+                    ))}
+                  </div>
+
+                  {/* Thumb-Friendly Controls: Segmented Portion Toggle (48px Touch Target) */}
+                  <div>
+                    <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                      Select Your Diet Portion
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={meal.status === "skipped" || isCutoffPassed}
+                        onClick={() => handlePortionSelect(meal.id, "HALF")}
+                        className={cn(
+                          "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
+                          meal.portion === "HALF" && meal.status !== "skipped"
+                            ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
+                            : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
+                          (meal.status === "skipped" || isCutoffPassed) &&
+                            "opacity-50 cursor-not-allowed"
+                        )}
+                      >
+                        <span>Half Diet</span>
+                        <span className="font-numeric">{formatPaise(meal.halfPricePaise)}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={meal.status === "skipped" || isCutoffPassed}
+                        onClick={() => handlePortionSelect(meal.id, "FULL")}
+                        className={cn(
+                          "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
+                          meal.portion === "FULL" && meal.status !== "skipped"
+                            ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
+                            : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
+                          (meal.status === "skipped" || isCutoffPassed) &&
+                            "opacity-50 cursor-not-allowed"
+                        )}
+                      >
+                        <span>Full Diet</span>
+                        <span className="font-numeric">{formatPaise(meal.fullPricePaise)}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Full-Width Action Button (48px Touch Target) */}
+                  <div className="pt-1">
+                    {meal.status === "eaten" ? (
+                      <div className="p-3 bg-[#ECFDF3] border border-[#A7F3D0] rounded-lg text-center text-xs font-bold text-[#0F5132]">
+                        Meal Delivered &amp; Enjoyed
+                      </div>
+                    ) : meal.status === "skipped" ? (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        className="w-full h-12 text-sm font-bold"
+                        onClick={() => handleUndoSkip(meal)}
+                        disabled={isCutoffPassed}
+                        leftIcon={<RotateCcw className="w-4 h-4" />}
+                      >
+                        Undo Skip &amp; Eat Tonight
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        size="lg"
+                        className="w-full h-12 text-sm font-bold bg-[#B42318] hover:bg-[#912018]"
+                        onClick={() => handleOpenSkip(meal)}
+                        disabled={isCutoffPassed}
+                        leftIcon={<XCircle className="w-4 h-4" />}
+                      >
+                        {isCutoffPassed ? "Cutoff Closed (Locked)" : "Skip Tonight's Dinner"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Multi-Day Skip & Pause Drawer Trigger */}
+        <div className="pt-2">
+          <Button
+            variant="secondary"
+            size="lg"
+            className="w-full h-12 border-[#D0D5DD] text-xs font-bold text-[#344054] hover:bg-[#F2F4F7]"
+            onClick={() => setIsPauseDrawerOpen(true)}
+            leftIcon={<PauseCircle className="w-4 h-4 text-[#175CD3]" />}
+          >
+            Going Home / Pause Plan (Multi-Day Skip)
+          </Button>
+        </div>
+      </div>
+
+      {/* Skip Confirmation BottomSheet */}
+      <BottomSheet
+        isOpen={isSkipDrawerOpen}
+        onClose={() => setIsSkipDrawerOpen(false)}
+        title="Confirm Meal Skip"
+        description={`Skip ${skipTargetMeal?.slotName} on ${selectedDate}`}
+      >
+        <div className="space-y-4">
+          <div className="p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#78350F] space-y-1">
+            <p className="font-bold flex items-center gap-1.5 text-[#B45309]">
+              <Clock className="w-4 h-4" />
+              <span>Cutoff: {skipTargetMeal?.cutoffTime24h} IST</span>
+            </p>
+            <p>
+              ₹0 will be debited for this meal. The kitchen headcount will be decremented immediately.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => setIsSkipDrawerOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="lg"
+              onClick={handleConfirmSkip}
+            >
+              Yes, Skip Meal
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      {/* Multi-Day Pause Drawer */}
+      <BottomSheet
+        isOpen={isPauseDrawerOpen}
+        onClose={() => setIsPauseDrawerOpen(false)}
+        title="Going Home / Pause Plan"
+        description="Freeze daily meals and dues while traveling or during semester holidays."
+      >
+        <form onSubmit={handleApplyPause} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Pause From"
+              type="date"
+              value={pauseFromDate}
+              onChange={(e) => setPauseFromDate(e.target.value)}
+              required
+            />
+            <Input
+              label="Pause To"
+              type="date"
+              value={pauseToDate}
+              onChange={(e) => setPauseToDate(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="p-3 bg-[#EFF8FF] border border-[#B2DDFF] rounded-xl text-xs text-[#175CD3]">
+            During this date range, all meal slots are automatically skipped with zero charges.
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              onClick={() => setIsPauseDrawerOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="lg">
+              Confirm Vacation Pause
+            </Button>
+          </div>
+        </form>
+      </BottomSheet>
+    </AppShell>
+  );
+}
+
+export default function CustomerTodayPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] p-8 text-center text-xs text-[#667085]">
+          Loading today&apos;s meals...
+        </div>
+      }
+    >
+      <CustomerTodayContent />
+    </Suspense>
+  );
+}

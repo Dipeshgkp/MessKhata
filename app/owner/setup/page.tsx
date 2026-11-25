@@ -1,0 +1,1145 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Building2,
+  CalendarDays,
+  IndianRupee,
+  Layers,
+  Clock,
+  CheckCircle2,
+  ArrowRight,
+  ArrowLeft,
+  QrCode,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Sparkles,
+  Info,
+  ShieldCheck,
+  Check,
+  Sliders,
+} from "lucide-react";
+import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
+import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
+import { validateNoSlotOverlaps, validatePortionPrices, MealSlotInput } from "@/lib/domain/schedule";
+import { cn } from "@/lib/utils";
+
+const STEPS = [
+  { id: 1, title: "Basics", subtitle: "Name, address & QR standee", icon: Building2 },
+  { id: 2, title: "Schedule", subtitle: "Meal slots & 7-day timings", icon: CalendarDays },
+  { id: 3, title: "Portions & Rates", subtitle: "Half/Full prices in paise", icon: IndianRupee },
+  { id: 4, title: "Billing Plans", subtitle: "Pay-per-meal or monthly flat", icon: Layers },
+  { id: 5, title: "Rules & Cutoffs", subtitle: "Skip cutoff, pause & UPI ID", icon: Clock },
+];
+
+const WEEKDAYS = [
+  { day: 1, label: "Mon" },
+  { day: 2, label: "Tue" },
+  { day: 3, label: "Wed" },
+  { day: 4, label: "Thu" },
+  { day: 5, label: "Fri" },
+  { day: 6, label: "Sat" },
+  { day: 0, label: "Sun" },
+];
+
+export default function OwnerSetupWizard() {
+  const router = useRouter();
+  const [currentStep, setCurrentStep] = useState(1);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [isPublished, setIsPublished] = useState(false);
+  const [validationError, setValidationError] = useState("");
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  // STEP 1: Basics
+  const [messName, setMessName] = useState("Annapurna Tiffin & Mess");
+  const [address, setAddress] = useState("Lane 4, Near MIT World Peace University, Kothrud, Pune");
+  const [phone, setPhone] = useState("9822012345");
+  const [joinCode, setJoinCode] = useState("ANNAP1");
+  const [slug, setSlug] = useState("annapurna-tiffin");
+
+  // STEP 2: Schedule (Slots)
+  const [slots, setSlots] = useState<MealSlotInput[]>([
+    {
+      id: "slot-lunch",
+      name: "Lunch",
+      startTime: "12:30",
+      endTime: "14:30",
+      openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+      cutoffType: "hours_before",
+      cutoffHours: 2,
+    },
+    {
+      id: "slot-dinner",
+      name: "Dinner",
+      startTime: "19:30",
+      endTime: "21:30",
+      openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+      cutoffType: "hours_before",
+      cutoffTime: "17:30",
+      cutoffHours: 2,
+    },
+  ]);
+
+  // STEP 3: Portions & Prices (per slot)
+  const [lunchPortions, setLunchPortions] = useState([
+    { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false },
+    { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true },
+  ]);
+
+  const [dinnerPortions, setDinnerPortions] = useState([
+    { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false },
+    { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true },
+  ]);
+
+  // STEP 4: Plans
+  const [enablePayPerMeal, setEnablePayPerMeal] = useState(true);
+  const [enableWeekly, setEnableWeekly] = useState(false);
+  const [weeklyPriceRupees, setWeeklyPriceRupees] = useState("750");
+
+  const [enableMonthly, setEnableMonthly] = useState(true);
+  const [monthlyPriceRupees, setMonthlyPriceRupees] = useState("2800");
+  const [enableMonthlySkipCredit, setEnableMonthlySkipCredit] = useState(true);
+  const [monthlyCreditPerSkipRupees, setMonthlyCreditPerSkipRupees] = useState("40");
+  const [monthlyMaxSkips, setMonthlyMaxSkips] = useState("6");
+
+  // STEP 5: Rules & Cutoffs
+  const [lunchCutoffOption, setLunchCutoffOption] = useState<"2_hours" | "previous_day">("2_hours");
+  const [dinnerCutoffOption, setDinnerCutoffOption] = useState<"2_hours" | "previous_day">("2_hours");
+  const [walkInMode, setWalkInMode] = useState(false);
+  const [allowPause, setAllowPause] = useState(true);
+  const [upiId, setUpiId] = useState("ramesh.patil@okaxis");
+
+  // Auto-generate join code helper
+  const handleRegenerateCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let newCode = "";
+    for (let i = 0; i < 6; i++) {
+      newCode += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setJoinCode(newCode);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2000);
+  };
+
+  // Auto-generate slug from name
+  useEffect(() => {
+    const clean = messName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (clean) setSlug(clean);
+  }, [messName]);
+
+  // Toggle weekday for slot
+  const toggleSlotWeekday = (slotIndex: number, day: number) => {
+    setSlots((prev) => {
+      const updated = [...prev];
+      const currentDays = updated[slotIndex].openWeekdays;
+      if (currentDays.includes(day)) {
+        if (currentDays.length === 1) return prev; // Keep at least 1 day
+        updated[slotIndex].openWeekdays = currentDays.filter((d) => d !== day);
+      } else {
+        updated[slotIndex].openWeekdays = [...currentDays, day];
+      }
+      return updated;
+    });
+  };
+
+  // Add Custom Slot
+  const handleAddSlot = () => {
+    setSlots((prev) => [
+      ...prev,
+      {
+        id: `slot-${Date.now()}`,
+        name: "Morning Breakfast",
+        startTime: "08:00",
+        endTime: "10:00",
+        openWeekdays: [1, 2, 3, 4, 5, 6],
+        cutoffType: "hours_before",
+        cutoffHours: 1,
+      },
+    ]);
+  };
+
+  // Remove Slot
+  const handleRemoveSlot = (index: number) => {
+    if (slots.length <= 1) return;
+    setSlots((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Validate current step before proceeding
+  const handleNextStep = () => {
+    setValidationError("");
+
+    if (currentStep === 1) {
+      if (!messName.trim()) {
+        setValidationError("Please enter your mess name.");
+        return;
+      }
+      if (!address.trim()) {
+        setValidationError("Please enter the mess area or address.");
+        return;
+      }
+      if (!phone.trim() || phone.length < 10) {
+        setValidationError("Please enter a valid 10-digit contact phone.");
+        return;
+      }
+    }
+
+    if (currentStep === 2) {
+      const overlapCheck = validateNoSlotOverlaps(slots);
+      if (!overlapCheck.isValid) {
+        setValidationError(overlapCheck.conflictMessage || "Slot times overlap.");
+        return;
+      }
+    }
+
+    if (currentStep === 3) {
+      const lunchPortionsPayload = lunchPortions.map((p) => ({
+        name: p.name,
+        pricePaise: rupeesToPaise(p.priceRupees),
+        isDefault: p.isDefault,
+      }));
+      const check = validatePortionPrices(lunchPortionsPayload);
+      if (!check.isValid) {
+        setValidationError(check.error || "Invalid portion prices.");
+        return;
+      }
+    }
+
+    if (currentStep === 4) {
+      if (!enablePayPerMeal && !enableWeekly && !enableMonthly) {
+        setValidationError("Please select at least one active billing plan style.");
+        return;
+      }
+    }
+
+    if (currentStep < 5) {
+      setCurrentStep((prev) => prev + 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      // Step 5 -> Review & Publish state
+      setIsPublished(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handlePrevStep = () => {
+    setValidationError("");
+    if (isPublished) {
+      setIsPublished(false);
+    } else if (currentStep > 1) {
+      setCurrentStep((prev) => prev - 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="hover:opacity-90">
+              <MessKhataLogo size="sm" withBadge />
+            </Link>
+            <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
+            <span className="text-xs font-bold text-[#0F5132] hidden sm:inline-flex items-center gap-1.5 bg-[#ECFDF3] px-2.5 py-0.5 rounded-full border border-[#A7F3D0]">
+              <Sparkles className="w-3.5 h-3.5" />
+              Owner Mess Setup Wizard
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsQrModalOpen(true)}
+              leftIcon={<QrCode className="w-3.5 h-3.5 text-[#0F5132]" />}
+              className="whitespace-nowrap text-xs"
+            >
+              <span className="hidden sm:inline">Print </span>QR Standee
+            </Button>
+            <Link href="/owner/settings">
+              <Button variant="ghost" size="sm" leftIcon={<Sliders className="w-3.5 h-3.5" />}>
+                Settings
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Sticky Step Progress Header (< 768px) */}
+      <div className="md:hidden sticky top-[57px] z-30 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-4 py-2.5 flex items-center justify-between">
+        <div>
+          <span className="text-xs font-bold font-numeric text-[#0F5132]">
+            Step {currentStep} of 5
+          </span>
+          <span className="text-xs text-[#667085] ml-1.5">
+            • {STEPS[currentStep - 1].title}
+          </span>
+        </div>
+        <div className="flex gap-1">
+          {STEPS.map((s) => (
+            <div
+              key={s.id}
+              className={cn(
+                "w-5 h-1.5 rounded-full transition-all",
+                s.id === currentStep
+                  ? "bg-[#0F5132]"
+                  : s.id < currentStep
+                  ? "bg-[#A7F3D0]"
+                  : "bg-[#EAECF0]"
+              )}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Main Content Workspace */}
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 pb-28 md:pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* ========================================================= */}
+          {/* DESKTOP LEFT VERTICAL STEPPER (>= 768px)                  */}
+          {/* ========================================================= */}
+          <aside className="hidden md:block md:col-span-4 lg:col-span-3 sticky top-20">
+            <Card elevated className="p-4 space-y-1">
+              <div className="px-3 py-2 border-b border-[#F2F4F7] mb-2">
+                <h3 className="text-xs font-bold text-[#667085] uppercase tracking-wider">
+                  Setup Progress
+                </h3>
+                <p className="text-xs font-bold text-[#101828] mt-0.5">
+                  {isPublished ? "Ready to Publish" : `${currentStep} of 5 Completed`}
+                </p>
+              </div>
+
+              {STEPS.map((step) => {
+                const Icon = step.icon;
+                const isCurrent = currentStep === step.id && !isPublished;
+                const isDone = currentStep > step.id || isPublished;
+
+                return (
+                  <button
+                    key={step.id}
+                    onClick={() => {
+                      setIsPublished(false);
+                      setCurrentStep(step.id);
+                    }}
+                    className={cn(
+                      "w-full flex items-start gap-3 p-2.5 rounded-lg text-left transition-all",
+                      isCurrent
+                        ? "bg-[#ECFDF3] border border-[#A7F3D0] shadow-xs"
+                        : "hover:bg-[#F9FAFB]"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition-colors mt-0.5",
+                        isDone
+                          ? "bg-[#0F5132] text-white"
+                          : isCurrent
+                          ? "bg-[#0F5132] text-white"
+                          : "bg-[#F2F4F7] text-[#667085]"
+                      )}
+                    >
+                      {isDone ? <Check className="w-4 h-4 text-white" /> : step.id}
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "text-xs font-bold leading-tight",
+                          isCurrent ? "text-[#0F5132]" : "text-[#101828]"
+                        )}
+                      >
+                        {step.title}
+                      </p>
+                      <p className="text-[11px] text-[#667085] truncate leading-normal mt-0.5">
+                        {step.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+
+              <div className="pt-3 border-t border-[#F2F4F7] mt-3">
+                <Button
+                  variant="outline-emerald"
+                  size="sm"
+                  className="w-full text-xs"
+                  onClick={() => setIsQrModalOpen(true)}
+                  leftIcon={<QrCode className="w-3.5 h-3.5" />}
+                >
+                  Print QR Standee
+                </Button>
+              </div>
+            </Card>
+          </aside>
+
+          {/* ========================================================= */}
+          {/* STEP FORM CANVAS                                          */}
+          {/* ========================================================= */}
+          <div className="md:col-span-8 lg:col-span-9 space-y-5">
+            {validationError && (
+              <Alert variant="danger" onDismiss={() => setValidationError("")}>
+                {validationError}
+              </Alert>
+            )}
+
+            {savedNotice && (
+              <Alert variant="success" onDismiss={() => setSavedNotice(false)}>
+                New 6-character Join Code generated: {joinCode}
+              </Alert>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* STEP 1: BASICS                                          */}
+            {/* ------------------------------------------------------- */}
+            {currentStep === 1 && !isPublished && (
+              <Card elevated className="p-5 sm:p-7 space-y-6">
+                <div>
+                  <Badge variant="emerald" size="sm" className="mb-1">
+                    Step 1 of 5
+                  </Badge>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
+                    Mess Basics &amp; Quick Join
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                    Your unique mess identifier, address, and printable QR standee for hostel dining tables.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  <Input
+                    label="Mess / Tiffin Name"
+                    placeholder="e.g. Annapurna Tiffin & Mess"
+                    value={messName}
+                    onChange={(e) => setMessName(e.target.value)}
+                    required
+                  />
+
+                  <Input
+                    label="Mess Location / Campus Area"
+                    placeholder="e.g. Lane 4, Near MIT World Peace University, Kothrud, Pune"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    required
+                  />
+
+                  <Input
+                    label="Owner Contact Phone (WhatsApp)"
+                    placeholder="98220 12345"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    leftIcon={<span className="text-xs font-bold font-numeric">+91</span>}
+                    required
+                  />
+
+                  {/* 6-Character Join Code & URL Preview */}
+                  <div className="p-4 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                      <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
+                        Student Quick-Join Code
+                      </span>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-2xl font-black font-numeric text-[#0F5132] tracking-widest">
+                          {joinCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRegenerateCode}
+                          className="p-1.5 rounded-md hover:bg-[#D1FADF] text-[#0F5132] transition-colors"
+                          title="Generate new random 6-character code"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-[#065F46] mt-1">
+                        Direct Link:{" "}
+                        <span className="font-mono underline">
+                          messkhata.in/join/{slug}
+                        </span>
+                      </p>
+                    </div>
+
+                    <Button
+                      variant="primary"
+                      size="md"
+                      onClick={() => setIsQrModalOpen(true)}
+                      leftIcon={<QrCode className="w-4 h-4" />}
+                    >
+                      View QR Standee
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* STEP 2: SCHEDULE                                        */}
+            {/* ------------------------------------------------------- */}
+            {currentStep === 2 && !isPublished && (
+              <Card elevated className="p-5 sm:p-7 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <Badge variant="emerald" size="sm" className="mb-1">
+                      Step 2 of 5
+                    </Badge>
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
+                      Meal Slots &amp; Weekday Schedule
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                      Configure serving timings and days open. No hardcoded slots.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline-emerald"
+                    size="sm"
+                    onClick={handleAddSlot}
+                    leftIcon={<Plus className="w-3.5 h-3.5" />}
+                  >
+                    Add Custom Slot
+                  </Button>
+                </div>
+
+                <div className="space-y-4">
+                  {slots.map((slot, index) => (
+                    <div
+                      key={slot.id || index}
+                      className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5 shadow-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-md bg-[#0F5132] text-white text-xs font-bold flex items-center justify-center">
+                            {index + 1}
+                          </span>
+                          <input
+                            type="text"
+                            value={slot.name}
+                            onChange={(e) => {
+                              const newSlots = [...slots];
+                              newSlots[index].name = e.target.value;
+                              setSlots(newSlots);
+                            }}
+                            className="font-bold text-sm sm:text-base text-[#101828] border-b border-transparent hover:border-[#D0D5DD] focus:border-[#0F5132] focus:outline-none px-1"
+                          />
+                        </div>
+                        {slots.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSlot(index)}
+                            className="p-1.5 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-md transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Start / End Time pickers */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <Input
+                          label="Serving Start Time"
+                          type="time"
+                          value={slot.startTime}
+                          onChange={(e) => {
+                            const newSlots = [...slots];
+                            newSlots[index].startTime = e.target.value;
+                            setSlots(newSlots);
+                          }}
+                        />
+                        <Input
+                          label="Serving End Time"
+                          type="time"
+                          value={slot.endTime}
+                          onChange={(e) => {
+                            const newSlots = [...slots];
+                            newSlots[index].endTime = e.target.value;
+                            setSlots(newSlots);
+                          }}
+                        />
+                      </div>
+
+                      {/* 7-Day Toggle Grid */}
+                      <div>
+                        <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                          Open Weekdays
+                        </label>
+                        <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                          {WEEKDAYS.map((w) => {
+                            const isSelected = slot.openWeekdays.includes(w.day);
+                            return (
+                              <button
+                                key={w.day}
+                                type="button"
+                                onClick={() => toggleSlotWeekday(index, w.day)}
+                                className={cn(
+                                  "py-2 text-xs font-bold rounded-lg border transition-all text-center",
+                                  isSelected
+                                    ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                                    : "bg-white text-[#667085] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                                )}
+                              >
+                                {w.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* STEP 3: PORTIONS & PRICES                               */}
+            {/* ------------------------------------------------------- */}
+            {currentStep === 3 && !isPublished && (
+              <Card elevated className="p-5 sm:p-7 space-y-6">
+                <div>
+                  <Badge variant="emerald" size="sm" className="mb-1">
+                    Step 3 of 5
+                  </Badge>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
+                    Portion Types &amp; Pricing
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                    Define Half ₹60, Full ₹80, or custom diets. Stored accurately as integer paise in Postgres.
+                  </p>
+                </div>
+
+                {/* Lunch Portions */}
+                <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+                    <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
+                      <span>Lunch Slot Portions</span>
+                      <Badge variant="neutral" size="sm">
+                        12:30 - 14:30
+                      </Badge>
+                    </h3>
+                  </div>
+
+                  <div className="space-y-3">
+                    {lunchPortions.map((p, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
+                      >
+                        <div className="flex-1">
+                          <Input
+                            placeholder="Portion Name"
+                            value={p.name}
+                            onChange={(e) => {
+                              const updated = [...lunchPortions];
+                              updated[idx].name = e.target.value;
+                              setLunchPortions(updated);
+                            }}
+                          />
+                        </div>
+                        <div className="w-32">
+                          <Input
+                            placeholder="Price (₹)"
+                            value={p.priceRupees}
+                            onChange={(e) => {
+                              const updated = [...lunchPortions];
+                              updated[idx].priceRupees = e.target.value;
+                              updated[idx].pricePaise = rupeesToPaise(e.target.value);
+                              setLunchPortions(updated);
+                            }}
+                            leftIcon={<span className="font-bold text-xs">₹</span>}
+                            isMono
+                          />
+                        </div>
+                        <label className="flex items-center gap-1.5 text-xs text-[#344054] cursor-pointer shrink-0">
+                          <input
+                            type="radio"
+                            name="default_lunch_portion"
+                            checked={p.isDefault}
+                            onChange={() => {
+                              const updated = lunchPortions.map((item, i) => ({
+                                ...item,
+                                isDefault: i === idx,
+                              }));
+                              setLunchPortions(updated);
+                            }}
+                            className="text-[#0F5132] focus:ring-[#0F5132]"
+                          />
+                          <span className="font-medium">Default</span>
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Dinner Portions */}
+                <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+                    <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
+                      <span>Dinner Slot Portions</span>
+                      <Badge variant="neutral" size="sm">
+                        19:30 - 21:30
+                      </Badge>
+                    </h3>
+                  </div>
+
+                  <div className="space-y-3">
+                    {dinnerPortions.map((p, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
+                      >
+                        <div className="flex-1">
+                          <Input
+                            placeholder="Portion Name"
+                            value={p.name}
+                            onChange={(e) => {
+                              const updated = [...dinnerPortions];
+                              updated[idx].name = e.target.value;
+                              setDinnerPortions(updated);
+                            }}
+                          />
+                        </div>
+                        <div className="w-32">
+                          <Input
+                            placeholder="Price (₹)"
+                            value={p.priceRupees}
+                            onChange={(e) => {
+                              const updated = [...dinnerPortions];
+                              updated[idx].priceRupees = e.target.value;
+                              updated[idx].pricePaise = rupeesToPaise(e.target.value);
+                              setDinnerPortions(updated);
+                            }}
+                            leftIcon={<span className="font-bold text-xs">₹</span>}
+                            isMono
+                          />
+                        </div>
+                        <label className="flex items-center gap-1.5 text-xs text-[#344054] cursor-pointer shrink-0">
+                          <input
+                            type="radio"
+                            name="default_dinner_portion"
+                            checked={p.isDefault}
+                            onChange={() => {
+                              const updated = dinnerPortions.map((item, i) => ({
+                                ...item,
+                                isDefault: i === idx,
+                              }));
+                              setDinnerPortions(updated);
+                            }}
+                            className="text-[#0F5132] focus:ring-[#0F5132]"
+                          />
+                          <span className="font-medium">Default</span>
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* STEP 4: PLANS                                           */}
+            {/* ------------------------------------------------------- */}
+            {currentStep === 4 && !isPublished && (
+              <Card elevated className="p-5 sm:p-7 space-y-6">
+                <div>
+                  <Badge variant="emerald" size="sm" className="mb-1">
+                    Step 4 of 5
+                  </Badge>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
+                    Billing Plan Styles
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                    Enable one or more customer billing options for your mess.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Plan 1: Pay-Per-Meal */}
+                  <div
+                    onClick={() => setEnablePayPerMeal(!enablePayPerMeal)}
+                    className={cn(
+                      "p-4 rounded-xl border cursor-pointer transition-all flex items-start gap-3",
+                      enablePayPerMeal
+                        ? "border-[#0F5132] bg-[#ECFDF3]/40 ring-1 ring-[#0F5132]"
+                        : "border-[#E4E7EC] bg-white hover:border-[#98A2B3]"
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={enablePayPerMeal}
+                      onChange={() => {}}
+                      className="w-4 h-4 rounded text-[#0F5132] mt-0.5"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-sm font-bold text-[#101828]">
+                          Pay-Per-Meal (Actual Consumed)
+                        </h4>
+                        <Badge variant="emerald" size="sm">
+                          Most Flexible
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-[#475467] mt-1">
+                        Billed per plate eaten or expected. ₹0 charged when student skips before cutoff.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Plan 2: Monthly Flat */}
+                  <div
+                    className={cn(
+                      "p-4 rounded-xl border transition-all space-y-3",
+                      enableMonthly
+                        ? "border-[#0F5132] bg-[#ECFDF3]/30 ring-1 ring-[#0F5132]"
+                        : "border-[#E4E7EC] bg-white"
+                    )}
+                  >
+                    <div
+                      onClick={() => setEnableMonthly(!enableMonthly)}
+                      className="flex items-start gap-3 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={enableMonthly}
+                        onChange={() => {}}
+                        className="w-4 h-4 rounded text-[#0F5132] mt-0.5"
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-bold text-[#101828]">
+                            Monthly Flat Package (Fixed Advance)
+                          </h4>
+                          <Badge variant="amber" size="sm">
+                            Predictable Revenue
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-[#475467] mt-1">
+                          Fixed monthly subscription fee paid at beginning of cycle.
+                        </p>
+                      </div>
+                    </div>
+
+                    {enableMonthly && (
+                      <div className="pt-2 pl-7 space-y-3 border-t border-[#A7F3D0]/60">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input
+                            label="Monthly Package Price (₹)"
+                            value={monthlyPriceRupees}
+                            onChange={(e) => setMonthlyPriceRupees(e.target.value)}
+                            leftIcon={<span className="font-bold text-xs">₹</span>}
+                            isMono
+                          />
+                        </div>
+
+                        {/* Skip Credit Rule */}
+                        <div className="p-3 bg-white border border-[#E4E7EC] rounded-lg space-y-2">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={enableMonthlySkipCredit}
+                              onChange={(e) => setEnableMonthlySkipCredit(e.target.checked)}
+                              className="w-4 h-4 rounded text-[#0F5132]"
+                            />
+                            <span className="text-xs font-bold text-[#101828]">
+                              Enable Skip Credit Deduction Rule
+                            </span>
+                          </label>
+
+                          {enableMonthlySkipCredit && (
+                            <div className="grid grid-cols-2 gap-3 pt-1">
+                              <Input
+                                label="Credit per meal skipped (₹)"
+                                value={monthlyCreditPerSkipRupees}
+                                onChange={(e) => setMonthlyCreditPerSkipRupees(e.target.value)}
+                                isMono
+                              />
+                              <Input
+                                label="Max skips credited / month"
+                                value={monthlyMaxSkips}
+                                onChange={(e) => setMonthlyMaxSkips(e.target.value)}
+                                isMono
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* STEP 5: RULES & CUTOFFS                                 */}
+            {/* ------------------------------------------------------- */}
+            {currentStep === 5 && !isPublished && (
+              <Card elevated className="p-5 sm:p-7 space-y-6">
+                <div>
+                  <Badge variant="emerald" size="sm" className="mb-1">
+                    Step 5 of 5
+                  </Badge>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
+                    Cutoff Rules &amp; Operations
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                    Prevent food waste and late skip disputes with automated cutoff enforcement.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Lunch Cutoff Rule */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
+                    <label className="text-xs font-bold text-[#101828] block">
+                      Lunch Slot Skip Cutoff Rule (Serving: 12:30 PM)
+                    </label>
+                    <Select
+                      value={lunchCutoffOption}
+                      onChange={(e) => setLunchCutoffOption(e.target.value as any)}
+                      options={[
+                        { value: "2_hours", label: "2 Hours before slot starts (10:30 AM IST)" },
+                        { value: "previous_day", label: "Previous day at 9:00 PM IST" },
+                      ]}
+                    />
+                    <p className="text-[11px] text-[#667085]">
+                      After cutoff, student app disables skip toggle and kitchen plate count is locked.
+                    </p>
+                  </div>
+
+                  {/* Dinner Cutoff Rule */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
+                    <label className="text-xs font-bold text-[#101828] block">
+                      Dinner Slot Skip Cutoff Rule (Serving: 07:30 PM)
+                    </label>
+                    <Select
+                      value={dinnerCutoffOption}
+                      onChange={(e) => setDinnerCutoffOption(e.target.value as any)}
+                      options={[
+                        { value: "2_hours", label: "2 Hours before slot starts (05:30 PM IST)" },
+                        { value: "previous_day", label: "Previous day at 9:00 PM IST" },
+                      ]}
+                    />
+                  </div>
+
+                  {/* Walk-in Mode Toggle */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-[#101828]">
+                        Walk-in Guest Mode
+                      </h4>
+                      <p className="text-xs text-[#475467] mt-0.5">
+                        Allow one-time walk-ins or guest eaters without monthly membership.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={walkInMode}
+                      onChange={(e) => setWalkInMode(e.target.checked)}
+                      className="w-5 h-5 rounded text-[#0F5132] mt-0.5 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Self Pause Toggle */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-[#101828]">
+                        Allow Student Self-Pause
+                      </h4>
+                      <p className="text-xs text-[#475467] mt-0.5">
+                        Students can declare 3-15 day pauses during semester exams or vacation.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={allowPause}
+                      onChange={(e) => setAllowPause(e.target.checked)}
+                      className="w-5 h-5 rounded text-[#0F5132] mt-0.5 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* UPI ID for Customer Payments */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
+                    <label className="text-xs font-bold text-[#101828] block">
+                      Owner UPI ID (for Auto QR Bill Payments)
+                    </label>
+                    <Input
+                      placeholder="e.g. ramesh.patil@okaxis"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      leftIcon={<IndianRupee className="w-4 h-4 text-[#0F5132]" />}
+                      isMono
+                      hint="Students scan and pay dues directly to this VPA"
+                    />
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* REVIEW & PUBLISH SCREEN                                 */}
+            {/* ------------------------------------------------------- */}
+            {isPublished && (
+              <Card elevated className="p-6 sm:p-8 space-y-6 animate-in fade-in">
+                <div className="text-center max-w-lg mx-auto space-y-1.5">
+                  <div className="w-12 h-12 rounded-full bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] mx-auto shadow-sm">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-[#101828]">
+                    Configuration Review
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#475467]">
+                    Review your setup rules. Click &quot;Publish Mess&quot; to make your join code and live headcount active.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
+                      Basics
+                    </span>
+                    <p className="font-bold text-sm text-[#101828]">{messName}</p>
+                    <p className="text-[#475467]">{address}</p>
+                    <p className="font-numeric font-bold text-[#101828]">
+                      Join Code: <span className="text-[#0F5132]">{joinCode}</span>
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
+                      Slots &amp; Portions
+                    </span>
+                    <p className="font-semibold text-[#101828]">
+                      Lunch: Half ₹{lunchPortions[0]?.priceRupees} / Full ₹{lunchPortions[1]?.priceRupees}
+                    </p>
+                    <p className="font-semibold text-[#101828]">
+                      Dinner: Half ₹{dinnerPortions[0]?.priceRupees} / Full ₹{dinnerPortions[1]?.priceRupees}
+                    </p>
+                    <p className="text-[#667085]">Open 7 Days a week</p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
+                      Active Plans
+                    </span>
+                    {enablePayPerMeal && <p className="font-medium">• Pay-Per-Meal (Per plate consumed)</p>}
+                    {enableMonthly && (
+                      <p className="font-medium font-numeric">
+                        • Monthly Flat ₹{monthlyPriceRupees} (Skip credit: ₹{monthlyCreditPerSkipRupees})
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
+                      Cutoff &amp; UPI
+                    </span>
+                    <p>Lunch Cutoff: 2 hrs before (10:30 AM)</p>
+                    <p>Dinner Cutoff: 2 hrs before (05:30 PM)</p>
+                    <p className="font-mono text-[#0F5132]">UPI: {upiId}</p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setIsPublished(false)}
+                    className="w-full sm:w-auto"
+                  >
+                    Edit Rules
+                  </Button>
+
+                  <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      className="w-full sm:w-auto"
+                      onClick={() => {
+                        router.push("/owner/settings");
+                      }}
+                      leftIcon={<ShieldCheck className="w-5 h-5" />}
+                    >
+                      Publish Mess &amp; Activate
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {/* Desktop Navigation Action Buttons */}
+            {!isPublished && (
+              <div className="hidden md:flex items-center justify-between pt-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handlePrevStep}
+                  disabled={currentStep === 1}
+                  leftIcon={<ArrowLeft className="w-4 h-4" />}
+                >
+                  Previous Step
+                </Button>
+
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={handleNextStep}
+                  rightIcon={<ArrowRight className="w-4 h-4" />}
+                >
+                  {currentStep === 5 ? "Review & Finish" : "Save & Continue"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* ========================================================= */}
+      {/* MOBILE STICKY BOTTOM ACTION BAR (< 768px)                 */}
+      {/* ========================================================= */}
+      {!isPublished && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E4E7EC] p-3 safe-bottom shadow-lg">
+          <div className="flex items-center justify-between gap-3">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handlePrevStep}
+              disabled={currentStep === 1}
+              className="px-3"
+            >
+              Back
+            </Button>
+
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1"
+              onClick={handleNextStep}
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+            >
+              {currentStep === 5 ? "Review & Finish" : "Save & Continue"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Printable QR Standee Modal */}
+      <QrStandeeModal
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        messName={messName}
+        slug={slug}
+        joinCode={joinCode}
+        address={address}
+        phone={phone}
+      />
+    </div>
+  );
+}

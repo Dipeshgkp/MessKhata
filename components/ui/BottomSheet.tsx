@@ -1,0 +1,91 @@
+"use client";
+
+import React, { useEffect } from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface BottomSheetProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title?: string;
+  description?: string;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function BottomSheet({
+  isOpen,
+  onClose,
+  title,
+  description,
+  children,
+  className,
+}: BottomSheetProps) {
+  // Prevent body scrolling when open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 bg-[#0C111D]/60 backdrop-blur-[2px] transition-opacity animate-in fade-in"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Sheet on Mobile / Modal on Desktop */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={cn(
+          "relative z-10 w-full max-w-lg bg-white rounded-t-2xl sm:rounded-xl shadow-2xl border border-[#E4E7EC] overflow-hidden animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-2 duration-200 text-left",
+          className
+        )}
+      >
+        {/* Mobile Drag Indicator Handle */}
+        <div className="flex sm:hidden justify-center pt-3 pb-1">
+          <div className="w-10 h-1.5 bg-[#D0D5DD] rounded-full" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-start justify-between p-4 sm:p-5 border-b border-[#F2F4F7]">
+          <div>
+            {title && (
+              <h3 className="text-base sm:text-lg font-bold text-[#101828]">
+                {title}
+              </h3>
+            )}
+            {description && (
+              <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
+                {description}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] rounded-lg transition-colors -mr-1"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content body with safe-area padding */}
+        <div className="p-4 sm:p-5 max-h-[75vh] overflow-y-auto safe-bottom">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

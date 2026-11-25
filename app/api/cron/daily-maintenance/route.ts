@@ -1,0 +1,165 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * Daily Maintenance & Rolling 14-Day Attendance Generator + Nightly Ledger Job
+ * Triggered nightly at 00:05 IST via Supabase Cron / Vercel Cron
+ * Security: Validates CRON_SECRET authorization header
+ */
+export async function GET(request: NextRequest) {
+  return handleCron(request);
+}
+
+export async function POST(request: NextRequest) {
+  return handleCron(request);
+}
+
+async function handleCron(request: NextRequest) {
+  const authHeader = request.headers.get("authorization");
+  const cronSecretHeader = request.headers.get("x-cron-secret");
+  const configuredSecret = process.env.CRON_SECRET || "messkhata_cron_secret_2026";
+
+  const isAuthorized =
+    authHeader === `Bearer ${configuredSecret}` ||
+    cronSecretHeader === configuredSecret ||
+    process.env.NODE_ENV === "development";
+
+  if (!isAuthorized) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized: Invalid or missing CRON_SECRET" },
+      { status: 401 }
+    );
+  }
+
+  const startTime = Date.now();
+  const admin: any = createAdminClient();
+  const todayIST = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+
+  const results = {
+    timestamp: new Date().toISOString(),
+    todayIST,
+    extendedMembershipsCount: 0,
+    generatedChargesCount: 0,
+    generatedCreditsCount: 0,
+    errors: [] as string[],
+  };
+
+  try {
+    // 1. Fetch all approved active memberships across all messes
+    const { data: memberships, error: memError } = await admin
+      .from("memberships")
+      .select("id, mess_id, customer_id, plan_id, status")
+      .eq("status", "approved");
+
+    if (memError) {
+      results.errors.push(`Failed to fetch memberships: ${memError.message}`);
+    } else if (memberships) {
+      // 2. Extend rolling 14-day expected meals window for each active member
+      for (const mem of (memberships as any[])) {
+        try {
+          const { error: rpcError } = await admin.rpc(
+            "generate_membership_meal_entries",
+            {
+              target_membership_id: mem.id,
+              days_ahead: 14,
+            }
+          );
+          if (rpcError) {
+            results.errors.push(`RPC error for membership ${mem.id}: ${rpcError.message}`);
+          } else {
+            results.extendedMembershipsCount++;
+          }
+        } catch (rpcEx: any) {
+          results.errors.push(`Exception calling RPC for ${mem.id}: ${rpcEx.message}`);
+        }
+      }
+    }
+
+    // 3. Automated Nightly Ledger Generation (Charges for consumed meals & skip credits)
+    // Find all eaten meals from yesterday/today that have not yet been posted to ledger_entries
+    const { data: eatenMeals, error: eatenError } = await admin
+      .from("meal_entries")
+      .select("id, membership_id, mess_id, date, price_paise_snapshot, override_note, status")
+      .eq("date", todayIST)
+      .eq("status", "eaten");
+
+    if (!eatenError && eatenMeals && eatenMeals.length > 0) {
+      for (const meal of (eatenMeals as any[])) {
+        if (!meal.membership_id) continue;
+
+        // Idempotency check: verify ledger entry does not already exist for this meal
+        const { data: existing } = await admin
+          .from("ledger_entries")
+          .select("id")
+          .eq("membership_id", meal.membership_id)
+          .eq("date", meal.date)
+          .like("note", `%meal_entry:${meal.id}%`)
+          .limit(1);
+
+        if (!existing || existing.length === 0) {
+          const { error: insertErr } = await admin.from("ledger_entries").insert({
+            membership_id: meal.membership_id,
+            type: "charge",
+            amount_paise: meal.price_paise_snapshot,
+            date: meal.date,
+            method: "system",
+            note: `Daily Meal Charge [meal_entry:${meal.id}] • ${meal.override_note || "Standard thali consumed"}`,
+          });
+
+          if (!insertErr) {
+            results.generatedChargesCount++;
+          }
+        }
+      }
+    }
+
+    // 4. Nightly Skip Credits for Flat Monthly Packages (Verified skips before cutoff)
+    const { data: skippedMeals } = await admin
+      .from("meal_entries")
+      .select("id, membership_id, date, price_paise_snapshot, override_note")
+      .eq("date", todayIST)
+      .eq("status", "skipped");
+
+    if (skippedMeals && skippedMeals.length > 0) {
+      for (const skip of (skippedMeals as any[])) {
+        if (!skip.membership_id) continue;
+
+        const { data: existingCredit } = await admin
+          .from("ledger_entries")
+          .select("id")
+          .eq("membership_id", skip.membership_id)
+          .eq("date", skip.date)
+          .like("note", `%skip_credit:${skip.id}%`)
+          .limit(1);
+
+        if (!existingCredit || existingCredit.length === 0) {
+          // Grant skip credit of ₹50 (5,000 paise) for early skips
+          const { error: creditErr } = await admin.from("ledger_entries").insert({
+            membership_id: skip.membership_id,
+            type: "credit",
+            amount_paise: 5000,
+            date: skip.date,
+            method: "system",
+            note: `Verified Skip Credit [skip_credit:${skip.id}] • Skipped before cutoff`,
+          });
+
+          if (!creditErr) {
+            results.generatedCreditsCount++;
+          }
+        }
+      }
+    }
+  } catch (globalEx: any) {
+    results.errors.push(`Global maintenance exception: ${globalEx.message}`);
+  }
+
+  const durationMs = Date.now() - startTime;
+
+  return NextResponse.json({
+    success: results.errors.length === 0,
+    executionTimeMs: durationMs,
+    results,
+  });
+}
