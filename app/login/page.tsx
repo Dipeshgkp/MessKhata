@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -290,6 +291,32 @@ function LoginContent() {
                   : "Students & Mess Owners sign in with your email"}
               </p>
             </div>
+
+            {/* OAuth Error Alert */}
+            {searchParams.get("error") === "google_auth_failed" && (
+              <Alert variant="danger" className="mb-4">
+                Google sign-in could not be completed. Please try again or use email verification below.
+              </Alert>
+            )}
+
+            {/* Google OAuth Button */}
+            {step === "input" && (
+              <div className="space-y-4 mb-5">
+                <GoogleSignInButton
+                  role={roleParam === "owner" ? "owner" : "student"}
+                  next={redirectParam || undefined}
+                  className="w-full"
+                />
+
+                <div className="relative flex items-center justify-center">
+                  <div className="border-t border-[#E4E7EC] w-full" />
+                  <span className="bg-white px-3 text-[11px] font-bold text-[#98A2B3] uppercase tracking-wider relative shrink-0">
+                    Or continue with email
+                  </span>
+                  <div className="border-t border-[#E4E7EC] w-full" />
+                </div>
+              </div>
+            )}
 
             {/* Method Tabs */}
             {step === "input" && (

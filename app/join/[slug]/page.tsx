@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { formatPaise } from "@/lib/domain/currency";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -443,35 +444,52 @@ function JoinMessContent() {
             )}
 
             {!otpSent ? (
-              <form onSubmit={handleInlineSendOtp} className="space-y-3">
-                <Input
-                  label="Email Address"
-                  type="email"
-                  placeholder="e.g. rahul@college.edu"
-                  value={inlineEmail}
-                  onChange={(e) => setInlineEmail(e.target.value)}
-                  leftIcon={<Mail className="w-4 h-4" />}
-                  required
+              <div className="space-y-3.5">
+                <GoogleSignInButton
+                  role="student"
+                  next={slugParam ? `/join/${slugParam}` : codeParam ? `/join?code=${codeParam}` : `/join/${mess.slug}`}
+                  label="Quick Sign In with Google"
+                  className="w-full"
                 />
-                <Button variant="primary" size="md" className="w-full">
-                  Send 6-Digit Login Code
-                </Button>
-                {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
-                  <div className="text-center pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInlineEmail("rahul.demo@mitpune.edu");
-                        setOtpSent(true);
-                        setInlineOtp("123456");
-                      }}
-                      className="text-xs text-[#0F5132] font-semibold hover:underline"
-                    >
-                      Quick fill Demo Student Email
-                    </button>
-                  </div>
-                )}
-              </form>
+
+                <div className="relative flex items-center justify-center py-1">
+                  <div className="border-t border-[#E4E7EC] w-full" />
+                  <span className="bg-white px-2.5 text-[10px] font-bold text-[#98A2B3] uppercase tracking-wider relative shrink-0">
+                    Or with email OTP
+                  </span>
+                  <div className="border-t border-[#E4E7EC] w-full" />
+                </div>
+
+                <form onSubmit={handleInlineSendOtp} className="space-y-3">
+                  <Input
+                    label="Email Address"
+                    type="email"
+                    placeholder="e.g. rahul@college.edu"
+                    value={inlineEmail}
+                    onChange={(e) => setInlineEmail(e.target.value)}
+                    leftIcon={<Mail className="w-4 h-4" />}
+                    required
+                  />
+                  <Button variant="primary" size="md" className="w-full">
+                    Send 6-Digit Login Code
+                  </Button>
+                  {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
+                    <div className="text-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInlineEmail("rahul.demo@mitpune.edu");
+                          setOtpSent(true);
+                          setInlineOtp("123456");
+                        }}
+                        className="text-xs text-[#0F5132] font-semibold hover:underline"
+                      >
+                        Quick fill Demo Student Email
+                      </button>
+                    </div>
+                  )}
+                </form>
+              </div>
             ) : (
               <form onSubmit={handleInlineVerifyOtp} className="space-y-3">
                 <Input
