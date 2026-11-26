@@ -58,6 +58,22 @@ export async function middleware(request: NextRequest) {
 
   // Strict role isolation for authenticated sessions
   if (user) {
+    const userEmail = (user.email || "").trim().toLowerCase();
+    const founderAllowlist = (process.env.FOUNDER_ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .concat(["founder@messkhata.in", "admin@messkhata.in"]);
+
+    const isFounder = founderAllowlist.includes(userEmail);
+
+    // Founder Admin is cleanly scoped to /admin/* and cannot leak into owner or student flows
+    if (isFounder && (pathname.startsWith("/owner") || pathname.startsWith("/customer"))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      return NextResponse.redirect(url);
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("active_role")
@@ -67,7 +83,7 @@ export async function middleware(request: NextRequest) {
     const activeRole = profile?.active_role;
 
     // Student accounts cannot access any /owner/* routes
-    if (pathname.startsWith("/owner") && activeRole === "customer") {
+    if (pathname.startsWith("/owner") && (activeRole === "customer" || activeRole === "student")) {
       const url = request.nextUrl.clone();
       url.pathname = "/customer/today";
       return NextResponse.redirect(url);

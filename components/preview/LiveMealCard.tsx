@@ -203,7 +203,7 @@ export function LiveMealCard() {
                   }
                 }}
                 className={cn(
-                  "w-full h-11 text-xs font-semibold rounded-lg border px-3 pr-8 transition-all appearance-none cursor-pointer",
+                  "w-full h-11 text-xs font-semibold rounded-lg border px-3 pr-10 transition-all appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none [&::-ms-expand]:hidden cursor-pointer",
                   portion === "CUSTOM" && status === "EATING"
                     ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132] font-bold"
                     : "bg-[#F9FAFB] border-[#D0D5DD] text-[#344054] hover:bg-white",

@@ -55,9 +55,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${jakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F6F7F9] text-[#101828] font-sans">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-[#F6F7F9] text-[#101828] font-sans"
+      >
         {children}
         <PwaInstallBanner />
       </body>

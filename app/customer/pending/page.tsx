@@ -59,7 +59,7 @@ export default function CustomerPendingPage() {
       if (user) {
         supabase
           .from("memberships")
-          .select("id, mess_id, status, join_note, joined_at, messes(name, phone)")
+          .select("id, mess_id, status, joined_at, messes(name, phone)")
           .eq("customer_id", user.id)
           .eq("status", "pending")
           .order("joined_at", { ascending: false })
@@ -73,7 +73,6 @@ export default function CustomerPendingPage() {
                 ...prev,
                 messName: m.messes?.name || prev.messName,
                 messPhone: m.messes?.phone || prev.messPhone,
-                note: m.join_note || prev.note,
               }));
             } else {
               // Check if user was already approved

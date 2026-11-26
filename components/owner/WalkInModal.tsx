@@ -113,6 +113,7 @@ export function WalkInModal({
             label="Payment Mode"
             value={paymentMode}
             onChange={(e) => setPaymentMode(e.target.value as any)}
+            className="appearance-none pr-10"
             options={[
               { value: "upi", label: "UPI (PhonePe / GPay)" },
               { value: "cash", label: "Cash Handover" },

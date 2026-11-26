@@ -835,7 +835,7 @@ function CustomerTodayContent() {
                               }
                             }}
                             className={cn(
-                              "w-full h-10 px-3 pr-8 rounded-lg border text-xs font-semibold appearance-none bg-white transition-all cursor-pointer",
+                              "w-full h-10 px-3 pr-10 rounded-lg border text-xs font-semibold appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none [&::-ms-expand]:hidden bg-white transition-all cursor-pointer",
                               meal.portion === "CUSTOM"
                                 ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132]"
                                 : "border-[#D0D5DD] text-[#344054] hover:border-[#98A2B3]",

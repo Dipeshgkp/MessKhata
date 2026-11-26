@@ -27,6 +27,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           <select
             id={selectId}
             ref={ref}
+            style={{
+              WebkitAppearance: "none",
+              MozAppearance: "none",
+              appearance: "none",
+              backgroundImage: "none",
+              ...props.style,
+            }}
             className={cn(
               "w-full h-11 appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none [&::-ms-expand]:hidden rounded-lg border border-[#D0D5DD] bg-white px-3.5 pr-10 text-sm text-[#101828] transition-colors focus:border-[#0F5132] focus:outline-none focus:ring-2 focus:ring-[#ECFDF3] disabled:bg-[#F9FAFB] disabled:text-[#98A2B3] shadow-[0_1px_2px_rgba(16,24,40,0.05)] cursor-pointer",
               error && "border-[#FDA29B] focus:border-[#B42318] focus:ring-[#FDA29B]",

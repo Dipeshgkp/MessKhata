@@ -384,10 +384,11 @@ export default function OwnerSettingsPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <Button
                 variant="secondary"
                 size="sm"
+                className="whitespace-nowrap px-3 text-xs"
                 onClick={handleCopyLink}
                 leftIcon={copied ? <Check className="w-3.5 h-3.5 text-[#0F5132]" /> : <Copy className="w-3.5 h-3.5" />}
               >
@@ -396,6 +397,7 @@ export default function OwnerSettingsPage() {
               <Button
                 variant="primary"
                 size="sm"
+                className="whitespace-nowrap px-3 text-xs"
                 onClick={() => setIsQrModalOpen(true)}
                 leftIcon={<QrCode className="w-3.5 h-3.5" />}
               >

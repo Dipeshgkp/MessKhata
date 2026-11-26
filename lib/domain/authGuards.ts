@@ -133,7 +133,7 @@ export async function resolveOwnerMess(
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileRow?.active_role === "customer") {
+    if (profileRow?.active_role === "customer" || profileRow?.active_role === "student") {
       router.replace("/customer/today");
       return null;
     }

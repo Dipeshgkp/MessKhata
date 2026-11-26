@@ -326,6 +326,7 @@ export default function SupportPage() {
                 label="Issue Category *"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as any)}
+                className="appearance-none pr-10"
                 options={[
                   { value: "login_otp", label: "Login / OTP Verification Issue" },
                   { value: "billing_khata", label: "Billing, Due Balance or Passbook Query" },
