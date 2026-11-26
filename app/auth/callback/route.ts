@@ -45,7 +45,8 @@ export async function GET(request: NextRequest) {
   }
 
   const user = data.user;
-  const targetRole = role === "owner" ? "owner" : "customer";
+  const isOwnerIntent = role === "owner";
+  const targetRole = isOwnerIntent ? "owner" : "customer";
   const googleName =
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||
@@ -72,13 +73,23 @@ export async function GET(request: NextRequest) {
       userProfile = newProfile;
     } else {
       userProfile = profile;
+      const updatePayload: Record<string, any> = {};
       if (!profile.full_name && googleName) {
+        updatePayload.full_name = googleName;
+      }
+      // Explicitly lock role if owner requested
+      if (isOwnerIntent && profile.active_role !== "owner") {
+        updatePayload.active_role = "owner";
+      } else if (role === "student" && profile.active_role === "owner") {
+        // If user explicitly signed in via student portal, set role to customer
+        updatePayload.active_role = "customer";
+      }
+
+      if (Object.keys(updatePayload).length > 0) {
         await (supabase.from("profiles") as any)
-          .update({ full_name: googleName })
+          .update(updatePayload)
           .eq("id", user.id);
-        if (userProfile) {
-          userProfile.full_name = googleName;
-        }
+        userProfile = { ...userProfile, ...updatePayload };
       }
     }
   } catch (err) {
@@ -105,16 +116,44 @@ export async function GET(request: NextRequest) {
     !safeNext.toLowerCase().includes("javascript:") &&
     !safeNext.toLowerCase().includes("data:");
 
-  if (safeNext && isSafeNext) {
-    redirectPath = safeNext;
-  } else if (!userProfile?.full_name || !userProfile?.phone) {
-    // Incomplete profile for first-time Google user -> go to onboarding
-    const roleQuery = role ? `?role=${encodeURIComponent(role)}` : (targetRole === "owner" ? "?role=owner" : "?role=student");
+  const isProfileIncomplete = !userProfile?.full_name || !userProfile?.phone;
+
+  if (isProfileIncomplete) {
+    const roleQuery = isOwnerIntent ? "?role=owner" : "?role=student";
     redirectPath = `/onboarding/profile${roleQuery}`;
-  } else if (userProfile.active_role === "owner") {
-    redirectPath = "/owner/kitchen";
+  } else if (isOwnerIntent || userProfile?.active_role === "owner") {
+    // Check if owner already has a mess
+    const { data: ownedMesses } = await (supabase.from("messes") as any)
+      .select("id")
+      .eq("owner_id", user.id)
+      .limit(1);
+
+    const hasMess = ownedMesses && ownedMesses.length > 0;
+    if (safeNext && isSafeNext && safeNext.startsWith("/owner")) {
+      redirectPath = safeNext;
+    } else if (hasMess) {
+      redirectPath = "/owner/kitchen";
+    } else {
+      redirectPath = "/owner/setup";
+    }
   } else {
-    redirectPath = "/customer/today";
+    // Student flow: check memberships to prevent /join <-> /customer/today loop
+    const { data: mems } = await (supabase.from("memberships") as any)
+      .select("id, status")
+      .eq("customer_id", user.id);
+
+    const approvedMem = mems?.find((m: any) => m.status === "approved");
+    const pendingMem = mems?.find((m: any) => m.status === "pending");
+
+    if (safeNext && isSafeNext && (safeNext.startsWith("/customer") || safeNext.startsWith("/join"))) {
+      redirectPath = safeNext;
+    } else if (approvedMem) {
+      redirectPath = "/customer/today";
+    } else if (pendingMem) {
+      redirectPath = "/customer/pending";
+    } else {
+      redirectPath = "/join";
+    }
   }
 
   const finalResponse = NextResponse.redirect(new URL(redirectPath, origin));

@@ -38,7 +38,17 @@ function JoinFinderContent() {
     email: string;
     displayName: string;
     role: "owner" | "customer" | "founder" | null;
+    hasApprovedMembership: boolean;
+    hasPendingMembership: boolean;
+    hasOwnedMess: boolean;
   } | null>(null);
+
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setUserSession(null);
+    router.refresh();
+  };
 
   useEffect(() => {
     const supabase = createClient();
@@ -52,21 +62,26 @@ function JoinFinderContent() {
 
         let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
 
-        if (!isFounder) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("active_role, full_name")
-            .eq("id", user.id)
-            .maybeSingle();
+        const [profileRes, messesRes, memsRes] = await Promise.all([
+          supabase.from("profiles").select("active_role, full_name").eq("id", user.id).maybeSingle(),
+          supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
+          supabase.from("memberships").select("id, status").eq("customer_id", user.id),
+        ]);
 
-          if ((profile as any)?.active_role === "owner") {
+        const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
+        const mems = memsRes.data || [];
+        const hasApprovedMembership = mems.some((m: any) => m.status === "approved");
+        const hasPendingMembership = mems.some((m: any) => m.status === "pending");
+
+        if (!isFounder) {
+          if ((profileRes.data as any)?.active_role === "owner" || hasOwnedMess) {
             role = "owner";
           }
         }
 
         const name =
           user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
+          (profileRes.data as any)?.full_name ||
           user.email?.split("@")[0] ||
           "User";
 
@@ -74,6 +89,9 @@ function JoinFinderContent() {
           email: user.email || "",
           displayName: name,
           role,
+          hasApprovedMembership,
+          hasPendingMembership,
+          hasOwnedMess,
         });
       }
     });
@@ -135,22 +153,48 @@ function JoinFinderContent() {
             </div>
           </Link>
           {userSession ? (
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <span className="hidden sm:inline-flex text-xs font-medium text-[#475467] bg-[#F2F4F7] px-2 py-1 rounded-md border border-[#E4E7EC] max-w-[130px] truncate">
                 {userSession.displayName}
               </span>
-              <Link
-                href={
-                  userSession.role === "founder"
-                    ? "/admin"
-                    : userSession.role === "owner"
-                    ? "/owner/kitchen"
-                    : "/customer/today"
-                }
-                className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+
+              {userSession.role === "founder" ? (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                >
+                  Admin Panel &rarr;
+                </Link>
+              ) : userSession.hasOwnedMess || userSession.role === "owner" ? (
+                <Link
+                  href={userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup"}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                >
+                  {userSession.hasOwnedMess ? "Kitchen Dashboard →" : "Set Up Mess →"}
+                </Link>
+              ) : userSession.hasApprovedMembership ? (
+                <Link
+                  href="/customer/today"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                >
+                  Go to Dashboard &rarr;
+                </Link>
+              ) : userSession.hasPendingMembership ? (
+                <Link
+                  href="/customer/pending"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] hover:bg-[#FEF0C7] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                >
+                  Pending Request &rarr;
+                </Link>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="text-xs font-semibold text-[#667085] hover:text-[#B42318] px-2 py-1.5 rounded-lg hover:bg-[#FEF3F2] transition-colors select-none"
               >
-                Go to Dashboard &rarr;
-              </Link>
+                Sign Out
+              </button>
             </div>
           ) : (
             <Link
@@ -250,6 +294,17 @@ function JoinFinderContent() {
                 Back to Home
               </Link>
             </div>
+
+            {(!userSession || (!userSession.hasOwnedMess && !userSession.hasApprovedMembership)) && (
+              <div className="pt-2.5 border-t border-[#F2F4F7] text-center">
+                <Link
+                  href="/login?role=owner&redirect=%2Fowner%2Fsetup"
+                  className="text-xs font-semibold text-[#0F5132] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Are you a Mess Owner? Set up your mess kitchen &rarr;</span>
+                </Link>
+              </div>
+            )}
           </Card>
         </div>
 

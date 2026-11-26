@@ -13,6 +13,7 @@ import {
   UserCheck,
   CheckCircle2,
   Lock,
+  Store,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -78,7 +79,17 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role"); // "student" | "owner"
   const rawRedirectParam = searchParams.get("redirect") || searchParams.get("next");
-  const defaultDashboard = roleParam === "owner" ? "/owner/kitchen" : roleParam === "student" ? "/customer/today" : "/onboarding/profile";
+  const [selectedRole, setSelectedRole] = useState<"student" | "owner">(roleParam === "owner" ? "owner" : "student");
+
+  React.useEffect(() => {
+    if (roleParam === "owner") {
+      setSelectedRole("owner");
+    } else if (roleParam === "student") {
+      setSelectedRole("student");
+    }
+  }, [roleParam]);
+
+  const defaultDashboard = selectedRole === "owner" ? "/owner/kitchen" : "/customer/today";
   const redirectParam = rawRedirectParam ? sanitizeRedirectPath(rawRedirectParam, defaultDashboard) : null;
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>("otp");
@@ -96,8 +107,8 @@ function LoginContent() {
 
   const getDestinationUrl = () => {
     if (redirectParam) return redirectParam;
-    if (roleParam) return `/onboarding/profile?role=${encodeURIComponent(roleParam)}`;
-    return "/onboarding/profile";
+    if (selectedRole === "owner") return "/owner/setup";
+    return "/join";
   };
 
   const handlePasswordAuth = async (e: React.FormEvent) => {
@@ -283,25 +294,51 @@ function LoginContent() {
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-4">
         <div className="w-full max-w-md space-y-4">
           <Card elevated className="p-6 sm:p-8">
+            {/* Explicit 2-Tab Role Selector */}
+            <div className="grid grid-cols-2 p-1 bg-[#F2F4F7] rounded-xl mb-6 border border-[#E4E7EC]">
+              <button
+                type="button"
+                onClick={() => setSelectedRole("student")}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[44px]",
+                  selectedRole === "student"
+                    ? "bg-white text-[#0F5132] shadow-xs"
+                    : "text-[#667085] hover:text-[#101828]"
+                )}
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>Student / Diner</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedRole("owner")}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[44px]",
+                  selectedRole === "owner"
+                    ? "bg-white text-[#0F5132] shadow-xs"
+                    : "text-[#667085] hover:text-[#101828]"
+                )}
+              >
+                <Store className="w-4 h-4" />
+                <span>Mess Owner</span>
+              </button>
+            </div>
+
             <div className="text-center space-y-1.5 mb-6">
               <Badge variant="emerald" size="sm" dot className="mb-1">
-                {roleParam === "student"
-                  ? "Student & Diner Sign-In"
-                  : roleParam === "owner"
+                {selectedRole === "owner"
                   ? "Mess Owner Portal"
-                  : authMethod === "password"
-                  ? "Secure Account Access"
-                  : "Secure Sign-In"}
+                  : "Student & Diner Portal"}
               </Badge>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
-                Sign in to MessKhata
+                {selectedRole === "owner"
+                  ? "Sign in to manage your Mess Kitchen"
+                  : "Sign in to your Student Khata"}
               </h1>
               <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
-                {roleParam === "student"
-                  ? "Students & Diners: sign in with your email to view daily menus, skip meals, and check your khata."
-                  : roleParam === "owner"
-                  ? "Mess Owners: sign in with your email to manage kitchen headcount, publish menus, and track dues."
-                  : "Students & Mess Owners sign in with your email"}
+                {selectedRole === "owner"
+                  ? "Access kitchen headcount, table standee QR, student members, and dues collection."
+                  : "Mark daily skips before cutoff, check tonight's menu, and view your meal passbook."}
               </p>
             </div>
 
@@ -316,8 +353,16 @@ function LoginContent() {
             {step === "input" && (
               <div className="space-y-4 mb-5">
                 <GoogleSignInButton
-                  role={roleParam === "owner" ? "owner" : "student"}
-                  next={redirectParam || undefined}
+                  role={selectedRole}
+                  next={
+                    redirectParam ||
+                    (selectedRole === "owner" ? "/owner/setup" : "/join")
+                  }
+                  label={
+                    selectedRole === "owner"
+                      ? "Continue as Owner with Google"
+                      : "Continue as Student with Google"
+                  }
                   className="w-full"
                 />
 

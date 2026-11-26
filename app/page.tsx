@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { BottomSheet } from "@/components/ui/BottomSheet";
 import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
 import { formatPaise } from "@/lib/domain/currency";
 import { createClient } from "@/lib/supabase/client";
@@ -41,16 +40,14 @@ export default function LandingPage() {
   const [searchedMess, setSearchedMess] = useState<SearchedMessResult | null>(null);
   const [searchError, setSearchError] = useState("");
   const [isSearching, setIsSearching] = useState(false);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [isOwnerRegisterOpen, setIsOwnerRegisterOpen] = useState(false);
-  const [loginPhone, setLoginPhone] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-
   // Authenticated user session for dynamic header
   const [userSession, setUserSession] = useState<{
     email: string;
     displayName: string;
     role: "owner" | "customer" | "founder";
+    hasOwnedMess: boolean;
+    hasApprovedMembership: boolean;
+    hasPendingMembership: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -65,21 +62,26 @@ export default function LandingPage() {
 
         let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
 
-        if (!isFounder) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("active_role")
-            .eq("id", user.id)
-            .maybeSingle();
+        const [profileRes, messesRes, memsRes] = await Promise.all([
+          supabase.from("profiles").select("active_role, full_name").eq("id", user.id).maybeSingle(),
+          supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
+          supabase.from("memberships").select("id, status").eq("customer_id", user.id),
+        ]);
 
-          if ((profile as any)?.active_role === "owner") {
+        const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
+        const mems = memsRes.data || [];
+        const hasApprovedMembership = mems.some((m: any) => m.status === "approved");
+        const hasPendingMembership = mems.some((m: any) => m.status === "pending");
+
+        if (!isFounder) {
+          if ((profileRes.data as any)?.active_role === "owner" || hasOwnedMess) {
             role = "owner";
           }
         }
 
         const name =
           user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
+          (profileRes.data as any)?.full_name ||
           user.email?.split("@")[0] ||
           "User";
 
@@ -87,6 +89,9 @@ export default function LandingPage() {
           email: user.email || "",
           displayName: name,
           role,
+          hasOwnedMess,
+          hasApprovedMembership,
+          hasPendingMembership,
         });
       }
     });
@@ -97,34 +102,6 @@ export default function LandingPage() {
     await supabase.auth.signOut();
     setUserSession(null);
     router.refresh();
-  };
-
-  // Register Modal Form State
-  const [regMessName, setRegMessName] = useState("");
-  const [regOwnerName, setRegOwnerName] = useState("");
-  const [regCity, setRegCity] = useState("");
-  const [regPhone, setRegPhone] = useState("");
-  const [regError, setRegError] = useState("");
-
-  const handleRegisterOwner = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!regMessName.trim() || regMessName.trim().length < 2) {
-      setRegError("Please enter your Mess / Tiffin name.");
-      return;
-    }
-    if (!regPhone.trim() || regPhone.replace(/\D/g, "").length < 10) {
-      setRegError("Please enter a valid 10-digit mobile number.");
-      return;
-    }
-    setRegError("");
-    setIsOwnerRegisterOpen(false);
-    const query = new URLSearchParams({
-      name: regMessName.trim(),
-      owner: regOwnerName.trim(),
-      city: regCity.trim(),
-      phone: regPhone.replace(/\D/g, ""),
-    }).toString();
-    router.push(`/owner/setup?${query}`);
   };
 
   const handleSearchMess = async (codeToSearch?: string) => {
@@ -196,25 +173,41 @@ export default function LandingPage() {
                   href={
                     userSession.role === "founder"
                       ? "/admin"
-                      : userSession.role === "owner"
-                      ? "/owner/kitchen"
-                      : "/customer/today"
+                      : userSession.hasOwnedMess || userSession.role === "owner"
+                      ? (userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup")
+                      : userSession.hasApprovedMembership
+                      ? "/customer/today"
+                      : userSession.hasPendingMembership
+                      ? "/customer/pending"
+                      : "/join"
                   }
                   className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-2.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
                 >
                   <span className="hidden sm:inline">
                     {userSession.role === "founder"
                       ? "Open Admin Panel →"
-                      : userSession.role === "owner"
+                      : userSession.hasOwnedMess
                       ? "Open Kitchen Dashboard →"
-                      : "Open My Khata →"}
+                      : userSession.role === "owner"
+                      ? "Complete Mess Setup →"
+                      : userSession.hasApprovedMembership
+                      ? "Open My Khata →"
+                      : userSession.hasPendingMembership
+                      ? "View Pending Request →"
+                      : "Find & Join Mess →"}
                   </span>
                   <span className="sm:hidden">
                     {userSession.role === "founder"
                       ? "Admin →"
-                      : userSession.role === "owner"
+                      : userSession.hasOwnedMess
                       ? "Kitchen →"
-                      : "My Khata →"}
+                      : userSession.role === "owner"
+                      ? "Setup →"
+                      : userSession.hasApprovedMembership
+                      ? "My Khata →"
+                      : userSession.hasPendingMembership
+                      ? "Pending →"
+                      : "Join →"}
                   </span>
                 </Link>
 
@@ -227,117 +220,95 @@ export default function LandingPage() {
                 </button>
               </>
             ) : (
-              <>
-                {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
-                <Link
-                  href="/login"
-                  className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5 sm:px-3.5 h-10 min-h-[44px] select-none"
-                >
-                  Sign In
-                </Link>
-
-                {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
-                <Link
-                  href="/login?role=owner"
-                  className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-3 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
-                >
-                  Register Mess
-                </Link>
-              </>
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-3.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+              >
+                Sign In
+              </Link>
             )}
           </div>
         </div>
       </header>
 
       {/* ========================================================= */}
-      {/* SPLIT HERO SECTION                                        */}
+      {/* HERO SECTION WITH TWO DISTINCT ROLE ENTRY CARDS           */}
       {/* ========================================================= */}
-      <section className="pt-8 sm:pt-14 pb-12 sm:pb-20 px-4 sm:px-6 max-w-6xl mx-auto w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left Column: Headlines & Quick Actions */}
-          <div className="lg:col-span-7 space-y-6 text-left">
-            <Badge variant="emerald" size="md" dot className="shadow-xs">
-              Built for Indian Mess &amp; Tiffin Businesses
-            </Badge>
+      <section className="pt-8 sm:pt-14 pb-12 sm:pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full">
+        <div className="space-y-6 text-left max-w-3xl">
+          <Badge variant="emerald" size="md" dot className="shadow-xs">
+            Built for Indian Mess &amp; Tiffin Businesses
+          </Badge>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#101828] tracking-tight leading-[1.15]">
-              Daily tiffin tracking &amp; mess khata,{" "}
-              <span className="text-[#0F5132] underline decoration-[#A7F3D0] decoration-wavy decoration-2">
-                without the WhatsApp chaos.
-              </span>
-            </h1>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#101828] tracking-tight leading-[1.15]">
+            Daily tiffin tracking &amp; mess khata,{" "}
+            <span className="text-[#0F5132] underline decoration-[#A7F3D0] decoration-wavy decoration-2">
+              without the WhatsApp chaos.
+            </span>
+          </h1>
 
-            <p className="text-sm sm:text-base text-[#475467] max-w-xl leading-relaxed">
-              Real-time kitchen headcounts before cooking begins. Strict cutoff-enforced meal skips in 1-tap. Transparent monthly ledgers with exact ₹0.01 billing accuracy and zero end-of-month disputes.
-            </p>
+          <p className="text-sm sm:text-base text-[#475467] leading-relaxed">
+            Real-time kitchen headcounts before cooking begins. Strict cutoff-enforced meal skips in 1-tap. Transparent monthly ledgers with exact ₹0.01 billing accuracy and zero end-of-month disputes.
+          </p>
+        </div>
 
-            {/* Student Quick-Join Card */}
-            <Card elevated className="p-4 sm:p-5 border-[#A7F3D0]/60 bg-gradient-to-b from-white to-[#F9FAFB]">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
-                    <Search className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#101828]">
-                      Student Quick-Join
-                    </h3>
-                    <p className="text-[11px] text-[#667085]">
-                      Enter your mess 6-character code to view tonight&apos;s menu &amp; mark skips
-                    </p>
-                  </div>
-                </div>
+        {/* Two Distinct Role Cards: Side-by-Side on Desktop, Stacked on Mobile */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-6 items-stretch mt-8 sm:mt-10">
+          {/* Card 1: FOR STUDENTS & DINERS */}
+          <Card elevated className="p-5 sm:p-6 border-[#A7F3D0]/60 bg-gradient-to-b from-white to-[#F9FAFB] flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Badge variant="emerald" size="sm" dot>
+                  FOR STUDENTS &amp; DINERS
+                </Badge>
+                <span className="text-[11px] font-semibold text-[#0F5132] bg-[#ECFDF3] px-2 py-0.5 rounded border border-[#A7F3D0]">
+                  100% Free
+                </span>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <div className="flex-1">
-                  <Input
-                    placeholder="Enter 6-char Mess Code"
-                    value={messCode}
-                    onChange={(e) => {
-                      setMessCode(e.target.value.toUpperCase());
-                      setSearchError("");
-                    }}
-                    isMono
-                    maxLength={6}
-                    error={searchError}
-                    leftIcon={<Store className="w-4 h-4" />}
-                  />
-                </div>
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => handleSearchMess()}
-                  isLoading={isSearching}
-                  leftIcon={<Search className="w-4 h-4" />}
-                  className="sm:w-auto w-full"
-                >
-                  Find Mess
-                </Button>
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-[#101828] tracking-tight">
+                  Join Your Mess or Check Tonight&apos;s Tiffin
+                </h3>
+                <p className="text-xs sm:text-sm text-[#475467] mt-1 leading-relaxed">
+                  Enter your 6-character mess code from your table standee or mess owner to check menus and mark daily meal skips.
+                </p>
               </div>
 
-              {/* Returning Student Sign-In Link */}
-              <div className="mt-3 pt-2.5 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <Link
-                  href="/login?role=student"
-                  className="text-[#0F5132] font-semibold hover:underline flex items-center gap-1.5 group text-xs sm:text-[13px]"
-                >
-                  <span>Already joined a mess? Sign in to your Khata</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0F5132] group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-                <a
-                  href="#discovery"
-                  className="text-[12px] text-[#475467] hover:text-[#0F5132] font-semibold flex items-center gap-1 transition-colors"
-                >
-                  <Compass className="w-3.5 h-3.5 text-[#0F5132]" />
-                  <span>Browse Open Messes &darr;</span>
-                </a>
+              {/* Form Input + Action */}
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="Enter 6-char Mess Code"
+                      value={messCode}
+                      onChange={(e) => {
+                        setMessCode(e.target.value.toUpperCase());
+                        setSearchError("");
+                      }}
+                      isMono
+                      maxLength={6}
+                      error={searchError}
+                      leftIcon={<Store className="w-4 h-4 text-[#667085]" />}
+                    />
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => handleSearchMess()}
+                    isLoading={isSearching}
+                    leftIcon={<Search className="w-4 h-4" />}
+                    className="sm:w-auto w-full font-bold whitespace-nowrap"
+                  >
+                    Find &amp; Join Mess
+                  </Button>
+                </div>
               </div>
 
               {/* Search Result Preview */}
               {searchedMess && (
-                <div className="mt-4 p-3.5 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl text-left animate-in fade-in">
-                  <div className="flex items-start justify-between">
+                <div className="p-3.5 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl text-left animate-in fade-in">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F5132]">
                         <CheckCircle2 className="w-4 h-4 text-[#0F5132]" />
@@ -353,7 +324,7 @@ export default function LandingPage() {
                     </div>
                     <Link
                       href={searchedMess.slug ? `/join/${searchedMess.slug}` : `/join?code=${messCode}`}
-                      className="inline-flex items-center justify-center font-medium rounded-lg transition-colors h-9 px-3 text-xs gap-1.5 min-h-[36px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                      className="inline-flex items-center justify-center font-bold rounded-lg transition-colors h-9 px-3 text-xs gap-1 min-h-[36px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none shrink-0"
                     >
                       <span>Enter Mess</span>
                       <ArrowRight className="w-3 h-3" />
@@ -361,92 +332,86 @@ export default function LandingPage() {
                   </div>
                 </div>
               )}
-            </Card>
+            </div>
 
-            {/* Owner CTA Button */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-              <Button
-                variant="outline-emerald"
-                size="lg"
-                onClick={() => setIsOwnerRegisterOpen(true)}
-                leftIcon={<ChefHat className="w-5 h-5 text-[#0F5132]" />}
-                className="w-full sm:w-auto whitespace-nowrap"
+            {/* Card Footer Links */}
+            <div className="mt-5 pt-3 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <Link
+                href="/login?role=student"
+                className="text-[#0F5132] font-semibold hover:underline flex items-center gap-1 group text-xs sm:text-[13px]"
               >
-                Register Mess (14-Day Free Trial)
-              </Button>
-              <div className="flex items-center gap-2 text-xs text-[#475467]">
-                <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
-                <span>Zero hardware required • Works on any Android/iOS</span>
+                <span>Already a member? Student Sign In &rarr;</span>
+              </Link>
+              <a
+                href="#discovery"
+                className="text-[#475467] hover:text-[#0F5132] font-medium flex items-center gap-1 transition-colors text-xs"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#0F5132]" />
+                <span>Browse Open Messes &darr;</span>
+              </a>
+            </div>
+          </Card>
+
+          {/* Card 2: FOR MESS & TIFFIN OWNERS */}
+          <Card elevated className="p-5 sm:p-6 border-[#E4E7EC] bg-white flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Badge variant="blue" size="sm" dot>
+                  FOR MESS &amp; TIFFIN OWNERS
+                </Badge>
+                <span className="text-[11px] font-semibold text-[#175CD3] bg-[#EFF8FF] px-2 py-0.5 rounded border border-[#B2DDFF]">
+                  14-Day Free Trial
+                </span>
+              </div>
+
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-[#101828] tracking-tight">
+                  Run Your Kitchen &amp; Khata Digitally
+                </h3>
+                <p className="text-xs sm:text-sm text-[#475467] mt-1 leading-relaxed">
+                  Complete kitchen operations and billing system built specifically for Indian mess &amp; tiffin centers.
+                </p>
+              </div>
+
+              {/* 3 Value Highlight Bullets */}
+              <ul className="space-y-2.5 text-xs sm:text-[13px] text-[#344054]">
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                  <span><strong>Daily headcount before cutoff:</strong> Stop ghost cooking and save ₹5,000+ monthly on food waste.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                  <span><strong>Automated monthly khata:</strong> Exact ₹0.01 calculation with 1-tap WhatsApp bill reminders.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                  <span><strong>Table standee QR:</strong> Instant 1-tap student onboarding with zero paper registers.</span>
+                </li>
+              </ul>
+
+              {/* Primary Action Button */}
+              <div className="pt-1">
+                <Link
+                  href="/login?role=owner&redirect=%2Fowner%2Fsetup"
+                  className="w-full inline-flex items-center justify-center font-bold rounded-lg transition-colors text-sm px-4 h-11 min-h-[44px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none gap-2"
+                >
+                  <ChefHat className="w-4 h-4" />
+                  <span>Register Your Mess &rarr;</span>
+                </Link>
               </div>
             </div>
-          </div>
 
-          {/* Right Column: Clean 3-Step Value Card */}
-          <div className="lg:col-span-5 flex flex-col items-center">
-            <div className="w-full max-w-md bg-white border border-[#E4E7EC] rounded-2xl p-6 sm:p-7 shadow-xs">
-              <div className="flex items-center justify-between pb-4 border-b border-[#F2F4F7]">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
-                    <ReceiptText className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#101828]">How MessKhata Works</h3>
-                    <p className="text-[11px] text-[#667085]">Zero paper registers • Zero WhatsApp chaos</p>
-                  </div>
-                </div>
-                <Badge variant="emerald" size="sm" dot>Live System</Badge>
-              </div>
-
-              <div className="mt-5 space-y-4">
-                {/* Step 1 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
-                    1
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Scan Standee QR or Enter Code</h4>
-                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
-                      Find your mess using their unique 6-character code or scan the QR placed at the kitchen counter.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 2 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
-                    2
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Skip Before Cutoff in 1 Tap</h4>
-                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
-                      Mark skips before kitchen cooking begins. The cook gets exact headcount; you never pay for uneaten meals.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 3 */}
-                <div className="flex items-start gap-3.5">
-                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
-                    3
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Transparent Passbook Khata</h4>
-                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
-                      Every eaten meal, portion change, and UPI/Cash payment is recorded in real time. Zero month-end disputes.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-[#F2F4F7] flex items-center justify-between text-xs text-[#667085]">
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
-                  <span className="font-medium text-[#344054]">DPDP Act Compliant</span>
-                </div>
-                <span className="font-semibold text-[#0F5132]">100% Free for Diners</span>
-              </div>
+            {/* Card Footer Links */}
+            <div className="mt-5 pt-3 border-t border-[#F2F4F7] flex items-center justify-between text-xs">
+              <Link
+                href="/login?role=owner&redirect=%2Fowner%2Fkitchen"
+                className="text-[#0F5132] font-semibold hover:underline flex items-center gap-1 group text-xs sm:text-[13px]"
+              >
+                <span>Already registered? Owner Sign In &rarr;</span>
+              </Link>
+              <span className="text-[11px] text-[#667085] hidden sm:inline">Zero hardware required</span>
             </div>
-          </div>
+          </Card>
         </div>
       </section>
 
@@ -623,142 +588,28 @@ export default function LandingPage() {
             <span>&copy; 2026 MessKhata. Designed for Indian tiffin services.</span>
           </div>
 
-          <div className="flex items-center gap-6">
-            <Link href="/privacy" className="hover:text-[#101828]">
-              Privacy
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <a href="#features" className="hover:text-[#101828] transition-colors">
+              Features
+            </a>
+            <a href="#how-it-works" className="hover:text-[#101828] transition-colors">
+              How It Works
+            </a>
+            <Link href="/join" className="hover:text-[#101828] transition-colors">
+              Browse Open Messes
             </Link>
-            <Link href="/terms" className="hover:text-[#101828]">
-              Terms
+            <Link href="/privacy" className="hover:text-[#101828] transition-colors">
+              Privacy Policy
             </Link>
-            <Link href="/support" className="hover:text-[#101828]">
-              Help &amp; Support
+            <Link href="/terms" className="hover:text-[#101828] transition-colors">
+              Terms of Service
             </Link>
-            <Link href="/login" className="hover:text-[#101828]">
-              Owner Portal
-            </Link>
-            <Link href="/owner/setup" className="hover:text-[#101828]">
-              Register Mess
+            <Link href="/support" className="hover:text-[#101828] transition-colors">
+              Support
             </Link>
           </div>
         </div>
       </footer>
-
-      {/* ========================================================= */}
-      {/* LOGIN MODAL (BOTTOMSHEET ON MOBILE, MODAL ON DESKTOP)     */}
-      {/* ========================================================= */}
-      <BottomSheet
-        isOpen={isLoginModalOpen}
-        onClose={() => {
-          setIsLoginModalOpen(false);
-          setOtpSent(false);
-        }}
-        title="Owner Login"
-        description="Access your kitchen headcount, members list, and monthly billing ledger."
-      >
-        <div className="space-y-4">
-          {!otpSent ? (
-            <>
-              <Input
-                label="Mobile Number or Email"
-                placeholder="98765 43210 or owner@mess.com"
-                value={loginPhone}
-                onChange={(e) => setLoginPhone(e.target.value)}
-                hint="We will send a 6-digit OTP or Magic Link"
-              />
-              <Button
-                variant="primary"
-                size="lg"
-                className="w-full"
-                onClick={() => setOtpSent(true)}
-              >
-                Send Login OTP
-              </Button>
-            </>
-          ) : (
-            <>
-              <div className="p-3 bg-[#ECFDF3] border border-[#A7F3D0] rounded-lg text-xs text-[#0F5132] font-medium">
-                Enter the 6-digit verification code sent to {loginPhone || "your phone"}.
-              </div>
-              <Input
-                label="Enter 6-Digit OTP"
-                placeholder="6-digit OTP"
-                isMono
-                maxLength={6}
-              />
-              <Link
-                href="/owner/kitchen"
-                className="w-full inline-flex items-center justify-center font-medium rounded-lg transition-colors h-12 px-6 text-base gap-2.5 min-h-[48px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
-                onClick={() => setIsLoginModalOpen(false)}
-              >
-                Verify &amp; Enter Dashboard
-              </Link>
-            </>
-          )}
-        </div>
-      </BottomSheet>
-
-      {/* ========================================================= */}
-      {/* OWNER REGISTER MODAL                                      */}
-      {/* ========================================================= */}
-      <BottomSheet
-        isOpen={isOwnerRegisterOpen}
-        onClose={() => {
-          setIsOwnerRegisterOpen(false);
-          setRegError("");
-        }}
-        title="Register Your Mess"
-        description="Get your 6-character mess code in 2 minutes. Start taking headcount tomorrow morning."
-      >
-        <form onSubmit={handleRegisterOwner} className="space-y-3.5">
-          {regError && (
-            <p className="text-xs text-[#B42318] font-semibold bg-[#FEF3F2] p-2 rounded-lg border border-[#FECDCA]">
-              {regError}
-            </p>
-          )}
-          <Input
-            label="Mess / Tiffin Name"
-            placeholder="e.g. Sai Krupa Tiffin & Mess"
-            value={regMessName}
-            onChange={(e) => {
-              setRegMessName(e.target.value);
-              setRegError("");
-            }}
-            required
-          />
-          <Input
-            label="Owner Name"
-            placeholder="e.g. Rajesh Kumar"
-            value={regOwnerName}
-            onChange={(e) => setRegOwnerName(e.target.value)}
-          />
-          <Input
-            label="City / Area"
-            placeholder="e.g. Pune, Kothrud"
-            value={regCity}
-            onChange={(e) => setRegCity(e.target.value)}
-          />
-          <Input
-            label="WhatsApp Phone Number"
-            placeholder="e.g. 98220 12345"
-            value={regPhone}
-            onChange={(e) => {
-              setRegPhone(e.target.value);
-              setRegError("");
-            }}
-            required
-          />
-          <div className="pt-2">
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              className="w-full"
-            >
-              Create Mess &amp; Generate Code
-            </Button>
-          </div>
-        </form>
-      </BottomSheet>
     </div>
   );
 }
