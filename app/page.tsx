@@ -189,7 +189,7 @@ export default function LandingPage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" suppressHydrationWarning>
             {userSession ? (
               <>
                 <Link

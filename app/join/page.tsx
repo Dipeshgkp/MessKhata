@@ -125,7 +125,7 @@ function JoinFinderContent() {
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2" suppressHydrationWarning>
           <Link href="/" className="hover:opacity-95 transition-opacity shrink-0">
             <div className="sm:hidden">
               <MessKhataLogo size="sm" withBadge={false} />
