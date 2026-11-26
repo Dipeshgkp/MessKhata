@@ -132,6 +132,15 @@ export default function CustomerAccountPage() {
       localStorage.removeItem("messkhata_offline_skip_queue");
       localStorage.removeItem("messkhata_active_owner_mess_id");
       localStorage.removeItem("messkhata_last_pending");
+      localStorage.removeItem("messkhata_active_owner_mess_name");
+      localStorage.removeItem("messkhata_active_owner_mess_code");
+      localStorage.removeItem("messkhata_active_owner_user_name");
+      localStorage.removeItem("messkhata_active_customer_mess_name");
+      localStorage.removeItem("messkhata_active_customer_mess_code");
+      localStorage.removeItem("messkhata_active_customer_user_name");
+    } catch {}
+    try {
+      await fetch("/auth/signout", { method: "POST" });
     } catch {}
     window.location.href = "/login";
   };

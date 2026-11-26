@@ -85,14 +85,25 @@ export async function GET(request: NextRequest) {
   // Determine redirect URL
   let redirectPath: string;
 
-  const isSafeNext =
-    next &&
-    next.startsWith("/") &&
-    !next.startsWith("//") &&
-    !next.includes("://");
+  let safeNext = next;
+  try {
+    if (safeNext) safeNext = decodeURIComponent(safeNext);
+  } catch {
+    safeNext = null;
+  }
 
-  if (isSafeNext) {
-    redirectPath = next;
+  const isSafeNext =
+    safeNext &&
+    safeNext.startsWith("/") &&
+    !safeNext.startsWith("//") &&
+    !safeNext.startsWith("/\\") &&
+    !safeNext.toLowerCase().includes("http:") &&
+    !safeNext.toLowerCase().includes("https:") &&
+    !safeNext.toLowerCase().includes("javascript:") &&
+    !safeNext.toLowerCase().includes("data:");
+
+  if (safeNext && isSafeNext) {
+    redirectPath = safeNext;
   } else if (!userProfile?.full_name || !userProfile?.phone) {
     // Incomplete profile for first-time Google user -> go to onboarding
     const roleQuery = role ? `?role=${encodeURIComponent(role)}` : (targetRole === "owner" ? "?role=owner" : "?role=student");

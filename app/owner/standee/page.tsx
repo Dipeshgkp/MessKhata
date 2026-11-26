@@ -103,10 +103,10 @@ export default function StandeePrintPage() {
       </header>
 
       {/* Main Printable Standee Canvas */}
-      <main className="flex-1 max-w-xl mx-auto w-full p-4 sm:p-8 flex items-center justify-center">
+      <main className="flex-1 max-w-xl mx-auto w-full p-2 sm:p-6 md:p-8 flex items-center justify-center">
         <div
           ref={printRef}
-          className="w-full bg-white border-2 border-[#0F5132] rounded-3xl p-8 sm:p-10 shadow-xl print:shadow-none print:border-4 print:border-[#0F5132] text-center space-y-6"
+          className="w-full max-w-sm sm:max-w-xl bg-white border-2 border-[#0F5132] rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl print:shadow-none print:border-4 print:border-[#0F5132] text-center space-y-5 sm:space-y-6"
         >
           {/* Top Brand Banner */}
           <div className="flex justify-center mb-2">
@@ -114,7 +114,7 @@ export default function StandeePrintPage() {
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black text-[#101828] tracking-tight">
+            <h1 className="text-xl sm:text-3xl font-black text-[#101828] tracking-tight">
               {messName}
             </h1>
             <p className="text-xs sm:text-sm text-[#475467] max-w-md mx-auto">
@@ -123,8 +123,8 @@ export default function StandeePrintPage() {
           </div>
 
           {/* Scannable High-Contrast QR Code Card */}
-          <div className="p-6 bg-gradient-to-b from-[#ECFDF3] to-white rounded-2xl border-2 border-[#A7F3D0] inline-block mx-auto shadow-inner">
-            <div className="w-56 h-56 sm:w-64 sm:h-64 bg-white p-3 rounded-xl border border-[#D0D5DD] flex items-center justify-center mx-auto relative shadow-sm">
+          <div className="p-3 sm:p-6 bg-gradient-to-b from-[#ECFDF3] to-white rounded-2xl border-2 border-[#A7F3D0] inline-block mx-auto shadow-inner max-w-full">
+            <div className="w-44 h-44 xs:w-56 xs:h-56 sm:w-64 sm:h-64 bg-white p-2.5 sm:p-3 rounded-xl border border-[#D0D5DD] flex items-center justify-center mx-auto relative shadow-sm">
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
@@ -139,7 +139,7 @@ export default function StandeePrintPage() {
               )}
             </div>
 
-            <p className="text-xs font-bold text-[#0F5132] mt-3 uppercase tracking-wider">
+            <p className="text-[11px] sm:text-xs font-bold text-[#0F5132] mt-2.5 sm:mt-3 uppercase tracking-wider">
               Scan with Phone Camera or Google Lens
             </p>
           </div>

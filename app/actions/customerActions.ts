@@ -448,6 +448,16 @@ export async function requestAccountDeletionAction(): Promise<ActionResponse<{ c
             data: { cleared: false },
           };
         }
+
+        if (duesPaise < 0) {
+          const messName = mem.messes?.name || "your registered mess";
+          const advanceRupees = (Math.abs(duesPaise) / 100).toFixed(2);
+          return {
+            success: false,
+            message: `You have an unrefunded advance balance of ₹${advanceRupees} with ${messName}. Please collect your refund before deleting your account.`,
+            data: { cleared: false },
+          };
+        }
       }
     }
 

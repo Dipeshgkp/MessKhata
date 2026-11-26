@@ -21,6 +21,7 @@ import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { NotificationDrawer } from "@/components/layout/NotificationDrawer";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 
 export type UserRole = "customer" | "owner";
 
@@ -124,6 +125,46 @@ export function AppShell({
   };
 
   const navItems = role === "customer" ? CUSTOMER_NAV : OWNER_NAV;
+
+  const handleSignOut = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    // 1. Immediately reset local UI display state
+    setCachedMessName("");
+    setCachedMessCode("");
+    setCachedUserName("");
+
+    // 2. Clear all local storage session items
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("messkhata_active_owner_mess_name");
+        localStorage.removeItem("messkhata_active_owner_mess_code");
+        localStorage.removeItem("messkhata_active_owner_user_name");
+        localStorage.removeItem("messkhata_active_customer_mess_name");
+        localStorage.removeItem("messkhata_active_customer_mess_code");
+        localStorage.removeItem("messkhata_active_customer_user_name");
+        localStorage.removeItem("messkhata_active_owner_mess_id");
+        localStorage.removeItem("messkhata_last_pending");
+        localStorage.removeItem("messkhata_offline_skip_queue");
+      } catch (err) {
+        console.warn("Error purging localStorage on signout:", err);
+      }
+    }
+
+    // 3. Clear Supabase client session & trigger signout route
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.warn("Error signing out:", err);
+    }
+
+    try {
+      await fetch("/auth/signout", { method: "POST" });
+    } catch {}
+
+    router.refresh();
+    router.push("/login");
+  };
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col md:flex-row antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
@@ -243,10 +284,10 @@ export function AppShell({
             </Badge>
           </div>
 
-          <form action="/auth/signout" method="post" className="w-full">
+          <form onSubmit={handleSignOut} action="/auth/signout" method="post" className="w-full">
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all"
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 text-rose-600" />
               <span>Sign Out</span>

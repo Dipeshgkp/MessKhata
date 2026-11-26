@@ -40,11 +40,46 @@ export default function LoginPage() {
   );
 }
 
+function sanitizeRedirectPath(raw: string | null | undefined, fallback: string): string {
+  if (!raw || typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  // Safe URI decoding check
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    return fallback;
+  }
+
+  // Must start with a single slash and never '//' or '/\'
+  if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.startsWith("/\\")) {
+    return fallback;
+  }
+
+  // Reject any protocol schemes or data/script schemes
+  const lower = decoded.toLowerCase();
+  if (
+    lower.includes("http:") ||
+    lower.includes("https:") ||
+    lower.includes("javascript:") ||
+    lower.includes("data:") ||
+    lower.includes("vbscript:")
+  ) {
+    return fallback;
+  }
+
+  return trimmed;
+}
+
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role"); // "student" | "owner"
-  const redirectParam = searchParams.get("redirect");
+  const rawRedirectParam = searchParams.get("redirect") || searchParams.get("next");
+  const defaultDashboard = roleParam === "owner" ? "/owner/kitchen" : roleParam === "student" ? "/customer/today" : "/onboarding/profile";
+  const redirectParam = rawRedirectParam ? sanitizeRedirectPath(rawRedirectParam, defaultDashboard) : null;
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>("otp");
   const [email, setEmail] = useState("");
