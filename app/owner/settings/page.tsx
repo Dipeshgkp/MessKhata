@@ -652,10 +652,9 @@ export default function OwnerSettingsPage() {
                     },
                   ]);
                 }}
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
                 className="text-xs min-h-[44px] px-3 select-none"
               >
-                + Add Custom Option
+                Add Custom Option
               </Button>
             </div>
 
@@ -765,10 +764,9 @@ export default function OwnerSettingsPage() {
                     },
                   ]);
                 }}
-                leftIcon={<Plus className="w-3.5 h-3.5" />}
                 className="text-xs min-h-[44px] px-3 select-none"
               >
-                + Add Custom Option
+                Add Custom Option
               </Button>
             </div>
 

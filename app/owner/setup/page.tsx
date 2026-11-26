@@ -850,10 +850,9 @@ export default function OwnerSetupWizard() {
                             },
                           ]);
                         }}
-                        leftIcon={<Plus className="w-3.5 h-3.5" />}
                         className="text-xs shrink-0 self-start sm:self-auto"
                       >
-                        + Add Custom Option
+                        Add Custom Option
                       </Button>
                     </div>
 
@@ -1012,10 +1011,9 @@ export default function OwnerSetupWizard() {
                             },
                           ]);
                         }}
-                        leftIcon={<Plus className="w-3.5 h-3.5" />}
                         className="text-xs shrink-0 self-start sm:self-auto"
                       >
-                        + Add Custom Option
+                        Add Custom Option
                       </Button>
                     </div>
 
