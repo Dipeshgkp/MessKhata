@@ -247,13 +247,19 @@ export default function LoginPage() {
           <Card elevated className="p-6 sm:p-8">
             <div className="text-center space-y-1.5 mb-6">
               <Badge variant="emerald" size="sm" dot className="mb-1">
-                Passwordless Sign-In
+                {authMethod === "password" ? "Secure Account Access" : "Passwordless Sign-In"}
               </Badge>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
                 Welcome to MessKhata
               </h1>
               <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
-                Enter your email address to receive an instant verification code or magic link.
+                {authMethod === "password"
+                  ? isSignUp
+                    ? "Enter your email and create a password to set up your account."
+                    : "Enter your email and password to access your mess or student portal."
+                  : authMethod === "magic_link"
+                  ? "Enter your email address to receive a 1-click sign-in link in your inbox."
+                  : "Enter your email address to receive an instant 6-digit verification code."}
               </p>
             </div>
 
@@ -361,7 +367,7 @@ export default function LoginPage() {
                   >
                     {isSignUp
                       ? "Already have an account? Sign In with Password"
-                      : "Need a new account? Create one with Password (Zero Email limits)"}
+                      : "Need a new account? Create one with Password"}
                   </button>
                 </div>
               </form>
