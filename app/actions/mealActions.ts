@@ -6,7 +6,7 @@ export interface MealActionResponse {
   success: boolean;
   message: string;
   newStatus?: "expected" | "skipped";
-  newPortion?: "HALF" | "FULL";
+  newPortion?: "HALF" | "FULL" | "CUSTOM";
   cutoffClosed?: boolean;
 }
 
@@ -66,15 +66,18 @@ export async function toggleMealSkipAction(params: {
 }
 
 /**
- * Server-enforced portion update (Half vs Full)
+ * Server-enforced portion update (Half vs Full vs Custom Thali)
  */
 export async function changeMealPortionAction(params: {
   mealEntryId: string;
-  newPortion: "HALF" | "FULL";
+  newPortion: "HALF" | "FULL" | "CUSTOM";
+  customPortionId?: string;
+  customPortionName?: string;
+  pricePaise?: number;
   cutoffTime24h: string;
   dateStr: string;
 }): Promise<MealActionResponse> {
-  const { mealEntryId, newPortion, cutoffTime24h, dateStr } = params;
+  const { mealEntryId, newPortion, customPortionId, customPortionName, pricePaise, cutoffTime24h, dateStr } = params;
 
   const todayIST = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -84,14 +87,18 @@ export async function changeMealPortionAction(params: {
   if (dateStr === todayIST && cutoffStatus.isPassed) {
     return {
       success: false,
-      message: `Cutoff closed at ${cutoffStatus.formattedCutoffTime}. Portion size is locked for tonight.`,
+      message: `Cutoff closed at ${cutoffStatus.formattedCutoffTime}. Portion choice is locked for tonight.`,
       cutoffClosed: true,
     };
   }
 
+  const label = newPortion === "CUSTOM"
+    ? (customPortionName || "Custom Thali")
+    : (newPortion === "HALF" ? "Half Diet" : "Full Diet");
+
   return {
     success: true,
-    message: `Portion updated to ${newPortion === "HALF" ? "Half Diet" : "Full Diet"}.`,
+    message: `Portion updated to ${label}.`,
     newPortion,
   };
 }

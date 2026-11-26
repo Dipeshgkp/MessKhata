@@ -13,6 +13,7 @@ import {
   PauseCircle,
   AlertCircle,
   ChevronRight,
+  ChevronDown,
   UtensilsCrossed,
   RotateCcw,
   ReceiptText,
@@ -119,6 +120,53 @@ function CustomerTodayContent() {
   const [feedbackNotice, setFeedbackNotice] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Live query to fetch enabled custom portions for the selected day/menu
+  useEffect(() => {
+    const supabase = createClient();
+    async function loadCustomPortionsForDay() {
+      try {
+        const { data: customPortions } = await supabase
+          .from("portion_types")
+          .select("id, name, price_paise, meal_slot_id, is_custom")
+          .eq("is_custom", true);
+
+        const { data: dayMenus } = await supabase
+          .from("menus")
+          .select("meal_slot_id, enabled_custom_portion_ids, meal_slots(name)")
+          .eq("date", selectedDate);
+
+        if (customPortions && customPortions.length > 0 && dayMenus && dayMenus.length > 0) {
+          setMeals((prev) =>
+            prev.map((m) => {
+              const menu = (dayMenus as any[]).find(
+                (dm) =>
+                  dm.meal_slots?.name?.toLowerCase() === m.slotName.toLowerCase() ||
+                  dm.meal_slot_id === m.id
+              );
+              const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
+              const available = (customPortions as any[])
+                .filter((cp) => enabledIds.includes(cp.id))
+                .map((cp) => ({
+                  id: cp.id,
+                  name: cp.name,
+                  pricePaise: cp.price_paise,
+                }));
+
+              // If menus exist for this day, update with actual configured options
+              return {
+                ...m,
+                enabledCustomOptions: available,
+              };
+            })
+          );
+        }
+      } catch {
+        // Keep initial fallback state
+      }
+    }
+    loadCustomPortionsForDay();
+  }, [selectedDate]);
+
   // Meals for Today
   const [meals, setMeals] = useState([
     {
@@ -127,7 +175,10 @@ function CustomerTodayContent() {
       timing: "12:30 PM - 02:30 PM",
       cutoffTime24h: "10:30",
       status: "eaten" as "expected" | "skipped" | "eaten",
-      portion: "FULL" as "HALF" | "FULL",
+      portion: "FULL" as "HALF" | "FULL" | "CUSTOM",
+      customPortionId: undefined as string | undefined,
+      customPortionName: undefined as string | undefined,
+      customPricePaise: undefined as number | undefined,
       halfPricePaise: 6000,
       fullPricePaise: 8000,
       menuItems: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Boondi Raita"],
@@ -135,6 +186,7 @@ function CustomerTodayContent() {
       specialLabel: "",
       specialPricePaise: 0,
       specialOptedIn: false,
+      enabledCustomOptions: [] as Array<{ id: string; name: string; pricePaise: number }>,
     },
     {
       id: "entry-dinner",
@@ -142,7 +194,10 @@ function CustomerTodayContent() {
       timing: "07:30 PM - 09:30 PM",
       cutoffTime24h: "19:30",
       status: "expected" as "expected" | "skipped" | "eaten",
-      portion: "FULL" as "HALF" | "FULL",
+      portion: "FULL" as "HALF" | "FULL" | "CUSTOM",
+      customPortionId: undefined as string | undefined,
+      customPortionName: undefined as string | undefined,
+      customPricePaise: undefined as number | undefined,
       halfPricePaise: 6000,
       fullPricePaise: 8000,
       menuItems: ["Shahi Paneer", "Dal Makhani", "3 Butter Phulkas", "Jeera Rice", "Gulab Jamun"],
@@ -150,6 +205,10 @@ function CustomerTodayContent() {
       specialLabel: "Wednesday Chicken / Paneer Feast",
       specialPricePaise: 4000, // +₹40 special addon
       specialOptedIn: false,
+      enabledCustomOptions: [
+        { id: "custom-chicken-opt", name: "Chicken Thali", pricePaise: 12000 },
+        { id: "custom-paneer-opt", name: "Paneer Special Thali", pricePaise: 11000 },
+      ] as Array<{ id: string; name: string; pricePaise: number }>,
     },
   ]);
 
@@ -252,7 +311,58 @@ function CustomerTodayContent() {
     }
 
     setMeals((prev) =>
-      prev.map((m) => (m.id === mealId ? { ...m, portion } : m))
+      prev.map((m) =>
+        m.id === mealId
+          ? {
+              ...m,
+              portion,
+              customPortionId: undefined,
+              customPortionName: undefined,
+              customPricePaise: undefined,
+            }
+          : m
+      )
+    );
+    setFeedbackNotice(res.message);
+    setTimeout(() => setFeedbackNotice(""), 2500);
+  };
+
+  // Change Portion to Custom Special Thali
+  const handleCustomPortionSelect = async (
+    mealId: string,
+    customOption: { id: string; name: string; pricePaise: number }
+  ) => {
+    const target = meals.find((m) => m.id === mealId);
+    if (!target) return;
+
+    const res = await changeMealPortionAction({
+      mealEntryId: mealId,
+      newPortion: "CUSTOM",
+      customPortionId: customOption.id,
+      customPortionName: customOption.name,
+      pricePaise: customOption.pricePaise,
+      cutoffTime24h: target.cutoffTime24h,
+      dateStr: selectedDate,
+    });
+
+    if (!res.success) {
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+      return;
+    }
+
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === mealId
+          ? {
+              ...m,
+              portion: "CUSTOM",
+              customPortionId: customOption.id,
+              customPortionName: customOption.name,
+              customPricePaise: customOption.pricePaise,
+            }
+          : m
+      )
     );
     setFeedbackNotice(res.message);
     setTimeout(() => setFeedbackNotice(""), 2500);
@@ -582,6 +692,68 @@ function CustomerTodayContent() {
                         <span className="font-numeric">{formatPaise(meal.fullPricePaise)}</span>
                       </button>
                     </div>
+
+                    {/* Dynamic More Options / Special Thali Dropdown */}
+                    {meal.enabledCustomOptions && meal.enabledCustomOptions.length > 0 && (
+                      <div className="mt-2.5 pt-2 border-t border-dashed border-[#E4E7EC]">
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[11px] font-semibold text-[#667085]">
+                            More Options / Special Thali
+                          </label>
+                          {meal.portion === "CUSTOM" && (
+                            <button
+                              type="button"
+                              onClick={() => handlePortionSelect(meal.id, "FULL")}
+                              className="text-[10px] text-[#0F5132] font-semibold hover:underline"
+                            >
+                              Reset to Standard Diet
+                            </button>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <select
+                            disabled={meal.status === "skipped" || isCutoffPassed}
+                            value={meal.portion === "CUSTOM" ? meal.customPortionId || "" : ""}
+                            onChange={(e) => {
+                              const selectedId = e.target.value;
+                              if (!selectedId) {
+                                handlePortionSelect(meal.id, "FULL");
+                                return;
+                              }
+                              const opt = meal.enabledCustomOptions?.find((o) => o.id === selectedId);
+                              if (opt) {
+                                handleCustomPortionSelect(meal.id, opt);
+                              }
+                            }}
+                            className={cn(
+                              "w-full h-10 px-3 pr-8 rounded-lg border text-xs font-semibold appearance-none bg-white transition-all cursor-pointer",
+                              meal.portion === "CUSTOM"
+                                ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132]"
+                                : "border-[#D0D5DD] text-[#344054] hover:border-[#98A2B3]",
+                              (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                            )}
+                          >
+                            <option value="">
+                              {meal.portion === "CUSTOM"
+                                ? `Selected: ${meal.customPortionName} (${formatPaise(meal.customPricePaise || 0)})`
+                                : "Choose a special option..."}
+                            </option>
+                            {meal.enabledCustomOptions.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.name} — {formatPaise(opt.pricePaise)}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-[#667085] absolute right-2.5 top-3 pointer-events-none" />
+                        </div>
+                        {meal.portion === "CUSTOM" && (
+                          <div className="mt-1 text-[11px] font-medium text-[#0F5132] flex items-center justify-between">
+                            <span>Active: {meal.customPortionName}</span>
+                            <span className="font-numeric font-bold">{formatPaise(meal.customPricePaise || 0)}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Full-Width Action Button (48px Touch Target) */}

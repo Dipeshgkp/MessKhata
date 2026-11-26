@@ -55,7 +55,8 @@ const SEED_KITCHEN_MEALS: KitchenMealRecord[] = [
     id: "km-1",
     name: "Rahul Sharma",
     phone: "+91 98765 43210",
-    portion: "FULL",
+    portion: "CUSTOM",
+    customPortionName: "Chicken Thali",
     isSpecial: true,
     status: "expected",
     pricePaise: 12000, // ₹120 Chicken special
@@ -489,17 +490,23 @@ function KitchenDashboardContent() {
             </span>
           </div>
 
-          {/* KPI 4: SPECIALS / SKIPPED */}
+          {/* KPI 4: SPECIALS / CUSTOM / SKIPPED */}
           <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] shadow-xs flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
-              Specials / Skips
+              {kpis.customPlates > 0 ? "Custom & Specials" : "Specials / Skips"}
             </span>
             <div className="text-2xl sm:text-3xl font-black font-numeric text-[#B45309] mt-1 tracking-tight">
-              {kpis.specialOptIns} Special
+              {kpis.customPlates > 0 ? `${kpis.customPlates} Custom` : `${kpis.specialOptIns} Special`}
             </div>
-            <span className="text-[10px] text-[#B45309] font-bold font-numeric mt-1">
-              {kpis.skippedPlates} Skipped (₹0)
-            </span>
+            <div className="text-[10px] text-[#B45309] font-bold font-numeric mt-1 flex flex-wrap items-center gap-1">
+              {kpis.customPlates > 0 &&
+                Object.entries(kpis.customBreakdown).map(([name, count]) => (
+                  <span key={name} className="bg-white/80 px-1 py-0.5 rounded text-[9px]">
+                    {name}: {count}
+                  </span>
+                ))}
+              <span>{kpis.skippedPlates} Skipped (₹0)</span>
+            </div>
           </div>
         </div>
 
@@ -622,12 +629,18 @@ function KitchenDashboardContent() {
                       <span
                         className={cn(
                           "px-2 py-0.2 rounded font-bold font-numeric text-[11px]",
-                          member.portion === "FULL"
+                          member.portion === "CUSTOM"
+                            ? "bg-[#ECFDF3] text-[#0F5132] border border-[#A7F3D0]"
+                            : member.portion === "FULL"
                             ? "bg-[#F2F4F7] text-[#101828]"
                             : "bg-[#FEF3C7] text-[#B45309]"
                         )}
                       >
-                        {member.portion === "FULL" ? "Full Thali" : "Half Thali"}
+                        {member.portion === "CUSTOM"
+                          ? member.customPortionName || "Custom Thali"
+                          : member.portion === "FULL"
+                          ? "Full Thali"
+                          : "Half Thali"}
                       </span>
 
                       {member.isSpecial && (

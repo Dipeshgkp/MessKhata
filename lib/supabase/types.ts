@@ -157,6 +157,7 @@ export interface Database {
           name: string;
           price_paise: number;
           is_default: boolean;
+          is_custom: boolean;
         };
         Insert: {
           id?: string;
@@ -165,6 +166,7 @@ export interface Database {
           name: string;
           price_paise: number;
           is_default?: boolean;
+          is_custom?: boolean;
         };
         Update: {
           id?: string;
@@ -173,6 +175,7 @@ export interface Database {
           name?: string;
           price_paise?: number;
           is_default?: boolean;
+          is_custom?: boolean;
         };
       };
       plans: {
@@ -260,6 +263,7 @@ export interface Database {
           special_price_paise: number | null;
           note: string | null;
           is_published: boolean;
+          enabled_custom_portion_ids: string[];
         };
         Insert: {
           id?: string;
@@ -272,6 +276,7 @@ export interface Database {
           special_price_paise?: number | null;
           note?: string | null;
           is_published?: boolean;
+          enabled_custom_portion_ids?: string[];
         };
         Update: {
           id?: string;
@@ -284,6 +289,7 @@ export interface Database {
           special_price_paise?: number | null;
           note?: string | null;
           is_published?: boolean;
+          enabled_custom_portion_ids?: string[];
         };
       };
       meal_entries: {

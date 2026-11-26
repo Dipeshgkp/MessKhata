@@ -9,6 +9,7 @@ import {
   Info,
   ShieldCheck,
   RotateCcw,
+  ChevronDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -17,10 +18,16 @@ import { formatPaise } from "@/lib/domain/currency";
 import { cn } from "@/lib/utils";
 
 export function LiveMealCard() {
-  const [portion, setPortion] = useState<"HALF" | "FULL">("FULL");
+  const [portion, setPortion] = useState<"HALF" | "FULL" | "CUSTOM">("FULL");
+  const [customPortion, setCustomPortion] = useState<{ id: string; name: string; pricePaise: number } | null>(null);
   const [status, setStatus] = useState<"EATING" | "SKIPPED">("EATING");
   const [specialAddon, setSpecialAddon] = useState<boolean>(false);
   const [showSkipAlert, setShowSkipAlert] = useState<boolean>(false);
+
+  const sampleCustomOptions = [
+    { id: "c-1", name: "Wednesday Chicken Thali", pricePaise: 12000 },
+    { id: "c-2", name: "Paneer Special Thali", pricePaise: 11000 },
+  ];
 
   const fullPricePaise = 8000; // ₹80
   const halfPricePaise = 6000; // ₹60
@@ -29,8 +36,11 @@ export function LiveMealCard() {
   const currentMealPaise =
     status === "SKIPPED"
       ? 0
-      : (portion === "FULL" ? fullPricePaise : halfPricePaise) +
-        (specialAddon ? addonPaise : 0);
+      : (portion === "CUSTOM" && customPortion
+          ? customPortion.pricePaise
+          : portion === "FULL"
+          ? fullPricePaise
+          : halfPricePaise) + (specialAddon ? addonPaise : 0);
 
   const handleSkipToggle = () => {
     if (status === "EATING") {
@@ -121,7 +131,10 @@ export function LiveMealCard() {
             <button
               type="button"
               disabled={status === "SKIPPED"}
-              onClick={() => setPortion("HALF")}
+              onClick={() => {
+                setPortion("HALF");
+                setCustomPortion(null);
+              }}
               className={cn(
                 "p-3 rounded-lg border text-left transition-all relative touch-target flex flex-col justify-between",
                 portion === "HALF" && status === "EATING"
@@ -145,7 +158,10 @@ export function LiveMealCard() {
             <button
               type="button"
               disabled={status === "SKIPPED"}
-              onClick={() => setPortion("FULL")}
+              onClick={() => {
+                setPortion("FULL");
+                setCustomPortion(null);
+              }}
               className={cn(
                 "p-3 rounded-lg border text-left transition-all relative touch-target flex flex-col justify-between",
                 portion === "FULL" && status === "EATING"
@@ -165,6 +181,67 @@ export function LiveMealCard() {
                 {formatPaise(fullPricePaise)}
               </p>
             </button>
+          </div>
+
+          {/* More Options / Special Thali Dropdown */}
+          <div className="pt-2">
+            <div className="relative">
+              <select
+                disabled={status === "SKIPPED"}
+                value={portion === "CUSTOM" && customPortion ? customPortion.id : ""}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setPortion("FULL");
+                    setCustomPortion(null);
+                    return;
+                  }
+                  const match = sampleCustomOptions.find((o) => o.id === val);
+                  if (match) {
+                    setPortion("CUSTOM");
+                    setCustomPortion(match);
+                  }
+                }}
+                className={cn(
+                  "w-full h-11 text-xs font-semibold rounded-lg border px-3 pr-8 transition-all appearance-none cursor-pointer",
+                  portion === "CUSTOM" && status === "EATING"
+                    ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132] font-bold"
+                    : "bg-[#F9FAFB] border-[#D0D5DD] text-[#344054] hover:bg-white",
+                  status === "SKIPPED" && "opacity-50 cursor-not-allowed"
+                )}
+              >
+                <option value="">
+                  {portion === "CUSTOM" && customPortion
+                    ? `Active: ${customPortion.name} (${formatPaise(customPortion.pricePaise)})`
+                    : "More Options / Special Thali (Select option)..."}
+                </option>
+                {sampleCustomOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name} — {formatPaise(opt.pricePaise)}
+                  </option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#667085]">
+                <ChevronDown className="w-4 h-4" />
+              </div>
+            </div>
+            {portion === "CUSTOM" && status === "EATING" && customPortion && (
+              <div className="flex items-center justify-between text-[11px] text-[#0F5132] pt-1 px-1">
+                <span className="font-semibold flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> Selected: {customPortion.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPortion("FULL");
+                    setCustomPortion(null);
+                  }}
+                  className="text-[11px] font-bold text-[#667085] hover:text-[#101828] underline"
+                >
+                  Reset to Standard Diet
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

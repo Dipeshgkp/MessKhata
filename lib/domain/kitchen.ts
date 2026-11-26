@@ -9,6 +9,7 @@ export interface KitchenMealRecord {
   phone?: string;
   status: "expected" | "eaten" | "skipped" | "no_show";
   portion: "HALF" | "FULL" | "CUSTOM";
+  customPortionName?: string;
   isSpecialOptIn?: boolean;
   isSpecial?: boolean;
   pricePaise: number;
@@ -20,6 +21,8 @@ export interface KitchenHeadcountKPIs {
   totalPlatesToCook: number;
   fullPlates: number;
   halfPlates: number;
+  customPlates: number;
+  customBreakdown: Record<string, number>;
   skippedPlates: number;
   specialCount: number;
   specialOptIns: number;
@@ -36,6 +39,8 @@ export interface KitchenHeadcountKPIs {
 export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadcountKPIs {
   let fullPlates = 0;
   let halfPlates = 0;
+  let customPlates = 0;
+  const customBreakdown: Record<string, number> = {};
   let skippedPlates = 0;
   let specialCount = 0;
   let eatenPlates = 0;
@@ -53,6 +58,10 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
       fullPlates++;
     } else if (record.portion === "HALF") {
       halfPlates++;
+    } else if (record.portion === "CUSTOM") {
+      customPlates++;
+      const optionName = record.customPortionName || "Custom Thali";
+      customBreakdown[optionName] = (customBreakdown[optionName] || 0) + 1;
     }
 
     if (record.isSpecialOptIn || record.isSpecial) {
@@ -67,12 +76,14 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
     }
   }
 
-  const totalPlatesToCook = fullPlates + halfPlates;
+  const totalPlatesToCook = fullPlates + halfPlates + customPlates;
 
   return {
     totalPlatesToCook,
     fullPlates,
     halfPlates,
+    customPlates,
+    customBreakdown,
     skippedPlates,
     specialCount,
     specialOptIns: specialCount,
@@ -106,6 +117,10 @@ export function formatWhatsAppCookSlip(params: {
     menuSummary,
   } = params;
 
+  const customLines = Object.entries(kpis.customBreakdown || {}).map(
+    ([optionName, count]) => `- ${optionName}: ${count}`
+  );
+
   const lines = [
     `*${messName.toUpperCase()} - KITCHEN COOK SLIP*`,
     `Date: ${dateStr} | Slot: ${slotName} (${servingTime})`,
@@ -114,6 +129,7 @@ export function formatWhatsAppCookSlip(params: {
     `*TOTAL PLATES TO COOK: ${kpis.totalPlatesToCook}*`,
     `- Full Thalis: ${kpis.fullPlates}`,
     `- Half Thalis: ${kpis.halfPlates}`,
+    ...customLines,
     kpis.specialCount > 0 ? `- Special Feast Plates: ${kpis.specialCount}` : null,
     `- Skipped (Do Not Cook): ${kpis.skippedPlates}`,
     `----------------------------------------`,

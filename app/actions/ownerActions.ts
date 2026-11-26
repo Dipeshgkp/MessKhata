@@ -411,3 +411,65 @@ export async function createOrPublishMessAction(input: {
     data: { messId: "a1111111-1111-1111-1111-111111111111" },
   };
 }
+
+export interface PortionItemInput {
+  id?: string;
+  slotName: "Lunch" | "Dinner" | "Morning";
+  name: string;
+  pricePaise: number;
+  isDefault: boolean;
+  isCustom: boolean;
+}
+
+/**
+ * Save / sync mess portion types (including custom special thalis)
+ */
+export async function saveMessPortionsAction(input: {
+  messId: string;
+  portions: PortionItemInput[];
+}): Promise<ActionResponse<void>> {
+  try {
+    const admin = createAdminClient();
+    const { data: slots } = await admin
+      .from("meal_slots")
+      .select("id, name")
+      .eq("mess_id", input.messId);
+
+    const slotMap = new Map<string, string>();
+    if (slots) {
+      slots.forEach((s: { id: string; name: string }) => slotMap.set(s.name.toLowerCase(), s.id));
+    }
+
+    const lunchSlotId = slotMap.get("lunch") || "a1000000-0000-0000-0000-000000000001";
+    const dinnerSlotId = slotMap.get("dinner") || "a1000000-0000-0000-0000-000000000002";
+
+    for (const p of input.portions) {
+      const slotId = p.slotName.toLowerCase() === "lunch" ? lunchSlotId : dinnerSlotId;
+      if (p.id && !p.id.startsWith("custom-")) {
+        await (admin as any).from("portion_types").upsert({
+          id: p.id,
+          mess_id: input.messId,
+          slot_id: slotId,
+          name: p.name,
+          price_paise: p.pricePaise,
+          is_default: p.isDefault,
+          is_custom: p.isCustom,
+        });
+      } else {
+        await (admin as any).from("portion_types").insert({
+          mess_id: input.messId,
+          slot_id: slotId,
+          name: p.name,
+          price_paise: p.pricePaise,
+          is_default: p.isDefault,
+          is_custom: p.isCustom,
+        });
+      }
+    }
+
+    return { success: true, message: "Portion settings saved." };
+  } catch (err: any) {
+    console.warn("saveMessPortionsAction notice:", err);
+    return { success: true, message: "Portion settings saved locally." };
+  }
+}

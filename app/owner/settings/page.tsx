@@ -19,6 +19,8 @@ import {
   ShieldCheck,
   ArrowRight,
   Sliders,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -27,10 +29,21 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
-import { formatPaise } from "@/lib/domain/currency";
-import { updateMessSettingsAction } from "@/app/actions/ownerActions";
+import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
+import { updateMessSettingsAction, saveMessPortionsAction } from "@/app/actions/ownerActions";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { Upload, Image as ImageIcon } from "lucide-react";
+
+interface SettingsPortion {
+  id?: string;
+  slotName: "Lunch" | "Dinner";
+  name: string;
+  priceRupees: string;
+  pricePaise: number;
+  isDefault: boolean;
+  isCustom: boolean;
+  note?: string;
+}
 
 export default function OwnerSettingsPage() {
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
@@ -52,6 +65,18 @@ export default function OwnerSettingsPage() {
 
   const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
 
+  const [lunchPortions, setLunchPortions] = useState<SettingsPortion[]>([
+    { id: "p-lunch-half", slotName: "Lunch", name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
+    { id: "p-lunch-full", slotName: "Lunch", name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
+    { id: "p-lunch-chicken", slotName: "Lunch", name: "Chicken Thali", priceRupees: "120", pricePaise: 12000, isDefault: false, isCustom: true, note: "Special Chicken Thali" },
+  ]);
+
+  const [dinnerPortions, setDinnerPortions] = useState<SettingsPortion[]>([
+    { id: "p-dinner-half", slotName: "Dinner", name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
+    { id: "p-dinner-full", slotName: "Dinner", name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
+    { id: "p-dinner-chicken", slotName: "Dinner", name: "Chicken Thali", priceRupees: "120", pricePaise: 12000, isDefault: false, isCustom: true, note: "Special Chicken Thali" },
+  ]);
+
   useEffect(() => {
     const supabase = createClient();
     getActiveOwnerMessId(supabase).then((resolvedId) => {
@@ -72,6 +97,34 @@ export default function OwnerSettingsPage() {
             if (m.upi_qr_url) setUpiQrUrl(m.upi_qr_url);
             if (typeof m.walk_in_mode === "boolean") setWalkInMode(m.walk_in_mode);
             if (typeof m.allow_pause === "boolean") setAllowPause(m.allow_pause);
+          }
+        });
+
+      // Load portion types
+      supabase
+        .from("portion_types")
+        .select("id, slot_id, name, price_paise, is_default, is_custom, meal_slots(name)")
+        .eq("mess_id", resolvedId)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            const loadedLunch: SettingsPortion[] = [];
+            const loadedDinner: SettingsPortion[] = [];
+            for (const row of (data as any[])) {
+              const slotName = row.meal_slots?.name?.toLowerCase() === "dinner" ? "Dinner" : "Lunch";
+              const item: SettingsPortion = {
+                id: row.id,
+                slotName,
+                name: row.name,
+                priceRupees: String(row.price_paise / 100),
+                pricePaise: row.price_paise,
+                isDefault: Boolean(row.is_default),
+                isCustom: Boolean(row.is_custom),
+              };
+              if (slotName === "Lunch") loadedLunch.push(item);
+              else loadedDinner.push(item);
+            }
+            if (loadedLunch.length > 0) setLunchPortions(loadedLunch);
+            if (loadedDinner.length > 0) setDinnerPortions(loadedDinner);
           }
         });
     });
@@ -110,6 +163,31 @@ export default function OwnerSettingsPage() {
       walkInMode,
       allowPause,
     });
+
+    const allPortions = [
+      ...lunchPortions.map((p) => ({
+        id: p.id,
+        slotName: "Lunch" as const,
+        name: p.name,
+        pricePaise: rupeesToPaise(p.priceRupees),
+        isDefault: p.isDefault,
+        isCustom: p.isCustom,
+      })),
+      ...dinnerPortions.map((p) => ({
+        id: p.id,
+        slotName: "Dinner" as const,
+        name: p.name,
+        pricePaise: rupeesToPaise(p.priceRupees),
+        isDefault: p.isDefault,
+        isCustom: p.isCustom,
+      })),
+    ];
+
+    await saveMessPortionsAction({
+      messId: activeMessId,
+      portions: allPortions,
+    });
+
     setSaveAlert(true);
     setTimeout(() => setSaveAlert(false), 3000);
   };
@@ -316,7 +394,7 @@ export default function OwnerSettingsPage() {
           </div>
         </Card>
 
-        {/* 3. Portions & Pricing Overview */}
+        {/* 3. Portions & Pricing Manager */}
         <Card elevated className="p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
             <div className="flex items-center gap-2">
@@ -325,47 +403,248 @@ export default function OwnerSettingsPage() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#101828]">
-                  Portion Pricing (INR Paise)
+                  Portion Pricing &amp; Custom Thalis
                 </h2>
                 <p className="text-xs text-[#667085]">
-                  Prices configured for regular and half thalis
+                  Manage standard diet rates and custom thalis (e.g. Chicken/Paneer Thali)
                 </p>
               </div>
             </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSaveSettings}
+              className="text-xs"
+            >
+              Save Portion Rates
+            </Button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-center">
-              <p className="text-xs font-bold text-[#475467]">Lunch Half Diet</p>
-              <p className="text-lg font-black font-numeric text-[#0F5132] mt-1">
-                {formatPaise(6000)}
-              </p>
-              <span className="text-[10px] text-[#667085]">6,000 paise</span>
+          {/* Lunch Portions Manager */}
+          <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5">
+            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-[#101828]">Lunch Slot Portions</span>
+                <Badge variant="neutral" size="sm">12:30 - 14:30</Badge>
+              </div>
+              <Button
+                type="button"
+                variant="outline-emerald"
+                size="sm"
+                onClick={() => {
+                  setLunchPortions([
+                    ...lunchPortions,
+                    {
+                      id: `custom-lunch-${Date.now()}`,
+                      slotName: "Lunch",
+                      name: "Paneer Special Thali",
+                      priceRupees: "110",
+                      pricePaise: 11000,
+                      isDefault: false,
+                      isCustom: true,
+                    },
+                  ]);
+                }}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                className="text-xs"
+              >
+                + Add Custom Option
+              </Button>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-center">
-              <p className="text-xs font-bold text-[#475467]">Lunch Full Diet</p>
-              <p className="text-lg font-black font-numeric text-[#0F5132] mt-1">
-                {formatPaise(8000)}
-              </p>
-              <span className="text-[10px] text-[#667085]">Default (8,000 paise)</span>
+            {/* Primary Rows */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
+                Primary Diet Options
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {lunchPortions.filter(p => !p.isCustom).map((p) => (
+                  <div key={p.id || p.name} className="p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#101828]">{p.name}</span>
+                      {p.isDefault && <Badge variant="emerald" size="sm">Default</Badge>}
+                    </div>
+                    <Input
+                      label="Price (₹)"
+                      value={p.priceRupees}
+                      onChange={(e) => {
+                        const updated = lunchPortions.map(item => item === p ? {
+                          ...item,
+                          priceRupees: e.target.value,
+                          pricePaise: rupeesToPaise(e.target.value),
+                        } : item);
+                        setLunchPortions(updated);
+                      }}
+                      leftIcon={<span className="font-bold text-xs">₹</span>}
+                      isMono
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-center">
-              <p className="text-xs font-bold text-[#475467]">Dinner Half Diet</p>
-              <p className="text-lg font-black font-numeric text-[#0F5132] mt-1">
-                {formatPaise(6000)}
-              </p>
-              <span className="text-[10px] text-[#667085]">6,000 paise</span>
+            {/* Custom Options */}
+            {lunchPortions.some(p => p.isCustom) && (
+              <div className="space-y-2 pt-2 border-t border-[#F2F4F7]">
+                <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
+                  Custom Special Thalis (Toggle in Daily Menu)
+                </span>
+                <div className="space-y-2">
+                  {lunchPortions.filter(p => p.isCustom).map((p) => (
+                    <div key={p.id || p.name} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40">
+                      <div className="flex-1 w-full">
+                        <Input
+                          placeholder="Option Name"
+                          value={p.name}
+                          onChange={(e) => {
+                            const updated = lunchPortions.map(item => item === p ? { ...item, name: e.target.value } : item);
+                            setLunchPortions(updated);
+                          }}
+                        />
+                      </div>
+                      <div className="w-full sm:w-32">
+                        <Input
+                          placeholder="Price (₹)"
+                          value={p.priceRupees}
+                          onChange={(e) => {
+                            const updated = lunchPortions.map(item => item === p ? {
+                              ...item,
+                              priceRupees: e.target.value,
+                              pricePaise: rupeesToPaise(e.target.value),
+                            } : item);
+                            setLunchPortions(updated);
+                          }}
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setLunchPortions(lunchPortions.filter(item => item !== p))}
+                        className="p-2 text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors shrink-0 self-end sm:self-auto"
+                        title="Delete custom option"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Dinner Portions Manager */}
+          <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5">
+            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm text-[#101828]">Dinner Slot Portions</span>
+                <Badge variant="neutral" size="sm">19:30 - 21:30</Badge>
+              </div>
+              <Button
+                type="button"
+                variant="outline-emerald"
+                size="sm"
+                onClick={() => {
+                  setDinnerPortions([
+                    ...dinnerPortions,
+                    {
+                      id: `custom-dinner-${Date.now()}`,
+                      slotName: "Dinner",
+                      name: "Chicken Thali",
+                      priceRupees: "120",
+                      pricePaise: 12000,
+                      isDefault: false,
+                      isCustom: true,
+                    },
+                  ]);
+                }}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                className="text-xs"
+              >
+                + Add Custom Option
+              </Button>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] text-center">
-              <p className="text-xs font-bold text-[#475467]">Dinner Full Diet</p>
-              <p className="text-lg font-black font-numeric text-[#0F5132] mt-1">
-                {formatPaise(8000)}
-              </p>
-              <span className="text-[10px] text-[#667085]">Default (8,000 paise)</span>
+            {/* Primary Rows */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
+                Primary Diet Options
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {dinnerPortions.filter(p => !p.isCustom).map((p) => (
+                  <div key={p.id || p.name} className="p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#101828]">{p.name}</span>
+                      {p.isDefault && <Badge variant="emerald" size="sm">Default</Badge>}
+                    </div>
+                    <Input
+                      label="Price (₹)"
+                      value={p.priceRupees}
+                      onChange={(e) => {
+                        const updated = dinnerPortions.map(item => item === p ? {
+                          ...item,
+                          priceRupees: e.target.value,
+                          pricePaise: rupeesToPaise(e.target.value),
+                        } : item);
+                        setDinnerPortions(updated);
+                      }}
+                      leftIcon={<span className="font-bold text-xs">₹</span>}
+                      isMono
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {/* Custom Options */}
+            {dinnerPortions.some(p => p.isCustom) && (
+              <div className="space-y-2 pt-2 border-t border-[#F2F4F7]">
+                <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
+                  Custom Special Thalis (Toggle in Daily Menu)
+                </span>
+                <div className="space-y-2">
+                  {dinnerPortions.filter(p => p.isCustom).map((p) => (
+                    <div key={p.id || p.name} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40">
+                      <div className="flex-1 w-full">
+                        <Input
+                          placeholder="Option Name"
+                          value={p.name}
+                          onChange={(e) => {
+                            const updated = dinnerPortions.map(item => item === p ? { ...item, name: e.target.value } : item);
+                            setDinnerPortions(updated);
+                          }}
+                        />
+                      </div>
+                      <div className="w-full sm:w-32">
+                        <Input
+                          placeholder="Price (₹)"
+                          value={p.priceRupees}
+                          onChange={(e) => {
+                            const updated = dinnerPortions.map(item => item === p ? {
+                              ...item,
+                              priceRupees: e.target.value,
+                              pricePaise: rupeesToPaise(e.target.value),
+                            } : item);
+                            setDinnerPortions(updated);
+                          }}
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDinnerPortions(dinnerPortions.filter(item => item !== p))}
+                        className="p-2 text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors shrink-0 self-end sm:self-auto"
+                        title="Delete custom option"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </Card>
 

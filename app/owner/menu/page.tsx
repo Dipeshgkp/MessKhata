@@ -41,6 +41,14 @@ interface SlotMenu {
   specialPriceRupees: string;
   note: string;
   isPublished: boolean;
+  enabledCustomPortionIds: string[];
+}
+
+export interface CustomPortionOption {
+  id: string;
+  slotName: "Lunch" | "Dinner";
+  name: string;
+  pricePaise: number;
 }
 
 // 7-day strip generator starting from current date
@@ -70,12 +78,20 @@ export default function OwnerMenuManagerPage() {
   const [selectedDate, setSelectedDate] = useState(dateStrip[0].dateStr);
   const [successAlert, setSuccessAlert] = useState("");
 
+  const [availableCustomPortions, setAvailableCustomPortions] = useState<CustomPortionOption[]>([
+    { id: "a2000000-0000-0000-0000-000000000005", slotName: "Lunch", name: "Chicken Thali", pricePaise: 12000 },
+    { id: "a2000000-0000-0000-0000-000000000006", slotName: "Lunch", name: "Paneer Special Thali", pricePaise: 11000 },
+    { id: "a2000000-0000-0000-0000-000000000007", slotName: "Dinner", name: "Chicken Thali", pricePaise: 12000 },
+    { id: "a2000000-0000-0000-0000-000000000008", slotName: "Dinner", name: "Paneer Special Thali", pricePaise: 11000 },
+  ]);
+
   useEffect(() => {
     const supabase = createClient();
     getActiveOwnerMessId(supabase).then((activeMessId) => {
+      // 1. Fetch live menus
       supabase
         .from("menus")
-        .select("date, items, is_special, special_label, slot_id, meal_slots(name)")
+        .select("date, items, is_special, special_label, slot_id, enabled_custom_portion_ids, meal_slots(name)")
         .eq("mess_id", activeMessId)
         .then(({ data }) => {
           if (data && data.length > 0) {
@@ -94,10 +110,32 @@ export default function OwnerMenuManagerPage() {
                   specialPriceRupees: row.is_special ? "120" : "",
                   note: "",
                   isPublished: true,
+                  enabledCustomPortionIds: Array.isArray(row.enabled_custom_portion_ids)
+                    ? row.enabled_custom_portion_ids
+                    : [],
                 };
               }
               return updated;
             });
+          }
+        });
+
+      // 2. Fetch available custom portions
+      supabase
+        .from("portion_types")
+        .select("id, name, price_paise, is_custom, meal_slots(name)")
+        .eq("mess_id", activeMessId)
+        .eq("is_custom", true)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setAvailableCustomPortions(
+              (data as any[]).map((p) => ({
+                id: p.id,
+                slotName: p.meal_slots?.name?.toLowerCase() === "dinner" ? "Dinner" : "Lunch",
+                name: p.name,
+                pricePaise: p.price_paise,
+              }))
+            );
           }
         });
     });
@@ -116,6 +154,7 @@ export default function OwnerMenuManagerPage() {
         specialPriceRupees: "",
         note: "Fresh curd raita included",
         isPublished: true,
+        enabledCustomPortionIds: ["a2000000-0000-0000-0000-000000000005"], // Sample Chicken Thali active on load
       },
       "slot-dinner": {
         slotId: "slot-dinner",
@@ -127,6 +166,7 @@ export default function OwnerMenuManagerPage() {
         specialPriceRupees: "120",
         note: "Unlimited phulkas and hot steamed rice",
         isPublished: true,
+        enabledCustomPortionIds: ["a2000000-0000-0000-0000-000000000007"],
       },
     },
   });
@@ -146,6 +186,7 @@ export default function OwnerMenuManagerPage() {
         specialPriceRupees: "",
         note: "",
         isPublished: false,
+        enabledCustomPortionIds: [],
       }
     );
   };
@@ -231,6 +272,7 @@ export default function OwnerMenuManagerPage() {
           is_special: currentLunch.isSpecial,
           special_label: currentLunch.specialLabel || null,
           is_published: true,
+          enabled_custom_portion_ids: currentLunch.enabledCustomPortionIds || [],
         },
         {
           mess_id: activeMessId,
@@ -240,6 +282,7 @@ export default function OwnerMenuManagerPage() {
           is_special: currentDinner.isSpecial,
           special_label: currentDinner.specialLabel || null,
           is_published: true,
+          enabled_custom_portion_ids: currentDinner.enabledCustomPortionIds || [],
         },
       ]);
     } catch (err) {
@@ -249,6 +292,9 @@ export default function OwnerMenuManagerPage() {
 
   const currentLunch = getMenuForSlot(selectedDate, "slot-lunch");
   const currentDinner = getMenuForSlot(selectedDate, "slot-dinner");
+
+  const lunchCustomOptions = availableCustomPortions.filter((p) => p.slotName === "Lunch");
+  const dinnerCustomOptions = availableCustomPortions.filter((p) => p.slotName === "Dinner");
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
@@ -472,6 +518,59 @@ export default function OwnerMenuManagerPage() {
                   </div>
                 )}
               </div>
+
+              {/* Custom Meal & Special Thali Toggles */}
+              {lunchCustomOptions.length > 0 && (
+                <div className="p-3.5 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#101828]">
+                      <UtensilsCrossed className="w-3.5 h-3.5 text-[#0F5132]" />
+                      <span>Custom Meal &amp; Special Thalis (Lunch)</span>
+                    </div>
+                    <Badge variant="emerald" size="sm">
+                      {(currentLunch.enabledCustomPortionIds || []).length} Active Today
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Toggle ON to offer in the student&apos;s &quot;More Options&quot; dropdown for {selectedDate}.
+                  </p>
+                  <div className="space-y-1.5 pt-1">
+                    {lunchCustomOptions.map((opt) => {
+                      const isEnabled = (currentLunch.enabledCustomPortionIds || []).includes(opt.id);
+                      return (
+                        <label
+                          key={opt.id}
+                          className={cn(
+                            "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors text-xs select-none",
+                            isEnabled
+                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold ring-1 ring-[#0F5132]"
+                              : "border-[#E4E7EC] bg-white text-[#344054] hover:bg-[#F9FAFB]"
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={isEnabled}
+                              onChange={() => {
+                                const currentIds = currentLunch.enabledCustomPortionIds || [];
+                                const nextIds = isEnabled
+                                  ? currentIds.filter((id) => id !== opt.id)
+                                  : [...currentIds, opt.id];
+                                updateSlotMenu(selectedDate, "slot-lunch", {
+                                  enabledCustomPortionIds: nextIds,
+                                });
+                              }}
+                              className="w-4 h-4 rounded text-[#0F5132] focus:ring-[#0F5132]"
+                            />
+                            <span>Serve {opt.name} on this day</span>
+                          </div>
+                          <span className="font-numeric font-bold">{formatPaise(opt.pricePaise)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
 
@@ -577,6 +676,59 @@ export default function OwnerMenuManagerPage() {
                   </div>
                 )}
               </div>
+
+              {/* Custom Meal & Special Thali Toggles */}
+              {dinnerCustomOptions.length > 0 && (
+                <div className="p-3.5 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#101828]">
+                      <UtensilsCrossed className="w-3.5 h-3.5 text-[#0F5132]" />
+                      <span>Custom Meal &amp; Special Thalis (Dinner)</span>
+                    </div>
+                    <Badge variant="emerald" size="sm">
+                      {(currentDinner.enabledCustomPortionIds || []).length} Active Today
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Toggle ON to offer in the student&apos;s &quot;More Options&quot; dropdown for {selectedDate}.
+                  </p>
+                  <div className="space-y-1.5 pt-1">
+                    {dinnerCustomOptions.map((opt) => {
+                      const isEnabled = (currentDinner.enabledCustomPortionIds || []).includes(opt.id);
+                      return (
+                        <label
+                          key={opt.id}
+                          className={cn(
+                            "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors text-xs select-none",
+                            isEnabled
+                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold ring-1 ring-[#0F5132]"
+                              : "border-[#E4E7EC] bg-white text-[#344054] hover:bg-[#F9FAFB]"
+                          )}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={isEnabled}
+                              onChange={() => {
+                                const currentIds = currentDinner.enabledCustomPortionIds || [];
+                                const nextIds = isEnabled
+                                  ? currentIds.filter((id) => id !== opt.id)
+                                  : [...currentIds, opt.id];
+                                updateSlotMenu(selectedDate, "slot-dinner", {
+                                  enabledCustomPortionIds: nextIds,
+                                });
+                              }}
+                              className="w-4 h-4 rounded text-[#0F5132] focus:ring-[#0F5132]"
+                            />
+                            <span>Serve {opt.name} on this day</span>
+                          </div>
+                          <span className="font-numeric font-bold">{formatPaise(opt.pricePaise)}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
         </div>
