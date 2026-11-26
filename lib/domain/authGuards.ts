@@ -164,6 +164,8 @@ export async function resolveOwnerMess(
         if (found) selectedMess = found;
       }
       localStorage.setItem("messkhata_active_owner_mess_id", selectedMess.id);
+      localStorage.setItem("messkhata_active_owner_mess_name", selectedMess.name);
+      localStorage.setItem("messkhata_active_owner_user_name", profile.fullName);
     }
 
     return {

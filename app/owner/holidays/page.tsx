@@ -54,17 +54,22 @@ export default function OwnerHolidaysPage() {
       setActiveMessId(resolvedId);
       supabase
         .from("holidays")
-        .select("id, date, reason, slot_id")
+        .select("id, date, reason, slot_id, meal_slots:slot_id(name)")
         .eq("mess_id", resolvedId)
         .order("date", { ascending: true })
         .then(({ data }) => {
           if (data && data.length > 0) {
-            const mapped: HolidayItem[] = (data as any[]).map((h) => ({
-              id: h.id,
-              date: h.date,
-              slot: h.slot_id ? "LUNCH" : "ALL",
-              reason: h.reason,
-            }));
+            const mapped: HolidayItem[] = (data as any[]).map((h) => {
+              let s: "ALL" | "LUNCH" | "DINNER" = "ALL";
+              const slotName = h.meal_slots?.name?.toUpperCase();
+              if (slotName === "LUNCH" || slotName === "DINNER") s = slotName;
+              return {
+                id: h.id,
+                date: h.date,
+                slot: s,
+                reason: h.reason,
+              };
+            });
             setHolidays(mapped);
           } else {
             setHolidays([]);
@@ -80,6 +85,7 @@ export default function OwnerHolidaysPage() {
     const res = await addMessHolidayAction({
       messId: activeMessId,
       date: newDate,
+      slotName: newSlot !== "ALL" ? newSlot : undefined,
       reason: newReason.trim(),
     });
 

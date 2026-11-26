@@ -103,46 +103,73 @@ function OwnerDuesContent() {
         .eq("mess_id", activeMessId)
         .then(async ({ data: mems }) => {
           if (mems && mems.length > 0) {
-            const { data: allLedger } = await supabase
-              .from("ledger_entries")
-              .select("*");
+            const [ledgerRes, mealsRes] = await Promise.all([
+              supabase.from("ledger_entries").select("*").eq("mess_id", activeMessId),
+              supabase
+                .from("meal_entries")
+                .select("id, membership_id, date, status, price_paise_snapshot, override_note")
+                .eq("mess_id", activeMessId)
+                .in("status", ["eaten"]),
+            ]);
+            const allLedger = ledgerRes.data || [];
+            const allMeals = mealsRes.data || [];
 
-          const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
-            const memberLedger = ((allLedger as any[]) || [])
-              .filter((tx) => tx.membership_id === m.id)
-              .map((tx) => ({
-                id: tx.id,
-                membershipId: tx.membership_id,
-                type: tx.type,
-                amountPaise: tx.amount_paise,
-                date: tx.date,
-                note: tx.note || "",
-                method: tx.method,
-                createdAt: tx.created_at,
-              }));
+            const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
+              const memberLedger: LedgerItem[] = allLedger
+                .filter((tx: any) => tx.membership_id === m.id)
+                .map((tx: any) => ({
+                  id: tx.id,
+                  membershipId: tx.membership_id,
+                  type: tx.type,
+                  amountPaise: tx.amount_paise,
+                  date: tx.date,
+                  note: tx.note || "",
+                  method: tx.method,
+                  createdAt: tx.created_at,
+                }));
 
-            const lastPay = memberLedger.find((l) => l.type === "payment");
+              // If pay-per-meal, synthesize eaten meals as charges in dues ledger
+              const isPayPerMeal = m.plans?.type === "pay_per_meal";
+              if (isPayPerMeal) {
+                const memberMeals = allMeals.filter((me: any) => me.membership_id === m.id);
+                memberMeals.forEach((me: any) => {
+                  memberLedger.push({
+                    id: `meal-charge-${me.id}`,
+                    membershipId: m.id,
+                    type: "charge",
+                    amountPaise: me.price_paise_snapshot || 8000,
+                    date: me.date,
+                    note: me.override_note || "Daily Meal Consumption",
+                    createdAt: me.date,
+                  });
+                });
+              }
 
-            return {
-              id: m.id,
-              name: m.profiles?.full_name || "Student Member",
-              phone: m.profiles?.phone || "",
-              roomNote: m.join_note || undefined,
-              planName: m.plans?.name || "Pay As You Eat",
-              planType: (m.plans?.type as any) || "monthly",
-              cyclePricePaise: m.plans?.price_paise || 280000,
-              lastPaymentDate: lastPay?.date,
-              lastPaymentAmountPaise: lastPay?.amountPaise,
-              lastPaymentMethod: lastPay?.method,
-              ledger: memberLedger,
-            };
-          });
+              // Sort newest first
+              memberLedger.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-          if (liveDues.length > 0) setMembers(liveDues);
-        } else {
-          setMembers([]);
-        }
-      });
+              const lastPay = memberLedger.find((l) => l.type === "payment");
+
+              return {
+                id: m.id,
+                name: m.profiles?.full_name || "Student Member",
+                phone: m.profiles?.phone || "",
+                roomNote: m.join_note || undefined,
+                planName: m.plans?.name || "Pay As You Eat",
+                planType: (m.plans?.type as any) || "monthly",
+                cyclePricePaise: m.plans?.price_paise || 280000,
+                lastPaymentDate: lastPay?.date,
+                lastPaymentAmountPaise: lastPay?.amountPaise,
+                lastPaymentMethod: lastPay?.method,
+                ledger: memberLedger,
+              };
+            });
+
+            if (liveDues.length > 0) setMembers(liveDues);
+          } else {
+            setMembers([]);
+          }
+        });
     });
   }, []);
 

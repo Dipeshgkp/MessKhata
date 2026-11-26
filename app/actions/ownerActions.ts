@@ -115,6 +115,7 @@ const WalkInSchema = z.object({
   messId: z.string().optional(),
   date: z.string().optional(),
   slotId: z.string().optional(),
+  slotName: z.string().optional(),
   guestName: z.string().min(1),
   portion: z.enum(["HALF", "FULL"]),
   pricePaise: z.number().int().positive(),
@@ -192,6 +193,7 @@ export async function recordWalkInMealAction(input: {
   messId?: string;
   date?: string;
   slotId?: string;
+  slotName?: string;
   guestName: string;
   portion: "HALF" | "FULL";
   pricePaise: number;
@@ -202,7 +204,7 @@ export async function recordWalkInMealAction(input: {
     return { success: false, message: "Invalid walk-in meal input." };
   }
 
-  const { messId, date, slotId, guestName, portion, pricePaise, paymentMode } = parsed.data;
+  const { messId, date, slotId, slotName, guestName, portion, pricePaise, paymentMode } = parsed.data;
   const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   try {
@@ -229,6 +231,9 @@ export async function recordWalkInMealAction(input: {
 
     const slotMap = await ensureDefaultMealSlotsAndPlans(admin, targetMessId);
     let targetSlotId = slotId;
+    if (!targetSlotId && slotName) {
+      targetSlotId = slotMap.get(slotName.toLowerCase());
+    }
     if (!targetSlotId) {
       targetSlotId = slotMap.get("lunch") || slotMap.get("dinner") || Array.from(slotMap.values())[0];
     }
@@ -290,8 +295,26 @@ export async function recordPaymentAction(input: {
 
   try {
     const admin = createAdminClient();
+
+    // Look up membership to get mess_id and customer_id
+    const { data: mem } = await admin
+      .from("memberships")
+      .select("id, mess_id, customer_id")
+      .eq("id", targetMembershipId)
+      .maybeSingle();
+
+    if (!mem) {
+      return { success: false, message: "Membership record not found." };
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    const creatorId = user?.id || mem.customer_id;
+
     const { error } = await admin.from("ledger_entries").insert({
+      mess_id: mem.mess_id,
       membership_id: targetMembershipId,
+      created_by: creatorId,
       type: "payment",
       amount_paise: amountPaise,
       date: (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) ? date : todayIST,
@@ -384,6 +407,7 @@ const AddHolidaySchema = z.object({
   messId: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   slotId: z.string().nullable().optional(),
+  slotName: z.string().nullable().optional(),
   reason: z.string().min(2),
 });
 
@@ -394,6 +418,7 @@ export async function addMessHolidayAction(input: {
   messId: string;
   date: string;
   slotId?: string | null;
+  slotName?: string | null;
   reason: string;
 }): Promise<ActionResponse> {
   const parsed = AddHolidaySchema.safeParse(input);
@@ -401,16 +426,22 @@ export async function addMessHolidayAction(input: {
     return { success: false, message: "Invalid holiday details." };
   }
 
-  const { messId, date, slotId, reason } = parsed.data;
+  const { messId, date, slotId, slotName, reason } = parsed.data;
 
   try {
     const admin = createAdminClient();
+
+    let targetSlotId = slotId;
+    if (!targetSlotId && slotName && slotName !== "ALL") {
+      const slotMap = await ensureDefaultMealSlotsAndPlans(admin, messId);
+      targetSlotId = slotMap.get(slotName.toLowerCase()) || null;
+    }
 
     // 1. Insert holiday
     await admin.from("holidays").insert({
       mess_id: messId,
       date: date,
-      slot_id: slotId || null,
+      slot_id: targetSlotId || null,
       reason: reason,
     });
 
@@ -425,8 +456,8 @@ export async function addMessHolidayAction(input: {
       .eq("date", date)
       .eq("status", "expected");
 
-    if (slotId) {
-      query = query.eq("slot_id", slotId);
+    if (targetSlotId) {
+      query = query.eq("slot_id", targetSlotId);
     }
 
     await query;

@@ -87,7 +87,9 @@ function ProfileOnboardingContent() {
         } else if (profile) {
           if (profile.full_name) setFullName(profile.full_name);
           if (profile.phone) setPhone(profile.phone.replace("+91", ""));
-          if (profile.active_role) {
+          if (roleParam === "owner") {
+            setActiveRole("owner");
+          } else if (profile.active_role) {
             setActiveRole(profile.active_role as any);
           } else if (roleParam) {
             setActiveRole(roleParam === "owner" ? "owner" : "customer");

@@ -220,7 +220,10 @@ export async function applyCustomerPauseAction(input: {
     });
 
     if (!pauseError) {
-      // 2. Mark expected meal entries within range as skipped
+      // 2. Update membership status to paused
+      await admin.from("memberships").update({ status: "paused" }).eq("id", membershipId);
+
+      // 3. Mark expected meal entries within range as skipped
       await admin
         .from("meal_entries")
         .update({

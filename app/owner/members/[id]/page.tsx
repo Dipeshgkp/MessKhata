@@ -15,6 +15,7 @@ import {
   Layers,
   Edit2,
   PauseCircle,
+  PlayCircle,
   UserX,
   CheckCircle2,
   XCircle,
@@ -122,20 +123,32 @@ function MemberDetailContent() {
         setMealHistory([]);
       }
 
-      // Fetch ledger balance
-      const { data: ledger } = await supabase
-        .from("ledger_entries")
-        .select("type, amount_paise")
-        .eq("membership_id", memberId);
+      // Fetch ledger balance & eaten meals
+      const [ledgerRes, mealsRes] = await Promise.all([
+        supabase
+          .from("ledger_entries")
+          .select("type, amount_paise")
+          .eq("membership_id", memberId),
+        supabase
+          .from("meal_entries")
+          .select("price_paise_snapshot, status")
+          .eq("membership_id", memberId)
+          .eq("status", "eaten"),
+      ]);
 
-      if (ledger) {
-        let bal = 0;
-        for (const row of (ledger as any[])) {
+      let bal = 0;
+      if (ledgerRes.data) {
+        for (const row of (ledgerRes.data as any[])) {
           if (row.type === "payment" || row.type === "credit") bal += row.amount_paise || 0;
           else if (row.type === "charge") bal -= row.amount_paise || 0;
         }
-        setBalancePaise(bal);
       }
+      if (m.plans?.type === "pay_per_meal" && mealsRes.data) {
+        for (const meal of (mealsRes.data as any[])) {
+          bal -= meal.price_paise_snapshot || 8000;
+        }
+      }
+      setBalancePaise(bal);
     });
   }, [memberId, router]);
 
@@ -171,6 +184,15 @@ function MemberDetailContent() {
       method: paymentMethod as any,
       note: `Payment recorded by owner for ${name}`,
     });
+  };
+
+  const handleResumeMembership = async () => {
+    setStatus("active");
+    setFeedbackNotice(`${name} has been reactivated! Daily meal schedule resumed.`);
+    setTimeout(() => setFeedbackNotice(""), 3500);
+
+    const supabase = createClient();
+    await (supabase.from("memberships") as any).update({ status: "approved" }).eq("id", effectiveMembershipId);
   };
 
   const handleApplyPause = async (e: React.FormEvent) => {
@@ -287,14 +309,26 @@ function MemberDetailContent() {
               >
                 Record Payment
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsPauseModalOpen(true)}
-                leftIcon={<PauseCircle className="w-3.5 h-3.5 text-[#175CD3]" />}
-              >
-                Pause
-              </Button>
+              {status === "paused" ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleResumeMembership}
+                  leftIcon={<PlayCircle className="w-3.5 h-3.5 text-white" />}
+                  className="bg-[#0F5132] hover:bg-[#0B3D26] text-white"
+                >
+                  Reactivate
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsPauseModalOpen(true)}
+                  leftIcon={<PauseCircle className="w-3.5 h-3.5 text-[#175CD3]" />}
+                >
+                  Pause
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"

@@ -295,6 +295,7 @@ function KitchenDashboardContent() {
     await recordWalkInMealAction({
       messId: ownerCtx?.activeMess.id,
       date: todayIST,
+      slotName: selectedSlot,
       guestName: guest.name,
       portion: guest.portion === "HALF" ? "HALF" : "FULL",
       pricePaise: guest.pricePaise,
