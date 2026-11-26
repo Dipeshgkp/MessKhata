@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
+import { LanguageProvider } from "@/components/providers/LanguageProvider";
 
 const jakartaSans = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -62,8 +63,10 @@ export default function RootLayout({
         suppressHydrationWarning
         className="min-h-full flex flex-col bg-[#F6F7F9] text-[#101828] font-sans"
       >
-        {children}
-        <PwaInstallBanner />
+        <LanguageProvider>
+          {children}
+          <PwaInstallBanner />
+        </LanguageProvider>
       </body>
     </html>
   );

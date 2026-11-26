@@ -22,6 +22,8 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +78,7 @@ function sanitizeRedirectPath(raw: string | null | undefined, fallback: string):
 
 function LoginContent() {
   const router = useRouter();
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role"); // "student" | "owner"
   const rawRedirectParam = searchParams.get("redirect") || searchParams.get("next");
@@ -278,16 +281,19 @@ function LoginContent() {
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* Top Simple Header */}
-      <header className="px-4 py-4 sm:px-8 border-b border-[#E4E7EC] bg-white flex items-center justify-between">
+      <header className="px-4 py-4 sm:px-8 border-b border-[#E4E7EC] bg-white flex items-center justify-between gap-2">
         <Link href="/" className="hover:opacity-95 transition-opacity">
           <MessKhataLogo size="md" withBadge />
         </Link>
-        <Link
-          href="/"
-          className="text-xs font-semibold text-[#475467] hover:text-[#101828]"
-        >
-          Back to Home
-        </Link>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <LanguageSwitcher />
+          <Link
+            href="/"
+            className="text-xs font-semibold text-[#475467] hover:text-[#101828]"
+          >
+            {t("homeLink")}
+          </Link>
+        </div>
       </header>
 
       {/* Main Container */}
@@ -307,7 +313,7 @@ function LoginContent() {
                 )}
               >
                 <UserCheck className="w-4 h-4" />
-                <span>Student / Diner</span>
+                <span>{t("tabStudent")}</span>
               </button>
               <button
                 type="button"
@@ -320,25 +326,21 @@ function LoginContent() {
                 )}
               >
                 <Store className="w-4 h-4" />
-                <span>Mess Owner</span>
+                <span>{t("tabOwner")}</span>
               </button>
             </div>
 
             <div className="text-center space-y-1.5 mb-6">
               <Badge variant="emerald" size="sm" dot className="mb-1">
-                {selectedRole === "owner"
-                  ? "Mess Owner Portal"
-                  : "Student & Diner Portal"}
+                {selectedRole === "owner" ? t("forOwners") : t("forStudents")}
               </Badge>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
-                {selectedRole === "owner"
-                  ? "Sign in to manage your Mess Kitchen"
-                  : "Sign in to your Student Khata"}
+                {t("loginTitle")}
               </h1>
               <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
                 {selectedRole === "owner"
-                  ? "Access kitchen headcount, table standee QR, student members, and dues collection."
-                  : "Mark daily skips before cutoff, check tonight's menu, and view your meal passbook."}
+                  ? t("ownerLoginNotice")
+                  : t("studentLoginNotice")}
               </p>
             </div>
 

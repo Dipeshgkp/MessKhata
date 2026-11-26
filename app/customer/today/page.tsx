@@ -45,6 +45,7 @@ import {
   applyCustomerPauseAction,
 } from "@/app/actions/customerActions";
 import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { enqueueOfflineSkip, syncPendingSkips } from "@/lib/offline/skipQueue";
 import { resolveCustomerMembership } from "@/lib/domain/authGuards";
 import { cn } from "@/lib/utils";
@@ -98,6 +99,23 @@ function generateCustomerDateStrip() {
 
 function CustomerTodayContent() {
   const router = useRouter();
+  const { language, t } = useLanguage();
+
+  const getSkipLabel = (slotName: string) => {
+    const lower = slotName.toLowerCase();
+    if (lower.includes("morning")) return t("skipMorning");
+    if (lower.includes("lunch")) return t("skipLunch");
+    if (lower.includes("dinner")) return t("skipDinner");
+    return `${t("skipLunch").split(" ")[0]} ${slotName}`;
+  };
+
+  const getUndoSkipLabel = (slotName: string) => {
+    const lower = slotName.toLowerCase();
+    if (lower.includes("morning")) return t("undoMorningSkip");
+    if (lower.includes("lunch")) return t("undoLunchSkip");
+    if (lower.includes("dinner")) return t("undoDinnerSkip");
+    return `${t("undoLunchSkip").split(" ")[0]} ${slotName}`;
+  };
   const [isMounted, setIsMounted] = useState(false);
   const [monthDuePaise, setMonthDuePaise] = useState(0);
   const [mealsEatenCount, setMealsEatenCount] = useState(0);
@@ -656,13 +674,13 @@ function CustomerTodayContent() {
           <Link href="/customer/passbook" className="block">
             <Card className="p-3.5 bg-white hover:border-[#0F5132]/40 transition-colors">
               <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
-                Month Due / Balance
+                {t("monthDueLabel")}
               </span>
               <p className="text-xl font-black font-numeric text-[#0F5132] mt-0.5">
                 {formatPaise(monthDuePaise)}
               </p>
               <span className="text-[10px] text-[#0F5132] font-semibold flex items-center gap-1 mt-0.5">
-                <span>View Passbook</span>
+                <span>{t("navPassbook")}</span>
                 <ChevronRight className="w-3 h-3" />
               </span>
             </Card>
@@ -671,13 +689,13 @@ function CustomerTodayContent() {
           <Link href="/customer/calendar" className="block">
             <Card className="p-3.5 bg-white hover:border-[#0F5132]/40 transition-colors">
               <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
-                Meals Eaten This Month
+                {t("mealsEatenCount")}
               </span>
               <p className="text-xl font-black font-numeric text-[#101828] mt-0.5">
-                {mealsEatenCount} Plates
+                {mealsEatenCount}
               </p>
               <span className="text-[10px] text-[#475467] font-medium flex items-center gap-1 mt-0.5">
-                <span>{skipsSavedCount} Skips Saved</span>
+                <span>{skipsSavedCount} {t("skipsSavedCount")}</span>
                 <ChevronRight className="w-3 h-3" />
               </span>
             </Card>
@@ -995,7 +1013,7 @@ function CustomerTodayContent() {
                         disabled={isCutoffPassed}
                         leftIcon={<RotateCcw className="w-4 h-4" />}
                       >
-                        Undo {meal.slotName} Skip
+                        {getUndoSkipLabel(meal.slotName)}
                       </Button>
                     ) : (
                       <Button
@@ -1006,7 +1024,7 @@ function CustomerTodayContent() {
                         disabled={isCutoffPassed}
                         leftIcon={<XCircle className="w-4 h-4" />}
                       >
-                        {isCutoffPassed ? "Cutoff Closed (Locked)" : `Skip ${meal.slotName}`}
+                        {isCutoffPassed ? t("cutoffPassed") : getSkipLabel(meal.slotName)}
                       </Button>
                     )}
                   </div>
@@ -1025,7 +1043,7 @@ function CustomerTodayContent() {
             onClick={() => setIsPauseDrawerOpen(true)}
             leftIcon={<PauseCircle className="w-4 h-4 text-[#175CD3]" />}
           >
-            Going Home / Pause Plan (Multi-Day Skip)
+            {t("vacationPauseButton")}
           </Button>
         </div>
       </div>
@@ -1036,17 +1054,21 @@ function CustomerTodayContent() {
         onClose={() => {
           if (!isSkipping) setIsSkipDrawerOpen(false);
         }}
-        title="Confirm Meal Skip"
-        description={`Skip ${skipTargetMeal?.slotName} on ${selectedDate}`}
+        title={t("confirmSkipTitle")}
+        description={`${t("confirmSkipTitle")} - ${skipTargetMeal?.slotName}`}
       >
         <div className="space-y-4">
           <div className="p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#78350F] space-y-1">
             <p className="font-bold flex items-center gap-1.5 text-[#B45309]">
               <Clock className="w-4 h-4" />
-              <span>Cutoff: {skipTargetMeal?.isPreviousDay ? "Previous Day • " : ""}{formatTime12h(skipTargetMeal?.cutoffTime24h || "")} IST</span>
+              <span>{t("skipCutoffLabel")}: {skipTargetMeal?.isPreviousDay ? `${t("previousDay")} • ` : ""}{formatTime12h(skipTargetMeal?.cutoffTime24h || "")} IST</span>
             </p>
             <p>
-              ₹0 will be debited for this meal. The kitchen headcount will be decremented immediately.
+              {language === "hi"
+                ? "इस भोजन के लिए ₹0 काटे जाएंगे। रसोई में थालियों की गिनती तुरंत कम हो जाएगी।"
+                : language === "mr"
+                ? "या जेवणासाठी ₹0 आकारले जातील. स्वयंपाकघरातील ताटांची संख्या लगेच कमी होईल."
+                : "₹0 will be debited for this meal. The kitchen headcount will be decremented immediately."}
             </p>
           </div>
 
@@ -1057,7 +1079,7 @@ function CustomerTodayContent() {
               disabled={isSkipping}
               onClick={() => setIsSkipDrawerOpen(false)}
             >
-              Cancel
+              {t("cancelButton")}
             </Button>
             <Button
               variant="danger"
@@ -1066,7 +1088,7 @@ function CustomerTodayContent() {
               isLoading={isSkipping}
               onClick={handleConfirmSkip}
             >
-              {isSkipping ? "Skipping..." : "Yes, Skip Meal"}
+              {isSkipping ? t("loading") : t("confirmSkipButton")}
             </Button>
           </div>
         </div>

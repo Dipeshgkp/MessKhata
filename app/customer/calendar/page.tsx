@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatPaise } from "@/lib/domain/currency";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 
 type DayStatus = "eaten" | "skipped" | "holiday" | "expected" | "none";
@@ -93,6 +94,7 @@ function generateNovember2026(): CalendarDayRecord[] {
 
 export default function CustomerCalendarPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const days = generateNovember2026();
   const [calendarDays, setCalendarDays] = useState<CalendarDayRecord[]>(days);
   const [selectedDay, setSelectedDay] = useState<CalendarDayRecord>(days[25]); // Nov 26 (Today)
@@ -164,25 +166,25 @@ export default function CustomerCalendarPage() {
         <div className="grid grid-cols-3 gap-2 text-center">
           <Card className="p-3 bg-white">
             <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block">
-              Meals Eaten
+              {t("mealsEatenCount")}
             </span>
             <p className="text-base sm:text-lg font-black font-numeric text-[#101828] mt-0.5">
-              {totalEatenMeals} Plates
+              {totalEatenMeals}
             </p>
           </Card>
 
           <Card className="p-3 bg-white">
             <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block">
-              Verified Skips
+              {t("skipsSavedCount")}
             </span>
             <p className="text-base sm:text-lg font-black font-numeric text-[#0F5132] mt-0.5">
-              {totalSkips} Skips
+              {totalSkips}
             </p>
           </Card>
 
           <Card className="p-3 bg-white">
             <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block">
-              Month Total
+              {t("totalDue")}
             </span>
             <p className="text-base sm:text-lg font-black font-numeric text-[#0F5132] mt-0.5">
               {formatPaise(totalSpendPaise)}

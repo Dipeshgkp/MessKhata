@@ -22,6 +22,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 // Strict Zod schema for profile onboarding
 const profileSchema = z.object({
@@ -56,6 +58,7 @@ export default function ProfileOnboardingPage() {
 function ProfileOnboardingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
   const roleParam = searchParams.get("role");
   const isRoleExplicit = roleParam === "student" || roleParam === "owner" || roleParam === "customer";
   const initialRole: "owner" | "customer" = roleParam === "owner" ? "owner" : "customer";
@@ -171,9 +174,12 @@ function ProfileOnboardingContent() {
         <Link href="/" className="hover:opacity-95 transition-opacity">
           <MessKhataLogo size="md" withBadge />
         </Link>
-        <span className="text-xs font-numeric font-semibold text-[#0F5132] bg-[#ECFDF3] px-2.5 py-1 rounded-full border border-[#A7F3D0]">
-          Step 1 of 2
-        </span>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <span className="text-xs font-numeric font-semibold text-[#0F5132] bg-[#ECFDF3] px-2.5 py-1 rounded-full border border-[#A7F3D0]">
+            Step 1 of 2
+          </span>
+        </div>
       </header>
 
       {/* Main Container */}
@@ -182,13 +188,13 @@ function ProfileOnboardingContent() {
           <Card elevated className="p-6 sm:p-8">
             <div className="space-y-1 mb-6 text-left">
               <Badge variant="emerald" size="sm" dot className="mb-1">
-                Account Setup
+                {t("completeProfile")}
               </Badge>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
-                Complete Your Profile
+                {t("onboardingTitle")}
               </h1>
               <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
-                Set up your details to receive WhatsApp meal notifications and ledger updates.
+                {t("onboardingSubtitle")}
               </p>
             </div>
 
@@ -201,7 +207,7 @@ function ProfileOnboardingContent() {
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Full Name */}
               <Input
-                label="Full Name"
+                label={t("fullNameLabel")}
                 placeholder="e.g. Aarav Sharma or Rajesh Patel"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -213,7 +219,7 @@ function ProfileOnboardingContent() {
               {/* Phone with +91 Indian Prefix */}
               <div>
                 <label className="text-xs font-semibold text-[#344054] block mb-1.5">
-                  Mobile Number (for WhatsApp Ledger Updates)
+                  {t("phoneLabel")}
                 </label>
                 <div className="flex rounded-lg border border-[#D0D5DD] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.05)] overflow-hidden focus-within:border-[#0F5132] focus-within:ring-2 focus-within:ring-[#ECFDF3]">
                   <div className="bg-[#F2F4F7] px-3 flex items-center text-xs font-bold text-[#475467] border-r border-[#D0D5DD] select-none font-numeric">
@@ -392,7 +398,7 @@ function ProfileOnboardingContent() {
                 isLoading={isSubmitting}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Complete Profile &amp; Continue
+                {t("completeProfile")}
               </Button>
 
               <p className="text-center text-[11px] text-[#667085] pt-1">

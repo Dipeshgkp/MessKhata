@@ -26,6 +26,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { updateCustomerProfileAction, requestAccountDeletionAction } from "@/app/actions/customerActions";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { createClient } from "@/lib/supabase/client";
 
 interface JoinedMessItem {
@@ -38,6 +40,7 @@ interface JoinedMessItem {
 
 export default function CustomerAccountPage() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   // Profile Form State
   const [fullName, setFullName] = useState("");
@@ -176,6 +179,21 @@ export default function CustomerAccountPage() {
             {saveMessage}
           </Alert>
         )}
+
+        {/* Language Preference Card */}
+        <Card elevated className="p-5 sm:p-6 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2.5">
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                {t("languageSettingTitle")}
+              </h2>
+              <p className="text-[11px] text-[#667085]">
+                {t("languageSettingSubtitle")}
+              </p>
+            </div>
+          </div>
+          <LanguageSwitcher variant="card" />
+        </Card>
 
         {/* 1. Profile Editor */}
         <Card elevated className="p-5 sm:p-6 space-y-4">

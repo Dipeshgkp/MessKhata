@@ -31,12 +31,15 @@ import { formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { submitJoinRequestAction } from "@/app/actions/customerActions";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 // Mock Verified Mess Data matching Seed
 function JoinMessContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { t } = useLanguage();
 
   // Resolve slug from param or code query (?code=XXXX)
   const slugParam = (params?.slug as string) || "";
@@ -325,9 +328,12 @@ function JoinMessContent() {
           <Link href="/" className="hover:opacity-90">
             <MessKhataLogo size="sm" withBadge />
           </Link>
-          <span className="text-xs font-numeric font-bold text-[#0F5132] bg-[#ECFDF3] px-2.5 py-0.5 rounded-full border border-[#A7F3D0]">
-            Code: {mess.joinCode}
-          </span>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <span className="text-xs font-numeric font-bold text-[#0F5132] bg-[#ECFDF3] px-2.5 py-0.5 rounded-full border border-[#A7F3D0]">
+              {t("codePrefix")} {mess.joinCode}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -648,7 +654,7 @@ function JoinMessContent() {
                 disabled={Object.values(portionChoices).filter(Boolean).length === 0 || isSubmitting}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Submit Join Request
+                {t("submitJoinRequest")}
               </Button>
 
               <p className="text-center text-[11px] text-[#667085] pt-1">

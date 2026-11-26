@@ -20,6 +20,8 @@ import {
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { NotificationDrawer } from "@/components/layout/NotificationDrawer";
 import { Badge } from "@/components/ui/Badge";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
@@ -68,7 +70,31 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const role = initialRole;
+
+  const getNavLabel = (id: string, defaultLabel: string) => {
+    switch (id) {
+      case "today":
+        return t("navToday");
+      case "kitchen":
+        return t("navKitchen");
+      case "members":
+        return t("navMembers");
+      case "menu":
+        return t("navMenu");
+      case "dues":
+        return t("navDues");
+      case "passbook":
+        return t("navPassbook");
+      case "settings":
+        return t("navSettings");
+      case "account":
+        return t("navAccount");
+      default:
+        return defaultLabel;
+    }
+  };
   const [internalTab, setInternalTab] = useState(
     initialRole === "customer" ? "today" : "kitchen"
   );
@@ -205,11 +231,11 @@ export function AppShell({
             <div className="flex items-center justify-between mb-1">
               <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider flex items-center gap-1">
                 <Building2 className="w-3 h-3 text-[#0F5132]" />
-                {role === "customer" ? "Active Mess" : "Managed Mess"}
+                {role === "customer" ? t("activeMessLabel") : t("managedMessLabel")}
               </span>
               {messCodeToDisplay && (
                 <span className="text-[10px] font-numeric font-medium text-[#0F5132]">
-                  Code: {messCodeToDisplay}
+                  {t("codePrefix")} {messCodeToDisplay}
                 </span>
               )}
             </div>
@@ -220,12 +246,19 @@ export function AppShell({
               <ChevronDown className="w-4 h-4 text-[#667085] shrink-0 ml-1" />
             </div>
           </div>
+
+          <div className="mt-2.5 pt-2 border-t border-[#F2F4F7] flex items-center justify-between px-0.5">
+            <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider">
+              {t("languageSettingTitle").split("/")[0].trim()}
+            </span>
+            <LanguageSwitcher />
+          </div>
         </div>
 
         {/* Navigation Items */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           <div className="px-3 py-1.5 text-[11px] font-bold text-[#98A2B3] uppercase tracking-wider">
-            {role === "customer" ? "Student App" : "Kitchen Operations"}
+            {role === "customer" ? t("forStudents") : t("forOwners")}
           </div>
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -248,7 +281,7 @@ export function AppShell({
                       isActive ? "text-[#0F5132]" : "text-[#667085]"
                     )}
                   />
-                  <span>{item.label}</span>
+                  <span>{getNavLabel(item.id, item.label)}</span>
                 </div>
                 {item.badge && (
                   <Badge variant="amber" size="sm">
@@ -280,7 +313,7 @@ export function AppShell({
               variant={role === "customer" ? "emerald" : "amber"}
               size="sm"
             >
-              {role === "customer" ? "Student" : "Owner"}
+              {role === "customer" ? t("studentRoleBadge") : t("ownerRoleBadge")}
             </Badge>
           </div>
 
@@ -290,7 +323,7 @@ export function AppShell({
               className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 text-rose-600" />
-              <span>Sign Out</span>
+              <span>{t("signOut")}</span>
             </button>
           </form>
         </div>
@@ -299,8 +332,8 @@ export function AppShell({
       {/* ========================================================= */}
       {/* MOBILE STICKY TOP BAR (< 768px)                           */}
       {/* ========================================================= */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-2.5 sm:px-4 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-2 sm:px-4 h-14 flex items-center justify-between gap-1 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
           <Link href="/" className="hover:opacity-90 shrink-0">
             <div className="sm:hidden">
               <MessKhataLogo size="sm" withBadge={false} />
@@ -309,7 +342,7 @@ export function AppShell({
               <MessKhataLogo size="sm" withBadge />
             </div>
           </Link>
-          <div className="h-4 w-[1px] bg-[#E4E7EC] mx-0.5 sm:mx-1 shrink-0" />
+          <div className="h-4 w-[1px] bg-[#E4E7EC] mx-0.5 shrink-0" />
           <div
             onClick={() => {
               if (role === "customer") {
@@ -321,30 +354,31 @@ export function AppShell({
             className="min-w-0 flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
             title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
           >
-            <p className="text-xs font-bold text-[#101828] truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px] leading-snug">
+            <p className="text-xs font-bold text-[#101828] truncate max-w-[70px] xs:max-w-[100px] sm:max-w-[140px] leading-snug">
               {messName}
             </p>
-            <p className="text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
-              Code: {messCode}
+            <p className="text-[9px] sm:text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
+              {t("codePrefix")} {messCode}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <LanguageSwitcher />
           <Badge
             variant={role === "customer" ? "emerald" : "amber"}
             size="sm"
             dot
-            className="text-[10px] px-1.5 sm:px-2 py-0.5 shrink-0"
+            className="hidden sm:inline-flex text-[10px] px-1.5 sm:px-2 py-0.5 shrink-0"
           >
-            {role === "customer" ? "Student" : "Owner"}
+            {role === "customer" ? t("studentRoleBadge") : t("ownerRoleBadge")}
           </Badge>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
+            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
             aria-label="Notifications"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
             {unreadCount > 0 && (
               <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B45309]" />
             )}
@@ -410,7 +444,7 @@ export function AppShell({
                     isActive ? "font-bold text-[#0F5132]" : "text-[#667085]"
                   )}
                 >
-                  {item.label}
+                  {getNavLabel(item.id, item.label)}
                 </span>
               </button>
             );

@@ -34,6 +34,7 @@ import { Select } from "@/components/ui/Select";
 import { formatPaise } from "@/lib/domain/currency";
 import { approveMembershipAction, rejectMembershipAction } from "@/app/actions/ownerActions";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 
 type MemberTab = "pending" | "active" | "paused" | "former";
@@ -55,6 +56,7 @@ interface MemberRecord {
 
 export default function OwnerMembersPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const [activeTab, setActiveTab] = useState<MemberTab>("pending");
   const [searchQuery, setSearchQuery] = useState("");
@@ -266,7 +268,7 @@ export default function OwnerMembersPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-              Mess Members
+              {t("membersTitle")}
             </h1>
             <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
               Review join requests, manage active meal diets, and view member khata passbooks.
@@ -305,10 +307,10 @@ export default function OwnerMembersPage() {
                 : "text-[#475467] hover:text-[#101828]"
             )}
           >
-            <span>Pending</span>
+            <span className="truncate">{t("pendingRequestsTab")}</span>
             <span
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric",
+                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric shrink-0",
                 activeTab === "pending"
                   ? "bg-[#FEF3C7] text-[#B45309]"
                   : "bg-[#D0D5DD] text-[#344054]"
@@ -328,10 +330,10 @@ export default function OwnerMembersPage() {
                 : "text-[#475467] hover:text-[#101828]"
             )}
           >
-            <span>Active</span>
+            <span className="truncate">{t("activeMembersTab")}</span>
             <span
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric",
+                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric shrink-0",
                 activeTab === "active"
                   ? "bg-[#ECFDF3] text-[#0F5132]"
                   : "bg-[#D0D5DD] text-[#344054]"
@@ -351,10 +353,10 @@ export default function OwnerMembersPage() {
                 : "text-[#475467] hover:text-[#101828]"
             )}
           >
-            <span>Paused</span>
+            <span className="truncate">{t("pausedMembersTab")}</span>
             <span
               className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric",
+                "px-1.5 py-0.2 rounded-full text-[10px] font-numeric shrink-0",
                 activeTab === "paused"
                   ? "bg-[#EFF8FF] text-[#175CD3]"
                   : "bg-[#D0D5DD] text-[#344054]"
@@ -374,8 +376,8 @@ export default function OwnerMembersPage() {
                 : "text-[#667085] hover:text-[#101828]"
             )}
           >
-            <span>Former</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-numeric bg-[#D0D5DD] text-[#344054]">
+            <span className="truncate">Former</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-numeric bg-[#D0D5DD] text-[#344054] shrink-0">
               {counts.former}
             </span>
           </button>
@@ -494,7 +496,7 @@ export default function OwnerMembersPage() {
                         onClick={() => handleOpenReject(member)}
                         className="text-[#B42318] hover:bg-[#FEF3F2] border-[#FECDCA]"
                       >
-                        Reject
+                        {t("reject")}
                       </Button>
                       <Button
                         variant="secondary"
@@ -510,7 +512,7 @@ export default function OwnerMembersPage() {
                         onClick={() => handleApprove(member.id)}
                         leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                       >
-                        Approve
+                        {t("approve")}
                       </Button>
                     </div>
                   )}

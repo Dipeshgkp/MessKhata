@@ -23,9 +23,12 @@ import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { createClient } from "@/lib/supabase/client";
 import { cancelJoinRequestAction } from "@/app/actions/customerActions";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 export default function CustomerPendingPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [pendingMembershipId, setPendingMembershipId] = useState<string | undefined>(undefined);
   const [membershipData, setMembershipData] = useState<{
@@ -113,9 +116,12 @@ export default function CustomerPendingPage() {
           <Link href="/" className="hover:opacity-90">
             <MessKhataLogo size="sm" withBadge />
           </Link>
-          <Badge variant="amber" size="sm" dot>
-            Pending Owner Approval
-          </Badge>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Badge variant="amber" size="sm" dot>
+              {t("approvalPending")}
+            </Badge>
+          </div>
         </div>
       </header>
 

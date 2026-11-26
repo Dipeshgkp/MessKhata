@@ -40,6 +40,8 @@ import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { formatTime12h } from "@/lib/utils/timeFormat";
 import { TimePicker12h } from "@/components/ui/TimePicker12h";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 import { updateMessSettingsAction, saveMessPortionsAction, saveMessSlotsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
 
@@ -67,6 +69,7 @@ interface SettingsPortion {
 }
 
 export default function OwnerSettingsPage() {
+  const { t } = useLanguage();
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saveAlert, setSaveAlert] = useState(false);
@@ -434,6 +437,21 @@ export default function OwnerSettingsPage() {
             </Button>
           </div>
         </div>
+
+        {/* Language Preference Card */}
+        <Card elevated className="p-5 sm:p-6 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2.5">
+            <div>
+              <h2 className="text-sm font-bold text-[#101828]">
+                {t("languageSettingTitle")}
+              </h2>
+              <p className="text-[11px] text-[#667085]">
+                {t("languageSettingSubtitle")}
+              </p>
+            </div>
+          </div>
+          <LanguageSwitcher variant="card" />
+        </Card>
 
         {/* 1. Identity & Student Join Code Card */}
         <Card elevated className="p-5 sm:p-6 space-y-5">

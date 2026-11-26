@@ -18,6 +18,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { getWeekdayNameIST, getTodayIST, addDaysToDateStr } from "@/lib/domain/date";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 
 interface DayMenuPlan {
@@ -96,6 +97,7 @@ export default function CustomerMenuPage() {
 
 function CustomerMenuContent() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>([]);
   const [selectedDayIndex, setSelectedDayIndex] = useState(2); // Today (offset 0)
   const [activeMessName, setActiveMessName] = useState("");
@@ -153,7 +155,7 @@ function CustomerMenuContent() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">
-              Weekly Mess Menu
+              {t("navMenu")}
             </h1>
             <p className="text-xs text-[#475467]">
               Freshly prepared home-style food • Desi Ghee

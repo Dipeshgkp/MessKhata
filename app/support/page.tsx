@@ -22,6 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -139,18 +140,21 @@ export default function SupportPage() {
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* Top Header */}
       <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
           <Link href="/" className="hover:opacity-90">
             <MessKhataLogo size="sm" withBadge />
           </Link>
 
-          <Link
-            href="/"
-            className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Home</span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/"
+              className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1.5 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Home</span>
+            </Link>
+          </div>
         </div>
       </header>
 

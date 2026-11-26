@@ -32,6 +32,8 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { TimePicker12h } from "@/components/ui/TimePicker12h";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { formatTime12h } from "@/lib/utils/timeFormat";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
@@ -69,6 +71,7 @@ const WEEKDAYS = [
 
 export default function OwnerSetupWizard() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [currentStep, setCurrentStep] = useState(1);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
@@ -340,6 +343,7 @@ export default function OwnerSetupWizard() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <LanguageSwitcher />
             <Button
               variant="secondary"
               size="sm"

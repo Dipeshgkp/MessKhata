@@ -18,10 +18,13 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { createClient } from "@/lib/supabase/client";
 
 function JoinFinderContent() {
   const router = useRouter();
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const codeParam = searchParams.get("code") || "";
 
@@ -152,58 +155,61 @@ function JoinFinderContent() {
               <MessKhataLogo size="md" withBadge />
             </div>
           </Link>
-          {userSession ? (
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <span className="hidden sm:inline-flex text-xs font-medium text-[#475467] bg-[#F2F4F7] px-2 py-1 rounded-md border border-[#E4E7EC] max-w-[130px] truncate">
-                {userSession.displayName}
-              </span>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <LanguageSwitcher />
+            {userSession ? (
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <span className="hidden sm:inline-flex text-xs font-medium text-[#475467] bg-[#F2F4F7] px-2 py-1 rounded-md border border-[#E4E7EC] max-w-[130px] truncate">
+                  {userSession.displayName}
+                </span>
 
-              {userSession.role === "founder" ? (
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
-                >
-                  Admin Panel &rarr;
-                </Link>
-              ) : userSession.hasOwnedMess || userSession.role === "owner" ? (
-                <Link
-                  href={userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup"}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
-                >
-                  {userSession.hasOwnedMess ? "Kitchen Dashboard →" : "Set Up Mess →"}
-                </Link>
-              ) : userSession.hasApprovedMembership ? (
-                <Link
-                  href="/customer/today"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
-                >
-                  Go to Dashboard &rarr;
-                </Link>
-              ) : userSession.hasPendingMembership ? (
-                <Link
-                  href="/customer/pending"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] hover:bg-[#FEF0C7] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
-                >
-                  Pending Request &rarr;
-                </Link>
-              ) : null}
+                {userSession.role === "founder" ? (
+                  <Link
+                    href="/admin"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                  >
+                    Admin Panel &rarr;
+                  </Link>
+                ) : userSession.hasOwnedMess || userSession.role === "owner" ? (
+                  <Link
+                    href={userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup"}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                  >
+                    {userSession.hasOwnedMess ? "Kitchen Dashboard →" : "Set Up Mess →"}
+                  </Link>
+                ) : userSession.hasApprovedMembership ? (
+                  <Link
+                    href="/customer/today"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                  >
+                    Go to Dashboard &rarr;
+                  </Link>
+                ) : userSession.hasPendingMembership ? (
+                  <Link
+                    href="/customer/pending"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] hover:bg-[#FEF0C7] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+                  >
+                    Pending Request &rarr;
+                  </Link>
+                ) : null}
 
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="text-xs font-semibold text-[#667085] hover:text-[#B42318] px-2 py-1.5 rounded-lg hover:bg-[#FEF3F2] transition-colors select-none"
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="text-xs font-semibold text-[#667085] hover:text-[#B42318] px-2 py-1.5 rounded-lg hover:bg-[#FEF3F2] transition-colors select-none"
+                >
+                  {t("signOut")}
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login?role=student"
+                className="text-xs font-semibold text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
               >
-                Sign Out
-              </button>
-            </div>
-          ) : (
-            <Link
-              href="/login?role=student"
-              className="text-xs font-semibold text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
-            >
-              <span className="hidden min-[380px]:inline">Already joined? </span>Sign In &rarr;
-            </Link>
-          )}
+                <span className="hidden min-[380px]:inline">Already joined? </span>{t("signIn")} &rarr;
+              </Link>
+            )}
+          </div>
         </div>
       </header>
 

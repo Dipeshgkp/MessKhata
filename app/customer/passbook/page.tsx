@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise } from "@/lib/domain/currency";
 import { reportPaymentClaimAction } from "@/app/actions/customerActions";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   calculateKhataBalance,
   LedgerItem,
@@ -65,6 +66,7 @@ export default function CustomerPassbookPage() {
 
 function CustomerPassbookContent() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [data, setData] = useState<CustomerPassbookData>(INITIAL_CUSTOMER_PASSBOOK);
   const [filterType, setFilterType] = useState<"all" | "charges" | "payments" | "credits">("all");
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
@@ -243,7 +245,7 @@ function CustomerPassbookContent() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-              Passbook & Dues
+              {t("passbookTitle")}
             </h1>
             <p className="text-xs text-[#475467] mt-0.5">
               {data.messName} • {data.cyclePeriod}
@@ -333,7 +335,7 @@ function CustomerPassbookContent() {
                 leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                 className="flex-1 text-xs font-bold bg-[#0F5132] hover:bg-[#0B3D26] text-white"
               >
-                I Have Paid
+                {t("iHavePaidButton")}
               </Button>
             </div>
           </Card>

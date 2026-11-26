@@ -26,6 +26,8 @@ import { Badge } from "@/components/ui/Badge";
 import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
 import { formatPaise } from "@/lib/domain/currency";
 import { createClient } from "@/lib/supabase/client";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 interface SearchedMessResult {
   name: string;
@@ -36,6 +38,7 @@ interface SearchedMessResult {
 
 export default function LandingPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [messCode, setMessCode] = useState("");
   const [searchedMess, setSearchedMess] = useState<SearchedMessResult | null>(null);
   const [searchError, setSearchError] = useState("");
@@ -167,6 +170,7 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0" suppressHydrationWarning>
+            <LanguageSwitcher />
             {userSession ? (
               <>
                 <Link
@@ -194,7 +198,7 @@ export default function LandingPage() {
                       ? "Open My Khata →"
                       : userSession.hasPendingMembership
                       ? "View Pending Request →"
-                      : "Find & Join Mess →"}
+                      : `${t("findJoinMess")} →`}
                   </span>
                   <span className="sm:hidden">
                     {userSession.role === "founder"
@@ -216,7 +220,7 @@ export default function LandingPage() {
                   onClick={handleSignOut}
                   className="inline-flex items-center justify-center font-semibold rounded-lg transition-colors text-xs text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] px-2 sm:px-3 h-10 min-h-[44px] select-none border border-transparent hover:border-[#FECDCA]"
                 >
-                  Sign Out
+                  {t("signOut")}
                 </button>
               </>
             ) : (
@@ -224,7 +228,7 @@ export default function LandingPage() {
                 href="/login"
                 className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-3.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
               >
-                Sign In
+                {t("signIn")}
               </Link>
             )}
           </div>
@@ -237,18 +241,15 @@ export default function LandingPage() {
       <section className="pt-8 sm:pt-14 pb-12 sm:pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full">
         <div className="space-y-6 text-left max-w-3xl">
           <Badge variant="emerald" size="md" dot className="shadow-xs">
-            Built for Indian Mess &amp; Tiffin Businesses
+            {t("brandTagline")}
           </Badge>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#101828] tracking-tight leading-[1.15]">
-            Daily tiffin tracking &amp; mess khata,{" "}
-            <span className="text-[#0F5132] underline decoration-[#A7F3D0] decoration-wavy decoration-2">
-              without the WhatsApp chaos.
-            </span>
+            {t("heroHeadline")}
           </h1>
 
           <p className="text-sm sm:text-base text-[#475467] leading-relaxed">
-            Real-time kitchen headcounts before cooking begins. Strict cutoff-enforced meal skips in 1-tap. Transparent monthly ledgers with exact ₹0.01 billing accuracy and zero end-of-month disputes.
+            {t("heroSubheadline")}
           </p>
         </div>
 
@@ -259,7 +260,7 @@ export default function LandingPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Badge variant="emerald" size="sm" dot>
-                  FOR STUDENTS &amp; DINERS
+                  {t("forStudents")}
                 </Badge>
                 <span className="text-[11px] font-semibold text-[#0F5132] bg-[#ECFDF3] px-2 py-0.5 rounded border border-[#A7F3D0]">
                   100% Free
@@ -280,7 +281,7 @@ export default function LandingPage() {
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="flex-1">
                     <Input
-                      placeholder="Enter 6-char Mess Code"
+                      placeholder={t("enterMessCodePlaceholder")}
                       value={messCode}
                       onChange={(e) => {
                         setMessCode(e.target.value.toUpperCase());
@@ -300,7 +301,7 @@ export default function LandingPage() {
                     leftIcon={<Search className="w-4 h-4" />}
                     className="sm:w-auto w-full font-bold whitespace-nowrap"
                   >
-                    Find &amp; Join Mess
+                    {t("findJoinMess")}
                   </Button>
                 </div>
               </div>
@@ -357,7 +358,7 @@ export default function LandingPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Badge variant="blue" size="sm" dot>
-                  FOR MESS &amp; TIFFIN OWNERS
+                  {t("forOwners")}
                 </Badge>
                 <span className="text-[11px] font-semibold text-[#175CD3] bg-[#EFF8FF] px-2 py-0.5 rounded border border-[#B2DDFF]">
                   14-Day Free Trial
@@ -396,7 +397,7 @@ export default function LandingPage() {
                   className="w-full inline-flex items-center justify-center font-bold rounded-lg transition-colors text-sm px-4 h-11 min-h-[44px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none gap-2"
                 >
                   <ChefHat className="w-4 h-4" />
-                  <span>Register Your Mess &rarr;</span>
+                  <span>{t("registerMess")} &rarr;</span>
                 </Link>
               </div>
             </div>
@@ -599,13 +600,13 @@ export default function LandingPage() {
               Browse Open Messes
             </Link>
             <Link href="/privacy" className="hover:text-[#101828] transition-colors">
-              Privacy Policy
+              {t("privacyLink")}
             </Link>
             <Link href="/terms" className="hover:text-[#101828] transition-colors">
-              Terms of Service
+              {t("termsLink")}
             </Link>
             <Link href="/support" className="hover:text-[#101828] transition-colors">
-              Support
+              {t("supportLink")}
             </Link>
           </div>
         </div>

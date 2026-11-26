@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Badge } from "@/components/ui/Badge";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { formatWhatsAppCookSlip, KitchenHeadcountKPIs } from "@/lib/domain/kitchen";
 
 interface CookSlipModalProps {
@@ -40,6 +41,7 @@ export function CookSlipModal({
   isCutoffPassed = false,
 }: CookSlipModalProps) {
   const [copied, setCopied] = useState(false);
+  const { language, t } = useLanguage();
 
   const formattedSlip = formatWhatsAppCookSlip({
     messName,
@@ -50,6 +52,7 @@ export function CookSlipModal({
     kpis,
     menuSummary,
     isCutoffPassed,
+    language,
   });
 
   const handleCopyWhatsApp = () => {
@@ -66,8 +69,14 @@ export function CookSlipModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Kitchen Cook Slip"
-      description="Send to head cook on WhatsApp or print for the kitchen stove station."
+      title={t("cookSlip")}
+      description={
+        language === "hi"
+          ? "रसोईए को व्हाट्सएप पर भेजें या खाना पकाने के स्थान पर चिपकाने के लिए प्रिंट करें।"
+          : language === "mr"
+          ? "स्वयंपाक्याला व्हॉट्सॲपवर पाठवा किंवा स्वयंपाकघरात लावण्यासाठी प्रिंट करा."
+          : "Send to head cook on WhatsApp or print for the kitchen stove station."
+      }
     >
       <div className="space-y-4 text-left">
         {/* Printable & Formatted Box */}

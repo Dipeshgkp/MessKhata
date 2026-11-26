@@ -302,6 +302,8 @@ export function calculateKhataBalance(entries: LedgerItem[]): {
 
 export const calculateRunningBalance = calculateKhataBalance;
 
+import { Language } from "@/lib/i18n/translations";
+
 /**
  * 5. WhatsApp Reminder Generator
  */
@@ -312,6 +314,7 @@ export function formatWhatsAppReminderMessage(params: {
   balancePaise: number;
   upiId?: string;
   cycleMonth?: string;
+  language?: Language;
 }): {
   rawMessage: string;
   waLink: string;
@@ -319,18 +322,45 @@ export function formatWhatsAppReminderMessage(params: {
   const formattedAmount = formatPaise(params.balancePaise);
   const upiLine = params.upiId ? `\nUPI ID: *${params.upiId}*` : "";
   const period = params.cycleMonth || "current cycle";
+  const language = params.language || "en";
 
-  const rawMessage =
-`Namaste ${params.customerName},
+  let rawMessage = "";
+  if (language === "hi") {
+    rawMessage = `नमस्ते ${params.customerName} जी,
+
+*${params.messName}* से आपका मेस शुल्क बकाया है (${period}):
+
+💰 कुल बकाया राशि: *${formattedAmount}*${params.upiId ? `\n📲 UPI पता: *${params.upiId}*` : ""}
+
+आप मेसखाता पर अपनी थालियों का विवरण और हिसाब-किताब देख सकते हैं।
+
+कृपया समय पर भुगतान करें।
+धन्यवाद!
+— मेसखाता (MessKhata) द्वारा प्रेषित`.trim();
+  } else if (language === "mr") {
+    rawMessage = `नमस्कार ${params.customerName},
+
+*${params.messName}* कडून आपले मेसचे बिल बाकी आहे (${period}):
+
+💰 एकूण बाकी रक्कम: *${formattedAmount}*${params.upiId ? `\n📲 UPI पत्ता: *${params.upiId}*` : ""}
+
+आपण मेसखाता वर आपल्या जेवणाचा सर्व तपशील आणि हिशोब तपासू शकता.
+
+कृपया वेळेत पैसे जमा करावेत ही नम्र विनंती.
+धन्यवाद!
+— मेसखाता (MessKhata) द्वारे पाठवले`.trim();
+  } else {
+    rawMessage = `Namaste ${params.customerName},
 
 This is a gentle payment reminder from *${params.messName}* for ${period}.
 
-Outstanding Balance: *${formattedAmount}*${upiLine}
+💰 Outstanding Balance: *${formattedAmount}*${upiLine}
 
 You can view your detailed meal entries, skip credits, and passbook on MessKhata.
 
 Thank you!
 — Sent via MessKhata`.trim();
+  }
 
   const cleanPhone = params.phone.replace(/[^0-9]/g, "");
   const normalizedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;

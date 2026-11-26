@@ -22,6 +22,7 @@ import {
   PaymentMethod,
 } from "@/lib/domain/billing";
 import { recordPaymentAction } from "@/app/actions/ownerActions";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import {
   Search,
   Download,
@@ -70,6 +71,7 @@ export default function OwnerDuesPage() {
 
 function OwnerDuesContent() {
   const router = useRouter();
+  const { language, t } = useLanguage();
   const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
   const [members, setMembers] = useState<MemberDuesRecord[]>([]);
   const [messDetails, setMessDetails] = useState<{ name: string; upiId: string }>({ name: "My Mess", upiId: "" });
@@ -764,6 +766,7 @@ function OwnerDuesContent() {
                   balancePaise: bal.balancePaise,
                   upiId: messDetails.upiId || undefined,
                   cycleMonth: "Current Month",
+                  language,
                 });
 
                 return (

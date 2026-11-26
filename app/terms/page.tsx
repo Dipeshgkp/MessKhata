@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { Card } from "@/components/ui/Card";
 import {
   Scale,
@@ -24,17 +25,20 @@ export default function TermsOfServicePage() {
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] py-8 px-4 sm:px-6 antialiased">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Navigation & Brand Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <Link href="/" className="hover:opacity-90 transition-opacity">
             <MessKhataLogo size="md" withBadge />
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1.5"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Home
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/"
+              className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Home
+            </Link>
+          </div>
         </div>
 
         {/* Title Card */}

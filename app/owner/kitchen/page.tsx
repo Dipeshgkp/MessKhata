@@ -44,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
@@ -55,7 +56,15 @@ import {
 
 function KitchenDashboardContent() {
   const router = useRouter();
+  const { language, t } = useLanguage();
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
+
+  const getSlotLabel = (slot: string) => {
+    if (slot === "Morning") return language === "hi" ? "सुबह का नाश्ता" : language === "mr" ? "सकाळचा नाश्ता" : "Morning";
+    if (slot === "Lunch") return language === "hi" ? "दोपहर का खाना" : language === "mr" ? "दुपारचे जेवण" : "Lunch";
+    if (slot === "Dinner") return language === "hi" ? "रात का खाना" : language === "mr" ? "रात्रीचे जेवण" : "Dinner";
+    return slot;
+  };
 
   // Date & Slot state
   const [selectedDate, setSelectedDate] = useState("Today");
@@ -404,7 +413,7 @@ function KitchenDashboardContent() {
               leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
               className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] min-h-[44px] px-3 select-none"
             >
-              Cook Slip
+              {t("cookSlip")}
             </Button>
           </div>
 
@@ -424,7 +433,7 @@ function KitchenDashboardContent() {
                       : "text-[#475467] hover:text-[#101828]"
                   )}
                 >
-                  {slot}
+                  {getSlotLabel(slot)}
                 </button>
               );
             })}
@@ -461,20 +470,20 @@ function KitchenDashboardContent() {
           {/* KPI 1: TOTAL PLATES TO COOK */}
           <div className="p-4 rounded-xl bg-[#0F5132] text-white shadow-sm flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#A7F3D0]">
-              Total Plates to Cook
+              {t("todayCountLabel")}
             </span>
             <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums mt-1 tracking-tight">
               {kpis.totalPlatesToCook}
             </div>
             <span className="text-[10px] text-white/80 font-numeric mt-1">
-              {kpis.eatenPlates} marked eaten so far
+              {kpis.eatenPlates} {t("markedEaten")}
             </span>
           </div>
 
           {/* KPI 2: FULL PLATES */}
           <div className="p-4 rounded-xl bg-white border border-[#E4E7EC] shadow-xs flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
-              Full Thalis
+              {t("fullDiet")}
             </span>
             <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums text-[#101828] mt-1 tracking-tight">
               {kpis.fullPlates}
@@ -487,7 +496,7 @@ function KitchenDashboardContent() {
           {/* KPI 3: HALF PLATES */}
           <div className="p-4 rounded-xl bg-white border border-[#E4E7EC] shadow-xs flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
-              Half Thalis
+              {t("halfDiet")}
             </span>
             <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums text-[#101828] mt-1 tracking-tight">
               {kpis.halfPlates}
@@ -556,7 +565,7 @@ function KitchenDashboardContent() {
               leftIcon={<Plus className="w-4 h-4" />}
               className="shrink-0 whitespace-nowrap"
             >
-              Walk-in Guest
+              {t("walkInGuest")}
             </Button>
           </div>
 

@@ -33,6 +33,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { saveDailyMenuAction } from "@/app/actions/ownerActions";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 
 interface SlotMenu {
@@ -79,6 +80,7 @@ function generateSevenDays() {
 
 export default function OwnerMenuManagerPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const [activeMessId, setActiveMessId] = useState("");
   const dateStrip = generateSevenDays();
@@ -376,7 +378,7 @@ export default function OwnerMenuManagerPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-              Weekly Menu Manager
+              {t("navMenu")}
             </h1>
             <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
               Plan daily dishes, special chicken or paneer meals, and broadcast to student apps.

@@ -95,6 +95,8 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
   };
 }
 
+import { Language } from "@/lib/i18n/translations";
+
 /**
  * Formats a clean, high-clarity Cook Slip string formatted for WhatsApp broadcast.
  */
@@ -107,6 +109,7 @@ export function formatWhatsAppCookSlip(params: {
   kpis: KitchenHeadcountKPIs;
   menuSummary?: string;
   isCutoffPassed?: boolean;
+  language?: Language;
 }): string {
   const {
     messName,
@@ -117,7 +120,62 @@ export function formatWhatsAppCookSlip(params: {
     kpis,
     menuSummary,
     isCutoffPassed = false,
+    language = "en",
   } = params;
+
+  if (language === "hi") {
+    const statusText = isCutoffPassed
+      ? "स्थिति: अंतिम समय समाप्त (थाली संख्या तय)"
+      : "स्थिति: गिनती जारी (अंतिम समय शेष)";
+    const customLines = Object.entries(kpis.customBreakdown || {}).map(
+      ([optionName, count]) => `- ${optionName}: ${count}`
+    );
+    const lines = [
+      `*${messName.toUpperCase()} - रसोईए की पर्ची (आज का खाना)*`,
+      `तारीख: ${dateStr} | समय: ${slotName} (${servingTime})`,
+      `अंतिम समय: ${cutoffTime}`,
+      `----------------------------------------`,
+      `*कुल बनाने योग्य थालियां: ${kpis.totalPlatesToCook}*`,
+      `- पूरी थाली: ${kpis.fullPlates}`,
+      `- आधी थाली: ${kpis.halfPlates}`,
+      ...customLines,
+      kpis.specialCount > 0 ? `- विशेष दावत थाली: ${kpis.specialCount}` : null,
+      `- छुट्टी पर (खाना न बनाएं): ${kpis.skippedPlates}`,
+      `----------------------------------------`,
+      `आज के व्यंजन: ${menuSummary || "अभी दर्ज नहीं किए गए"}\n----------------------------------------`,
+      statusText,
+      `मेसखाता (MessKhata) द्वारा प्रेषित`,
+    ].filter(Boolean);
+
+    return lines.join("\n");
+  }
+
+  if (language === "mr") {
+    const statusText = isCutoffPassed
+      ? "स्थिती: अंतिम वेळ संपली (मोजणी निश्चित)"
+      : "स्थिती: थेट मोजणी सुरू (अंतिम वेळ बाकी)";
+    const customLines = Object.entries(kpis.customBreakdown || {}).map(
+      ([optionName, count]) => `- ${optionName}: ${count}`
+    );
+    const lines = [
+      `*${messName.toUpperCase()} - स्वयंपाक्याची चिठ्ठी (आजचे जेवण)*`,
+      `तारीख: ${dateStr} | वेळ: ${slotName} (${servingTime})`,
+      `अंतिम वेळ: ${cutoffTime}`,
+      `----------------------------------------`,
+      `*एकूण बनवायची ताटे: ${kpis.totalPlatesToCook}*`,
+      `- पूर्ण थाळी: ${kpis.fullPlates}`,
+      `- अर्धी थाळी: ${kpis.halfPlates}`,
+      ...customLines,
+      kpis.specialCount > 0 ? `- विशेष मेजवानी ताट: ${kpis.specialCount}` : null,
+      `- सुट्टीवर (जेवण बनवू नये): ${kpis.skippedPlates}`,
+      `----------------------------------------`,
+      `आजचे पदार्थ: ${menuSummary || "अद्याप नोंदवलेले नाहीत"}\n----------------------------------------`,
+      statusText,
+      `मेसखाता (MessKhata) द्वारे पाठवले`,
+    ].filter(Boolean);
+
+    return lines.join("\n");
+  }
 
   const customLines = Object.entries(kpis.customBreakdown || {}).map(
     ([optionName, count]) => `- ${optionName}: ${count}`

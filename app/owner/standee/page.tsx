@@ -16,11 +16,14 @@ import { MessKhataLogo, MessKhataMark } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { resolveOwnerMess } from "@/lib/domain/authGuards";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import QRCode from "qrcode";
 
 export default function StandeePrintPage() {
   const router = useRouter();
   const printRef = useRef<HTMLDivElement>(null);
+  const { t } = useLanguage();
 
   const [messData, setMessData] = useState({
     name: "My Mess",
@@ -82,13 +85,11 @@ export default function StandeePrintPage() {
             className="inline-flex items-center gap-2 text-xs font-bold text-[#344054] hover:text-[#101828] min-h-[44px] px-2 select-none"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Kitchen
+            {t("back")}
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#667085] hidden sm:inline">
-              Optimized for A4 / A5 Table Standees &amp; Counter Cards
-            </span>
+            <LanguageSwitcher />
             <Button
               variant="primary"
               size="sm"
@@ -96,7 +97,7 @@ export default function StandeePrintPage() {
               leftIcon={<Printer className="w-4 h-4" />}
               className="text-xs min-h-[44px] px-3.5 select-none"
             >
-              Print Standee Poster
+              {t("printStandee")}
             </Button>
           </div>
         </div>

@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Lock, Eye, FileText, UserCheck, Trash2, Mail } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { Card } from "@/components/ui/Card";
 
 export const metadata = {
@@ -15,17 +16,20 @@ export default function PrivacyPolicyPage() {
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] antialiased">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2">
             <MessKhataLogo size="sm" withBadge />
           </Link>
-          <Link
-            href="/"
-            className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Home
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher />
+            <Link
+              href="/"
+              className="text-xs font-bold text-[#0F5132] hover:text-[#0B3D26] flex items-center gap-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Home
+            </Link>
+          </div>
         </div>
       </header>
 

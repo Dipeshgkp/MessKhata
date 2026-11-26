@@ -25,6 +25,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { addMessHolidayAction } from "@/app/actions/ownerActions";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 interface HolidayItem {
   id: string;
@@ -35,6 +37,7 @@ interface HolidayItem {
 
 export default function OwnerHolidaysPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
   const [holidays, setHolidays] = useState<HolidayItem[]>([]);
 
@@ -134,19 +137,22 @@ export default function OwnerHolidaysPage() {
             <div className="flex items-center gap-2">
               <MessKhataLogo size="sm" withBadge />
               <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-                Holiday Management
+                {t("holidaysTitle")}
               </span>
             </div>
           </div>
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsAddModalOpen(true)}
-            leftIcon={<Plus className="w-3.5 h-3.5" />}
-          >
-            Declare Holiday
-          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsAddModalOpen(true)}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+            >
+              {t("declareHoliday")}
+            </Button>
+          </div>
         </div>
       </header>
 
