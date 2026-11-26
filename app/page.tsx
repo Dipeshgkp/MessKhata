@@ -161,31 +161,57 @@ export default function LandingPage() {
             )}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {process.env.NODE_ENV !== "production" && (
-              <Link href="/design" className="hidden md:inline-flex">
+              <Link href="/design" className="hidden lg:inline-flex">
                 <Button variant="ghost" size="sm" className="text-xs px-2 text-[#0F5132]">
                   UI System
                 </Button>
               </Link>
             )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsLoginModalOpen(true)}
-              leftIcon={<LogIn className="w-3.5 h-3.5 text-[#0F5132]" />}
-              className="whitespace-nowrap"
-            >
-              Owner Login
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsOwnerRegisterOpen(true)}
-              className="hidden sm:inline-flex"
-            >
-              Register Mess
-            </Button>
+
+            {/* Mobile Single Sign-In Button (Zero header wrapping on 360px) */}
+            <Link href="/login" className="sm:hidden">
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<LogIn className="w-3.5 h-3.5 text-[#0F5132]" />}
+                className="whitespace-nowrap text-xs px-2.5 py-1.5"
+              >
+                Sign In
+              </Button>
+            </Link>
+
+            {/* Desktop Dual Login & Register Actions */}
+            <div className="hidden sm:flex items-center gap-2">
+              <Link href="/login?role=student">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5"
+                >
+                  Student Login
+                </Button>
+              </Link>
+              <Link href="/login?role=owner">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<LogIn className="w-3.5 h-3.5 text-[#0F5132]" />}
+                  className="whitespace-nowrap text-xs px-2.5"
+                >
+                  Owner Login
+                </Button>
+              </Link>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsOwnerRegisterOpen(true)}
+                className="text-xs whitespace-nowrap"
+              >
+                Register Mess
+              </Button>
+            </div>
           </div>
         </div>
       </header>
@@ -255,6 +281,17 @@ export default function LandingPage() {
                 >
                   Find Mess
                 </Button>
+              </div>
+
+              {/* Returning Student Sign-In Link */}
+              <div className="mt-3 pt-2.5 border-t border-[#F2F4F7] flex items-center justify-between text-xs">
+                <Link
+                  href="/login?role=student"
+                  className="text-[#0F5132] font-semibold hover:underline flex items-center gap-1.5 group text-xs sm:text-[13px]"
+                >
+                  <span>Already joined a mess? Sign in to your Khata</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F5132] group-hover:translate-x-0.5 transition-transform" />
+                </Link>
               </div>
 
               {/* Sample Code Pills - Only in development / demo mode */}

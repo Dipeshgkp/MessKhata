@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Mail,
   ShieldCheck,
@@ -26,7 +26,25 @@ import { cn } from "@/lib/utils";
 type AuthMethod = "otp" | "password" | "magic_link";
 
 export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center">
+          <div className="w-7 h-7 border-2 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
+  );
+}
+
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role"); // "student" | "owner"
+  const redirectParam = searchParams.get("redirect");
+
   const [authMethod, setAuthMethod] = useState<AuthMethod>("otp");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,6 +57,12 @@ export default function LoginPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   const supabase = createClient();
+
+  const getDestinationUrl = () => {
+    if (redirectParam) return redirectParam;
+    if (roleParam) return `/onboarding/profile?role=${encodeURIComponent(roleParam)}`;
+    return "/onboarding/profile";
+  };
 
   const handlePasswordAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +97,7 @@ export default function LoginPage() {
         }
 
         if (data.session) {
-          router.push("/onboarding/profile");
+          router.push(getDestinationUrl());
         } else {
           setSuccessMessage("Account created successfully! You can now sign in.");
           setIsSignUp(false);
@@ -89,7 +113,7 @@ export default function LoginPage() {
           return;
         }
 
-        router.push("/onboarding/profile");
+        router.push(getDestinationUrl());
       }
     } catch (err: any) {
       setErrorMessage(err?.message || "Authentication failed. Please try again.");
@@ -116,7 +140,7 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
           options: {
-            emailRedirectTo: `${window.location.origin}/onboarding/profile`,
+            emailRedirectTo: `${window.location.origin}${getDestinationUrl()}`,
           },
         });
 
@@ -195,11 +219,11 @@ export default function LoginPage() {
         }
       }
 
-      // Success -> navigate to profile onboarding
-      router.push("/onboarding/profile");
+      // Success -> navigate to destination
+      router.push(getDestinationUrl());
     } catch {
       // Fallback for demo testing
-      router.push("/onboarding/profile");
+      router.push(getDestinationUrl());
     } finally {
       setIsSubmitting(false);
     }
@@ -247,19 +271,23 @@ export default function LoginPage() {
           <Card elevated className="p-6 sm:p-8">
             <div className="text-center space-y-1.5 mb-6">
               <Badge variant="emerald" size="sm" dot className="mb-1">
-                {authMethod === "password" ? "Secure Account Access" : "Passwordless Sign-In"}
+                {roleParam === "student"
+                  ? "Student & Diner Sign-In"
+                  : roleParam === "owner"
+                  ? "Mess Owner Portal"
+                  : authMethod === "password"
+                  ? "Secure Account Access"
+                  : "Passwordless Sign-In"}
               </Badge>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
-                Welcome to MessKhata
+                Sign in to MessKhata
               </h1>
               <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
-                {authMethod === "password"
-                  ? isSignUp
-                    ? "Enter your email and create a password to set up your account."
-                    : "Enter your email and password to access your mess or student portal."
-                  : authMethod === "magic_link"
-                  ? "Enter your email address to receive a 1-click sign-in link in your inbox."
-                  : "Enter your email address to receive an instant 6-digit verification code."}
+                {roleParam === "student"
+                  ? "Students & Diners: sign in with your email to view daily menus, skip meals, and check your khata."
+                  : roleParam === "owner"
+                  ? "Mess Owners: sign in with your email to manage kitchen headcount, publish menus, and track dues."
+                  : "Students & Mess Owners sign in with your email"}
               </p>
             </div>
 

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
   ChefHat,
@@ -40,10 +40,28 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function ProfileOnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center">
+          <div className="w-7 h-7 border-2 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <ProfileOnboardingContent />
+    </Suspense>
+  );
+}
+
+function ProfileOnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
+  const initialRole: "owner" | "customer" = roleParam === "owner" ? "owner" : "customer";
+
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [activeRole, setActiveRole] = useState<"owner" | "customer">("customer");
+  const [activeRole, setActiveRole] = useState<"owner" | "customer">(initialRole);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -67,11 +85,15 @@ export default function ProfileOnboardingPage() {
         } else if (profile) {
           if (profile.full_name) setFullName(profile.full_name);
           if (profile.phone) setPhone(profile.phone.replace("+91", ""));
-          if (profile.active_role) setActiveRole(profile.active_role as any);
+          if (profile.active_role) {
+            setActiveRole(profile.active_role as any);
+          } else if (roleParam) {
+            setActiveRole(roleParam === "owner" ? "owner" : "customer");
+          }
         }
       }
     });
-  }, [router, supabase]);
+  }, [router, supabase, roleParam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
