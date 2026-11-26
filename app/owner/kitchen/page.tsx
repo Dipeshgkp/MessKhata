@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Edit2,
   CalendarDays,
+  CalendarOff,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
@@ -405,16 +406,31 @@ function KitchenDashboardContent() {
               </button>
             </div>
 
-            {/* Share Cook Slip Button */}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsCookSlipModalOpen(true)}
-              leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
-              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] min-h-[44px] px-3 select-none"
-            >
-              {t("cookSlip")}
-            </Button>
+            {/* Action Buttons: Declare Holiday & Share Cook Slip */}
+            <div className="flex items-center gap-1.5">
+              <Link href="/owner/holidays">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
+                  className="text-xs font-bold border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7] min-h-[44px] px-2.5 sm:px-3 select-none"
+                  title={t("declareHoliday")}
+                >
+                  <span className="hidden xs:inline">{t("declareHoliday")}</span>
+                  <span className="xs:hidden">Holiday</span>
+                </Button>
+              </Link>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsCookSlipModalOpen(true)}
+                leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
+                className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] min-h-[44px] px-2.5 sm:px-3 select-none"
+              >
+                {t("cookSlip")}
+              </Button>
+            </div>
           </div>
 
           {/* Slot Tabs (Morning | Lunch | Dinner) */}

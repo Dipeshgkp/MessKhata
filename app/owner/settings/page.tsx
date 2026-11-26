@@ -379,11 +379,11 @@ export default function OwnerSettingsPage() {
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <Link
               href="/owner/holidays"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#101828] border border-[#E4E7EC] hover:bg-[#F9FAFB] text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
-              title="Manage Holidays"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#B45309] border border-[#FDE68A] hover:bg-[#FEF3C7] text-[11px] sm:text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] select-none"
+              title={t("declareHoliday")}
             >
               <CalendarOff className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
-              <span className="hidden min-[380px]:inline">Holidays</span>
+              <span>{t("declareHoliday")}</span>
             </Link>
             <Button
               variant="primary"
@@ -451,6 +451,36 @@ export default function OwnerSettingsPage() {
             </div>
           </div>
           <LanguageSwitcher variant="card" />
+        </Card>
+
+        {/* Mess Closures & Holidays Quick Action Card */}
+        <Card elevated className="p-5 sm:p-6 space-y-3.5 border-l-4 border-l-[#B45309]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309] shrink-0">
+                <CalendarOff className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-[#101828]">
+                  {t("holidaysTitle")}
+                </h2>
+                <p className="text-xs text-[#667085]">
+                  Declare emergency same-day or planned closures. Students are automatically debited ₹0.
+                </p>
+              </div>
+            </div>
+
+            <Link href="/owner/holidays">
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<CalendarOff className="w-3.5 h-3.5" />}
+                className="bg-[#B45309] hover:bg-[#92400E] border-transparent text-white whitespace-nowrap font-bold min-h-[44px] px-3.5"
+              >
+                {t("declareHoliday")}
+              </Button>
+            </Link>
+          </div>
         </Card>
 
         {/* 1. Identity & Student Join Code Card */}

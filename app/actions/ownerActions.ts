@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ActionResponse } from "./customerActions";
@@ -591,6 +592,8 @@ export async function addMessHolidayAction(input: {
       .from("meal_entries")
       .update({
         status: "skipped",
+        price_paise_snapshot: 0,
+        source: "system",
         override_note: `Holiday Closure: ${reason}`,
       })
       .eq("mess_id", messId)
@@ -602,13 +605,18 @@ export async function addMessHolidayAction(input: {
     }
 
     await query;
+
+    revalidatePath("/owner/kitchen");
+    revalidatePath("/owner/holidays");
+    revalidatePath("/customer/today");
+    revalidatePath("/customer/calendar");
   } catch (err) {
     console.warn("addMessHolidayAction exception:", err);
   }
 
   return {
     success: true,
-    message: `Holiday declared for ${date}. Auto-skip applied for all students.`,
+    message: `Holiday declared for ${date}. Auto-skip applied with ₹0 charge.`,
   };
 }
 

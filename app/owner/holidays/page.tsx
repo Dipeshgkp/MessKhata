@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +15,8 @@ import {
   ArrowLeft,
   Sparkles,
   Info,
+  MessageSquare,
+  Share2,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -27,6 +29,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { addMessHolidayAction } from "@/app/actions/ownerActions";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { getTodayIST, addDaysToDateStr } from "@/lib/domain/date";
+import { cn } from "@/lib/utils";
 
 interface HolidayItem {
   id: string;
@@ -36,17 +40,52 @@ interface HolidayItem {
 }
 
 export default function OwnerHolidaysPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center">
+          <div className="w-7 h-7 border-2 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <OwnerHolidaysContent />
+    </Suspense>
+  );
+}
+
+function OwnerHolidaysContent() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
   const [holidays, setHolidays] = useState<HolidayItem[]>([]);
 
+  const [todayIST, setTodayIST] = useState("2026-11-27");
+  const [tomorrowIST, setTomorrowIST] = useState("2026-11-28");
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newDate, setNewDate] = useState("2026-12-25");
+  const [newDate, setNewDate] = useState("2026-11-27");
   const [newSlot, setNewSlot] = useState<"ALL" | "LUNCH" | "DINNER">("ALL");
   const [newReason, setNewReason] = useState("");
   const [successAlert, setSuccessAlert] = useState("");
+  const [lastHolidayNotice, setLastHolidayNotice] = useState<{
+    date: string;
+    slot: "ALL" | "LUNCH" | "DINNER";
+    reason: string;
+  } | null>(null);
   const [activeMessId, setActiveMessId] = useState<string>("");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const today = getTodayIST();
+        setTodayIST(today);
+        setNewDate(today);
+        setTomorrowIST(addDaysToDateStr(today, 1));
+      } catch {
+        // fallback
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -81,6 +120,71 @@ export default function OwnerHolidaysPage() {
     });
   }, [router]);
 
+  const messName = authCtx?.activeMess?.name || "Our Mess";
+
+  const getWhatsAppHolidayUrl = (item: {
+    date: string;
+    slot: "ALL" | "LUNCH" | "DINNER";
+    reason: string;
+  }) => {
+    let slotText = "Full Day (All Slots)";
+    if (item.slot === "LUNCH") slotText = "Lunch Slot";
+    if (item.slot === "DINNER") slotText = "Dinner Slot";
+
+    let text = "";
+    if (language === "hi") {
+      let slotHi = "पूरा दिन (सभी समय का भोजन)";
+      if (item.slot === "LUNCH") slotHi = "केवल दोपहर का खाना";
+      if (item.slot === "DINNER") slotHi = "केवल रात का खाना";
+      text = `🚨 *मेस बंद रहने की आवश्यक सूचना: ${messName}*
+
+📅 तारीख: *${item.date}*
+🍛 भोजन का समय: *${slotHi}*
+ℹ️ कारण: *${item.reason}*
+
+प्रिय छात्र एवं भोजनालय सदस्यों,
+कृपया ध्यान दें कि ${item.reason} के कारण हमारी मेस बंद रहेगी।
+
+✅ इस छुट्टी का *कोई शुल्क नहीं (₹0)* लिया जाएगा। यह आपके मेसखाता में स्वतः दर्ज हो चुका है।
+
+सहयोग के लिए धन्यवाद!
+— ${messName} (मेसखाता)`;
+    } else if (language === "mr") {
+      let slotMr = "पूर्ण दिवस (सर्व जेवण)";
+      if (item.slot === "LUNCH") slotMr = "फक्त दुपारचे जेवण";
+      if (item.slot === "DINNER") slotMr = "फक्त रात्रीचे जेवण";
+      text = `🚨 *मेस बंद असण्याबाबत महत्त्वाची सूचना: ${messName}*
+
+📅 तारीख: *${item.date}*
+🍛 जेवणाची वेळ: *${slotMr}*
+ℹ️ कारण: *${item.reason}*
+
+प्रिय विद्यार्थी आणि जेवणाऱ्या मित्रांनो,
+कृपया नोंद घ्यावी की ${item.reason} मुळे आमची मेस बंद राहील.
+
+✅ या सुट्टीचे *कोणतेही शुल्क आकारले जाणार नाही (₹0)*. तुमच्या मेसखात्यामध्ये हे आपोआप शून्य रुपये म्हणून नोंदवले आहे.
+
+सहकार्याबद्दल धन्यवाद!
+— ${messName} (मेसखाता)`;
+    } else {
+      text = `🚨 *MESS CLOSURE NOTICE: ${messName}*
+
+📅 Date: *${item.date}*
+🍛 Meal Slot: *${slotText}*
+ℹ️ Reason: *${item.reason}*
+
+Dear Students & Diners,
+Please note that our mess kitchen will be *CLOSED* on this date due to: ${item.reason}.
+
+✅ *Zero charges (₹0)* will be debited to your MessKhata account for this closure.
+
+Thank you for your cooperation!
+— ${messName} via MessKhata`;
+    }
+
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
   const handleAddHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDate || !newReason.trim()) return;
@@ -101,9 +205,14 @@ export default function OwnerHolidaysPage() {
 
     setHolidays((prev) => [newItem, ...prev]);
     setIsAddModalOpen(false);
+    setLastHolidayNotice({
+      date: newDate,
+      slot: newSlot,
+      reason: newReason.trim(),
+    });
     setNewReason("");
-    setSuccessAlert(res.message || `Holiday added for ${newDate}. Auto-skip applied for all students.`);
-    setTimeout(() => setSuccessAlert(""), 4000);
+    setSuccessAlert(res.message || `Holiday added for ${newDate}. Auto-skip applied with ₹0 charge.`);
+    setTimeout(() => setSuccessAlert(""), 8000);
   };
 
   const handleDeleteHoliday = async (id: string) => {
@@ -159,9 +268,23 @@ export default function OwnerHolidaysPage() {
       {/* Main Container */}
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-6">
         {successAlert && (
-          <Alert variant="success" onDismiss={() => setSuccessAlert("")}>
-            {successAlert}
-          </Alert>
+          <div className="p-4 rounded-xl bg-[#ECFDF3] border border-[#A7F3D0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-5 h-5 text-[#0F5132] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[#0F5132]">{successAlert}</span>
+            </div>
+            {lastHolidayNotice && (
+              <a
+                href={getWhatsAppHolidayUrl(lastHolidayNotice)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0F5132] hover:bg-[#0B3D26] text-white rounded-lg text-xs font-bold transition-colors shadow-sm select-none shrink-0"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{t("shareNoticeOnWhatsApp")}</span>
+              </a>
+            )}
+          </div>
         )}
 
         {/* Title Header */}
@@ -188,6 +311,17 @@ export default function OwnerHolidaysPage() {
         {/* Quick Presets Bar */}
         <Card className="p-4 bg-white border-[#E4E7EC] flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-[#475467]">Quick Holiday Presets:</span>
+          <button
+            type="button"
+            onClick={() => {
+              setNewDate(todayIST);
+              handleQuickAdd("Emergency Closure (Kitchen Maintenance / Gas Shortage)", "ALL");
+            }}
+            className="px-2.5 py-1 rounded-md bg-[#FEF3F2] text-[#B42318] font-bold border border-[#FECDCA] hover:bg-[#FEE4E2] transition-colors flex items-center gap-1"
+          >
+            <span>🚨</span>
+            <span>{t("sameDayHoliday")}</span>
+          </button>
           <button
             type="button"
             onClick={() => handleQuickAdd("Diwali Festival Vacation (All Mess Closed)")}
@@ -264,14 +398,26 @@ export default function OwnerHolidaysPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteHoliday(item.id)}
-                    className="p-2 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors self-end sm:self-center"
-                    title="Remove Holiday"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 self-end sm:self-center">
+                    <a
+                      href={getWhatsAppHolidayUrl(item)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-2 text-[#0F5132] hover:bg-[#ECFDF3] rounded-lg transition-colors inline-flex items-center gap-1 text-xs font-bold"
+                      title={t("shareNoticeOnWhatsApp")}
+                    >
+                      <MessageSquare className="w-4 h-4 text-[#0F5132]" />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteHoliday(item.id)}
+                      className="p-2 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors"
+                      title="Remove Holiday"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -287,13 +433,46 @@ export default function OwnerHolidaysPage() {
         description="Students will see this closure in their app. No late meal skips or food cooked."
       >
         <form onSubmit={handleAddHoliday} className="space-y-4">
-          <Input
-            label="Closure Date"
-            type="date"
-            value={newDate}
-            onChange={(e) => setNewDate(e.target.value)}
-            required
-          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-[#344054] block">
+                {t("holidayDate")}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setNewDate(todayIST)}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[10px] font-bold transition-colors border",
+                    newDate === todayIST
+                      ? "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
+                      : "bg-[#F2F4F7] text-[#475467] border-[#D0D5DD] hover:bg-[#E4E7EC]"
+                  )}
+                >
+                  {t("sameDayHoliday")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewDate(tomorrowIST)}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[10px] font-bold transition-colors border",
+                    newDate === tomorrowIST
+                      ? "bg-[#ECFDF3] text-[#0F5132] border-[#A7F3D0]"
+                      : "bg-[#F2F4F7] text-[#475467] border-[#D0D5DD] hover:bg-[#E4E7EC]"
+                  )}
+                >
+                  Tomorrow
+                </button>
+              </div>
+            </div>
+            <Input
+              type="date"
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+              min={todayIST}
+              required
+            />
+          </div>
 
           <Select
             label="Which Slot is Closed?"

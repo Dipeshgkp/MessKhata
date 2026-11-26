@@ -127,6 +127,8 @@ export interface TranslationDictionary {
   holidayReason: string;
   saveHoliday: string;
   noUpcomingHolidays: string;
+  shareNoticeOnWhatsApp: string;
+  sameDayHoliday: string;
 
   // Owner Settings & Setup
   settingsTitle: string;
@@ -327,6 +329,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     holidayReason: "Reason (e.g. Festival, Cleaning)",
     saveHoliday: "Announce Holiday",
     noUpcomingHolidays: "No upcoming holidays declared.",
+    shareNoticeOnWhatsApp: "Share Notice on WhatsApp",
+    sameDayHoliday: "Today (Emergency Closure)",
 
     // Owner Settings & Setup
     settingsTitle: "Mess Settings",
@@ -526,6 +530,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     holidayReason: "छुट्टी का कारण (त्योहार, साफ-सफाई)",
     saveHoliday: "छुट्टी की सूचना जारी करें",
     noUpcomingHolidays: "कोई आगामी छुट्टी घोषित नहीं है।",
+    shareNoticeOnWhatsApp: "व्हाट्सएप पर सूचना भेजें",
+    sameDayHoliday: "आज (आकस्मिक छुट्टी)",
 
     // Owner Settings & Setup
     settingsTitle: "मेस नियम व सेटिंग",
@@ -725,6 +731,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     holidayReason: "सुट्टीचे कारण (सण, स्वच्छता)",
     saveHoliday: "सुट्टी जाहीर करा",
     noUpcomingHolidays: "कोणतीही आगामी सुट्टी जाहीर केलेली नाही.",
+    shareNoticeOnWhatsApp: "व्हॉट्सॲपवर सूचना पाठवा",
+    sameDayHoliday: "आज (तातडीची सुट्टी)",
 
     // Owner Settings & Setup
     settingsTitle: "मेस नियम व सेटिंग्ज",
