@@ -65,7 +65,7 @@ export default function PrivacyPolicyPage() {
                 <strong>Dietary &amp; Attendance Records:</strong> Daily meal attendance (eaten, expected, skipped), diet portion selections (Half Diet, Full Diet, or Custom Special Thalis), and planned leave/pause dates.
               </li>
               <li>
-                <strong>Financial Ledger History:</strong> Transactional logs of meal charges, skip credits, and owner-verified payment receipts recorded in integer paise. We <em>never</em> ask for, collect, or store bank account passwords, debit/credit card CVVs, or UPI PINs.
+                <strong>Financial Ledger History:</strong> Transactional logs of meal charges, skip credits, and owner-verified payment receipts recorded in Indian Rupees (INR). We <em>never</em> ask for, collect, or store bank account passwords, debit/credit card CVVs, or UPI PINs.
               </li>
             </ul>
           </section>

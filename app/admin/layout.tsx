@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import { notFound } from "next/navigation";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { getAdminNavInfoAction } from "@/app/actions/adminActions";
 
@@ -12,22 +13,39 @@ export default function AdminLayout({
   const [navInfo, setNavInfo] = useState<{
     userEmail: string;
     openTicketsCount: number;
-  }>({
-    userEmail: "founder@messkhata.in",
-    openTicketsCount: 0,
-  });
+  } | null>(null);
+  const [isUnauthorized, setIsUnauthorized] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     getAdminNavInfoAction().then((res) => {
-      if (isMounted && res.success && res.data) {
-        setNavInfo(res.data);
+      if (isMounted) {
+        if (res.success && res.data) {
+          setNavInfo(res.data);
+        } else {
+          setIsUnauthorized(true);
+        }
       }
     });
     return () => {
       isMounted = false;
     };
   }, []);
+
+  if (isUnauthorized) {
+    notFound();
+  }
+
+  if (!navInfo) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400 text-sm">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 border-2 border-emerald-800 border-t-transparent rounded-full animate-spin" />
+          <span>Verifying Founder Credentials...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">

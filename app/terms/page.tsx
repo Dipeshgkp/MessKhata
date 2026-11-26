@@ -70,7 +70,7 @@ export default function TermsOfServicePage() {
                   <strong>Direct Settlement:</strong> All financial settlements (whether paid via UPI or Cash) occur directly and exclusively between the registered student and the independent mess owner. MessKhata does not deduct commissions or mediate fund disbursements.
                 </li>
                 <li>
-                  <strong>Ledger Accuracy:</strong> Currency entries are recorded in exact integer paise to eliminate rounding discrepancies. Once recorded and verified by the mess owner, transaction entries form an immutable passbook ledger.
+                  <strong>Ledger Accuracy:</strong> Currency entries are recorded in exact Indian currency (INR) to eliminate rounding discrepancies. Once recorded and verified by the mess owner, transaction entries form an immutable passbook ledger.
                 </li>
               </ul>
             </section>
@@ -130,7 +130,7 @@ export default function TermsOfServicePage() {
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
                 <li>
-                  Prohibited activities include submitting fraudulent join requests, creating dummy student profiles, attempting to tamper with postgres row security, flooding WhatsApp or OTP dispatch services, or recording fraudulent payment receipts.
+                  Prohibited activities include submitting fraudulent join requests, creating dummy student profiles, attempting to tamper with database security rules, flooding WhatsApp or OTP dispatch services, or recording fraudulent payment receipts.
                 </li>
                 <li>
                   MessKhata reserves the right to suspend or permanently deactivate accounts found violating these terms or engaging in abusive behavior towards mess operators or students.

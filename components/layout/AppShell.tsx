@@ -43,6 +43,7 @@ const OWNER_NAV: NavItem[] = [
   { id: "members", label: "Members", icon: Users },
   { id: "menu", label: "Menu", icon: UtensilsCrossed },
   { id: "dues", label: "Dues", icon: IndianRupee },
+  { id: "settings", label: "Settings", icon: SlidersHorizontal },
 ];
 
 interface AppShellProps {
@@ -87,7 +88,8 @@ export function AppShell({
         today: "/customer/today",
         menu: role === "customer" ? "/customer/menu" : "/owner/menu",
         passbook: "/customer/passbook",
-        account: role === "customer" ? "/customer/account" : "/owner/settings",
+        account: "/customer/account",
+        settings: "/owner/settings",
         kitchen: "/owner/kitchen",
         members: "/owner/members",
         dues: "/owner/dues",
@@ -263,7 +265,7 @@ export function AppShell({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Badge
             variant={role === "customer" ? "emerald" : "amber"}
             size="sm"
@@ -273,7 +275,7 @@ export function AppShell({
               setRole(newRole);
               setInternalTab(newRole === "customer" ? "today" : "kitchen");
             }}
-            className="cursor-pointer"
+            className="cursor-pointer text-[10px] px-2 py-0.5"
           >
             {role === "customer" ? "Student" : "Owner"}
           </Badge>

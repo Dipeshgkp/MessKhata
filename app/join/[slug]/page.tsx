@@ -161,7 +161,7 @@ function JoinMessContent() {
     if (slugParam || codeParam) {
       supabase
         .from("messes")
-        .select("id, name, slug, join_code, address, phone, upi_id")
+        .select("id, name, slug, join_code, address, area_landmark, diet_type")
         .or(`slug.eq.${slugParam},join_code.eq.${codeParam}`)
         .maybeSingle()
         .then(({ data: m }) => {
@@ -173,7 +173,7 @@ function JoinMessContent() {
               slug: messData.slug,
               joinCode: messData.join_code,
               address: messData.address,
-              phone: messData.phone,
+              phone: "Shared upon approval",
               openDaysText: "Open all 7 days (Mon - Sun)",
               slots: [
                 {
@@ -389,9 +389,9 @@ function JoinMessContent() {
               </span>
             </div>
             <div className="p-2.5 rounded-lg bg-[#F9FAFB] border border-[#E4E7EC]">
-              <span className="text-[#667085] block text-[11px]">Owner Contact</span>
-              <span className="font-numeric font-bold text-[#0F5132] mt-0.5 block">
-                {mess.phone}
+              <span className="text-[#667085] block text-[11px]">Direct Contact</span>
+              <span className="font-semibold text-xs text-[#0F5132] mt-0.5 block">
+                Shared on Approval
               </span>
             </div>
           </div>
