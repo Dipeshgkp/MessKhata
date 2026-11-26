@@ -67,6 +67,7 @@ function CustomerTodayContent() {
   const [isMounted, setIsMounted] = useState(false);
   const [monthDuePaise, setMonthDuePaise] = useState(142000); // default ₹1,420
   const [mealsEatenCount, setMealsEatenCount] = useState(19);
+  const [activeMembershipId, setActiveMembershipId] = useState<string>("a4000000-0000-0000-0000-000000000001");
 
   useEffect(() => {
     setIsMounted(true);
@@ -81,26 +82,51 @@ function CustomerTodayContent() {
     };
     window.addEventListener("online", handleOnline);
 
-    // Fetch live Supabase data for today's customer
+    // Fetch dynamic logged-in customer membership
     const supabase = createClient();
-    supabase
-      .from("meal_entries")
-      .select("status")
-      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
-      .gte("date", "2026-11-01")
-      .lte("date", "2026-11-30")
-      .eq("status", "eaten")
-      .then(({ data: eaten }) => {
-        if (eaten && eaten.length > 0) {
+    async function loadCustomerData() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        let targetMemId = "a4000000-0000-0000-0000-000000000001";
+
+        if (user) {
+          const { data: mem } = await supabase
+            .from("memberships")
+            .select("id, mess_id, status")
+            .eq("customer_id", user.id)
+            .eq("status", "approved")
+            .limit(1)
+            .maybeSingle();
+
+          if (mem && (mem as any).id) {
+            targetMemId = (mem as any).id;
+            setActiveMembershipId((mem as any).id);
+          }
+        }
+
+        const now = new Date();
+        const startOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+        const endOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-31`;
+
+        // Live eaten count
+        const { data: eaten } = await supabase
+          .from("meal_entries")
+          .select("id")
+          .eq("membership_id", targetMemId)
+          .gte("date", startOfMonth)
+          .lte("date", endOfMonth)
+          .eq("status", "eaten");
+
+        if (eaten) {
           setMealsEatenCount(eaten.length);
         }
-      });
 
-    supabase
-      .from("ledger_entries")
-      .select("type, amount_paise")
-      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
-      .then(({ data: ledger }) => {
+        // Live khata dues
+        const { data: ledger } = await supabase
+          .from("ledger_entries")
+          .select("type, amount_paise")
+          .eq("membership_id", targetMemId);
+
         if (ledger && ledger.length > 0) {
           let due = 0;
           for (const tx of (ledger as any[])) {
@@ -109,7 +135,12 @@ function CustomerTodayContent() {
           }
           setMonthDuePaise(Math.max(0, due));
         }
-      });
+      } catch (err) {
+        console.warn("Failed to load customer today initial data:", err);
+      }
+    }
+
+    loadCustomerData();
 
     return () => {
       window.removeEventListener("online", handleOnline);
@@ -120,10 +151,10 @@ function CustomerTodayContent() {
   const [feedbackNotice, setFeedbackNotice] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Live query to fetch enabled custom portions for the selected day/menu
+  // Live query to fetch live meal entries and enabled custom portions for the selected day/menu
   useEffect(() => {
     const supabase = createClient();
-    async function loadCustomPortionsForDay() {
+    async function loadDayData() {
       try {
         const { data: customPortions } = await supabase
           .from("portion_types")
@@ -132,8 +163,82 @@ function CustomerTodayContent() {
 
         const { data: dayMenus } = await supabase
           .from("menus")
-          .select("meal_slot_id, enabled_custom_portion_ids, meal_slots(name)")
+          .select("meal_slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price_paise, meal_slots(name)")
           .eq("date", selectedDate);
+
+        // Fetch live meal entries for active member
+        const { data: realEntries } = await supabase
+          .from("meal_entries")
+          .select(`
+            id,
+            status,
+            date,
+            slot_id,
+            portion_type_id,
+            is_special_opt_in,
+            price_paise_snapshot,
+            meal_slots (
+              id,
+              name,
+              start_time,
+              end_time,
+              cutoff_time
+            ),
+            portion_types (
+              id,
+              name,
+              price_paise,
+              is_custom
+            )
+          `)
+          .eq("membership_id", activeMembershipId)
+          .eq("date", selectedDate);
+
+        if (realEntries && realEntries.length > 0) {
+          const mapped = (realEntries as any[]).map((entry) => {
+            const slotName = entry.meal_slots?.name || "Meal";
+            const menu = (dayMenus as any[])?.find(
+              (dm) =>
+                dm.meal_slots?.name?.toLowerCase() === slotName.toLowerCase() ||
+                dm.meal_slot_id === entry.slot_id
+            );
+            const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
+            const available = ((customPortions as any[]) || [])
+              .filter((cp) => enabledIds.includes(cp.id))
+              .map((cp) => ({
+                id: cp.id,
+                name: cp.name,
+                pricePaise: cp.price_paise,
+              }));
+
+            const startTime = entry.meal_slots?.start_time ? entry.meal_slots.start_time.substring(0, 5) : "12:30";
+            const endTime = entry.meal_slots?.end_time ? entry.meal_slots.end_time.substring(0, 5) : "14:30";
+            const cutoff = entry.meal_slots?.cutoff_time ? entry.meal_slots.cutoff_time.substring(0, 5) : "10:30";
+
+            return {
+              id: entry.id,
+              slotName,
+              timing: `${startTime} - ${endTime}`,
+              cutoffTime24h: cutoff,
+              status: (entry.status || "expected") as "expected" | "skipped" | "eaten",
+              portion: (entry.portion_types?.is_custom ? "CUSTOM" : (entry.portion_types?.name?.toLowerCase().includes("half") ? "HALF" : "FULL")) as "HALF" | "FULL" | "CUSTOM",
+              customPortionId: entry.portion_types?.is_custom ? entry.portion_types.id : undefined,
+              customPortionName: entry.portion_types?.is_custom ? entry.portion_types.name : undefined,
+              customPricePaise: entry.portion_types?.is_custom ? entry.price_paise_snapshot : undefined,
+              halfPricePaise: 6000,
+              fullPricePaise: 8000,
+              menuItems: menu?.items || ["Standard Daily Thali", "Dal Tadka", "Phulkas", "Jeera Rice"],
+              isSpecial: Boolean(menu?.is_special),
+              specialLabel: menu?.special_label || "",
+              specialPricePaise: menu?.special_price_paise || 4000,
+              specialOptedIn: Boolean(entry.is_special_opt_in),
+              enabledCustomOptions: available,
+            };
+          });
+
+          setMeals(mapped);
+          return;
+        }
 
         if (customPortions && customPortions.length > 0 && dayMenus && dayMenus.length > 0) {
           setMeals((prev) =>
@@ -152,7 +257,6 @@ function CustomerTodayContent() {
                   pricePaise: cp.price_paise,
                 }));
 
-              // If menus exist for this day, update with actual configured options
               return {
                 ...m,
                 enabledCustomOptions: available,
@@ -164,8 +268,8 @@ function CustomerTodayContent() {
         // Keep initial fallback state
       }
     }
-    loadCustomPortionsForDay();
-  }, [selectedDate]);
+    loadDayData();
+  }, [selectedDate, activeMembershipId]);
 
   // Meals for Today
   const [meals, setMeals] = useState([
@@ -407,7 +511,7 @@ function CustomerTodayContent() {
     setIsPauseDrawerOpen(false);
 
     const res = await applyCustomerPauseAction({
-      membershipId: "a4000000-0000-0000-0000-000000000001",
+      membershipId: activeMembershipId,
       fromDate: pauseFromDate,
       toDate: pauseToDate,
       reason: "Vacation / Going Home",

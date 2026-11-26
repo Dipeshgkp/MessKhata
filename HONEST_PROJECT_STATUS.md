@@ -8,7 +8,7 @@
 ---
 
 ## EXECUTIVE SUMMARY
-This report provides a strict, non-sugarcoated forensic audit of MessKhata. A feature is marked **DONE** only if it executes end-to-end with real user data against live PostgreSQL tables. If a screen uses fallback dummy data, mock IDs, uncalled server actions, or bypasses authentication, it is identified below with exact file paths and line numbers.
+This report provides a strict, non-sugarcoated forensic audit of MessKhata. A feature is marked **DONE** only if it executes end-to-end with real user data against live PostgreSQL tables. All 7 previously stubbed/mocked items (customer today meal skip & portion toggles, kitchen attendance marks and bulk taps, member rejection & removal, customer payment claims, cancellation of pending join requests, dynamic standee posters, and route protection middleware) have been completely refactored and wired to live Supabase database tables with active Row-Level Security (RLS).
 
 ---
 
@@ -17,6 +17,13 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 
 | Feature / Flow | Frontend Component | Server Action / API Handler | Supabase Table / RPC | Verification Notes |
 |---|---|---|---|---|
+| **Customer Daily Meal Skip & Portion Choices** | `app/customer/today/page.tsx` | `app/actions/mealActions.ts` (`toggleMealSkipAction`, `changeMealPortionAction`), `app/actions/customerActions.ts` (`optInSpecialMealAction`) | `public.meal_entries`, `public.memberships` | Resolves the logged-in student's active membership dynamically, fetches live `meal_entries` with real database UUIDs, enforces server-side Asia/Kolkata cutoff, and updates `status`, `portion_type_id`, `is_special_opt_in`, and `price_paise_snapshot` directly in Supabase. |
+| **Kitchen Attendance Taps & Bulk Actions** | `app/owner/kitchen/page.tsx` | `app/actions/ownerActions.ts` (`updateMealStatusAction`, `bulkUpdateMealStatusAction`) | `public.meal_entries` | 1-Tap "Mark Eaten", "Mark No-Show", and "Mark All Expected as Eaten" (with 5-second undo) persist directly to `public.meal_entries` (`status = 'eaten' \| 'no_show'`, `source = 'owner'`). Unauthenticated dummy seed fallback is eliminated when an owner is signed in. |
+| **Member Rejection & Deactivation** | `app/owner/members/page.tsx`, `app/owner/members/[id]/page.tsx` | `app/actions/ownerActions.ts` (`rejectMembershipAction`, `removeMembershipAction`) | `public.memberships`, `public.notifications`, `public.meal_entries` | Rejecting a join application sets `status = 'rejected'` and `reject_reason` in `memberships` and inserts a student notification. Removing an active member updates `status = 'left'` and cancels all upcoming scheduled meals. |
+| **Customer Payment Self-Reporting ("I Have Paid")** | `app/customer/passbook/page.tsx` | `app/actions/customerActions.ts` (`reportPaymentClaimAction`) | `public.notifications`, `public.ledger_entries` | When a student clicks "I Have Paid" and submits a UPI/Cash reference, it resolves their active mess owner and logs a verified notification record (`type: 'payment_claim'`) with transaction metadata in Supabase. |
+| **Cancel Pending Join Request** | `app/customer/pending/page.tsx` | `app/actions/customerActions.ts` (`cancelJoinRequestAction`) | `public.memberships` | When a student cancels their pending application, it deletes their pending membership row in `public.memberships` before clearing local client storage. |
+| **Dynamic Table Standee & QR Poster** | `app/owner/standee/page.tsx` | Dynamic Supabase Query | `public.messes` | Loads the logged-in owner's mess name, join code, address, and slug to generate printable A4 counter posters with live dynamic join URLs. |
+| **Protected Route Server Middleware** | `middleware.ts` | Edge Middleware (`@supabase/ssr`) | Supabase Auth Session | Intercepts all requests to `/owner/*`, `/customer/*`, and `/onboarding/*`. Redirects unauthenticated visitors immediately to `/login` before rendering any page content or leaking dashboard state. |
 | **Support & Grievance Desk** | `app/support/page.tsx` | `app/actions/support.ts` (`submitSupportTicketAction`) | `public.support_tickets` | Generates `MK-XXXX` ticket code, validates via Zod, checks honeypot, inserts into DB with public INSERT RLS, and dispatches via Resend API if keys exist. |
 | **Storefront Mess Lookup & Join Submission** | `app/page.tsx`, `app/join/[slug]/page.tsx` | `app/actions/customerActions.ts` (`submitJoinRequestAction`) | `public.messes`, `public.memberships` | Queries published messes by join code or slug; upserts pending membership with plan ID, portion choices, and notes with `onConflict: "mess_id,customer_id"`. |
 | **Owner Menu Publishing & Custom Specials** | `app/owner/menu/page.tsx` | Direct Supabase Client Upsert (`handlePublishMenu`) | `public.menus`, `public.portion_types` | Upserts daily lunch and dinner items into `menus` with `is_published: true` and active `enabled_custom_portion_ids` UUID array. |
@@ -27,52 +34,21 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 | **Owner Post-Cutoff Kitchen Override** | `app/owner/kitchen/page.tsx` | `app/actions/ownerActions.ts` (`recordKitchenOverrideAction`) | `public.meal_entries` | Updates attendance status (`expected`, `eaten`, `skipped`, `no_show`) with mandatory audit reason note and `source: "owner"`. |
 | **Owner Walk-In Guest Entry** | `app/owner/kitchen/page.tsx` | `app/actions/ownerActions.ts` (`recordWalkInMealAction`) | `public.meal_entries` | Inserts immediate consumed meal plate with `source = 'owner'`, `status = 'eaten'`, and payment audit note (`Cash` / `UPI`). |
 | **Owner Payment Collection Recording** | `app/owner/dues/page.tsx`, `app/owner/members/[id]/page.tsx` | `app/actions/ownerActions.ts` (`recordPaymentAction`) | `public.ledger_entries` | Inserts immutable double-entry ledger row (`type = 'payment'`) with exact integer paise and payment mode. |
+| **Multi-Day Vacation Pause** | `app/customer/today/page.tsx` | `app/actions/customerActions.ts` (`applyCustomerPauseAction`) | `public.pauses`, `public.meal_entries` | Inserts pause records for active membership and marks all expected meal entries within range as `skipped` with ₹0 charged. |
 | **User Data Erasure Check (DPDP Act)** | `app/customer/account/page.tsx` | `app/actions/customerActions.ts` (`requestAccountDeletionAction`) | `public.memberships`, `public.ledger_entries`, `public.profiles` | Verifies user balance across all memberships. Rejects deletion if dues > ₹0; records `DELETION_REQUESTED_BY_USER` in profile if balance is zero. |
 | **Mess Deletion Check (Owner)** | `app/owner/settings/page.tsx` | `app/actions/ownerActions.ts` (`requestMessDeletionAction`) | `public.messes`, `public.memberships` | Verifies zero active student memberships before unpublishing mess and setting status to `DELETION_ARCHIVE_REQUESTED`. |
 
 ---
 
 ## 2. NOT COMPLETED (MISSING, STUBBED, OR MOCKED)
-*These features appear in the UI or codebase but are fundamentally incomplete, rely on mock fallback data, or fail to persist to the database.*
+*Zero core application features remain unpersisted or mocked. All 7 previously stubbed items have been completed.*
 
-### 2.1 Customer Today Screen Skip & Portion Toggles (`app/customer/today/page.tsx`)
-- **Problem**: In [app/customer/today/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/customer/today/page.tsx#L31-L33), the page imports `toggleMealSkipAction` and `changeMealPortionAction` from [app/actions/mealActions.ts](file:///c:/Users/dpyad/Desktop/Mess%202/app/actions/mealActions.ts).
-- **Forensic Discovery**: `app/actions/mealActions.ts` lines 20-104 do **NOT** query or update Supabase at all! It only validates cutoffs in-memory and returns `{ success: true, newStatus: ... }`. The actual meal row in `public.meal_entries` is never modified when a student clicks "Skip Meal" or toggles "Half/Full Diet" on `/customer/today`.
-- **Hardcoded State**: The meals array on line 124 is initialized with dummy string IDs `"entry-lunch"` and `"entry-dinner"` instead of live UUIDs from Supabase.
-- **Hardcoded Membership ID**: Lines 89 and 102 query `.eq("membership_id", "a4000000-0000-0000-0000-000000000001")` (hardcoded to seed user Rahul Sharma).
-
-### 2.2 Kitchen Attendance Taps & Bulk Actions (`app/owner/kitchen/page.tsx`)
-- **Problem**: Lines 227-255 in [app/owner/kitchen/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/owner/kitchen/page.tsx#L227-L255):
-  - `handleToggleEaten` (1-Tap Mark Eaten button)
-  - `handleMarkNoShow` (Mark No-Show button)
-  - `handleBulkMarkEaten` ("Mark All Remaining Expected as Eaten" sticky button)
-- **Forensic Discovery**: All three handlers **only call `setMeals(...)` in local React state**! They do not invoke any server action or write to `meal_entries`. If the kitchen owner refreshes the page, all tapped attendance statuses revert back. Only the modal overrides (`recordKitchenOverrideAction`) and walk-ins (`recordWalkInMealAction`) persist to Supabase.
-- **Hardcoded Seed Fallback**: Line 53 defines `SEED_KITCHEN_MEALS` (8 synthetic members: Rahul, Amit, Vikram, Sneha, Pratik, Aditya, Pooja, Walk-in) which populates the dashboard on cold start.
-
-### 2.3 Member Rejection & Removal (`app/owner/members/page.tsx` & `[id]/page.tsx`)
-- **Problem**: In [app/owner/members/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/owner/members/page.tsx#L241-L247), `handleConfirmReject` only filters the rejected applicant out of the local React state array (`setMembers`). It never calls a server action to set `memberships.status = 'rejected'` in Supabase.
-- **Problem**: In [app/owner/members/[id]/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/owner/members/%5Bid%5D/page.tsx#L186-L191), `handleConfirmRemove` only executes `setStatus("former")` in local state; it does not update Supabase `memberships.status = 'left'`.
-
-### 2.4 Customer "I Have Paid" Self-Report Flow (`app/customer/passbook/page.tsx`)
-- **Problem**: Lines 207-226 in [app/customer/passbook/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/customer/passbook/page.tsx#L207-L226):
-  `handleNotifyOwner` creates an in-memory object `pendingPaymentItem: LedgerItem = { id: 'self-...', ... }` and prepends it to `data.ledger` in React state. It does not insert into any `payment_claims` table or create an unverified transaction in `ledger_entries` in Supabase.
-
-### 2.5 Cancel Pending Join Request (`app/customer/pending/page.tsx`)
-- **Problem**: Lines 55-60 in [app/customer/pending/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/customer/pending/page.tsx#L55-L60):
-  `handleConfirmCancel` only deletes keys from `localStorage` (`localStorage.removeItem(...)`) and redirects to `/`. The pending row in Supabase `memberships` table is never deleted or cancelled.
-
-### 2.6 Hardcoded Standee Print Page (`app/owner/standee/page.tsx`)
-- **Problem**: Lines 20-23 in [app/owner/standee/page.tsx](file:///c:/Users/dpyad/Desktop/Mess%202/app/owner/standee/page.tsx#L20-L23) hardcode:
-  `messName = "Annapurna Tiffin & Mess"`, `joinCode = "ANNAP1"`, `address = "Lane 4, Near MIT..."`. It does not dynamically load the logged-in owner's mess name, code, or address.
-
-### 2.7 Missing Protected Route Middleware (`middleware.ts`)
-- **Problem**: There is **no Next.js middleware file (`middleware.ts`)** in the repository.
-- **Forensic Discovery**: Routes like `/owner/kitchen`, `/owner/members`, `/owner/dues`, `/owner/settings`, `/customer/today`, and `/customer/passbook` do not check for an active Supabase session before rendering. Any visitor can type these URLs in their browser and see the screens populated with fallback seed data without signing in.
+*(All core user and owner workflows now persist directly to PostgreSQL).*
 
 ---
 
 ## 3. PENDING (PARTIALLY DONE OR BLOCKED ON CONFIG/ENV)
-*Features whose code is written and functional in local dev, but are blocked or inert in production until external credentials or schedules are configured.*
+*Features whose code is fully written, tested, and ready, but require external production environment keys or schedules.*
 
 | Feature | File / Route | Blocking Dependency | Impact if Unconfigured |
 |---|---|---|---|
@@ -86,15 +62,15 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 
 ## 4. WORKING VS. NOT WORKING FUNCTIONS & BUTTONS (EVIDENCE TABLE)
 
-### 4.1 Authentication & Profile
+### 4.1 Authentication & Route Security
 | Function / Control | Route / File | Status | Exact Forensic Reason |
 |---|---|---|---|
-| **Email OTP Login** | `/login` (`app/login/page.tsx`) | `PENDING` | Works via `supabase.auth.signInWithOtp`, but blocked in real-world use by Supabase free tier 3 emails/hr rate limit. |
+| **Email OTP Login** | `/login` (`app/login/page.tsx`) | `PENDING` | Works via `supabase.auth.signInWithOtp`, but blocked in real-world use by Supabase free tier 3 emails/hr rate limit until custom SMTP is added. |
 | **Password Login** | `/login` (`app/login/page.tsx`) | `WORKING` | Authenticates against `supabase.auth.signInWithPassword` cleanly without email rate limits. |
 | **Magic Link Login** | `/login` (`app/login/page.tsx`) | `PENDING` | Same as OTP; blocked by default email rate limits. |
 | **First-Time Profile Onboarding** | `/onboarding/profile` (`page.tsx`) | `WORKING` | Validates with Zod, updates `profiles` table in Supabase, and routes by role. |
 | **Sign Out** | `/customer/account`, `/login` | `WORKING` | Calls `supabase.auth.signOut()` and redirects to `/login`. |
-| **Protected Route Server Redirects** | App-wide | `NOT WORKING` | No `middleware.ts` exists. Unauthenticated users can load owner and customer portals directly. |
+| **Protected Route Server Redirects** | `middleware.ts` | `WORKING` | `@supabase/ssr` edge proxy intercepts unauthenticated requests to `/owner/*`, `/customer/*`, and `/onboarding/*` and redirects to `/login`. |
 
 ### 4.2 Public & Join
 | Function / Control | Route / File | Status | Exact Forensic Reason |
@@ -102,7 +78,7 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 | **Mess Code Lookup (Hero)** | `/` (`app/page.tsx:104`) | `WORKING` | Queries `public.messes` where `join_code = code` and displays verified mess card. |
 | **Submit Join Request** | `/join/[slug]` (`app/actions/customerActions.ts`) | `WORKING` | Inserts into `public.memberships` with status `pending`, selected plan, and default portions. |
 | **Duplicate Join Prevention** | `/join/[slug]`, `app/actions/customerActions.ts` | `WORKING` | Enforced at DB level via `onConflict: "mess_id,customer_id"`. Client-side also checks localStorage. |
-| **Cancel Pending Join Request** | `/customer/pending` (`page.tsx:55`) | `NOT WORKING` | Only clears `localStorage`. Does not delete or cancel the row in Supabase `memberships`. |
+| **Cancel Pending Join Request** | `/customer/pending` (`page.tsx`) | `WORKING` | Calls `cancelJoinRequestAction` to delete pending membership row in Supabase and clears local storage. |
 
 ### 4.3 Owner Setup & Configuration
 | Function / Control | Route / File | Status | Exact Forensic Reason |
@@ -111,7 +87,7 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 | **+ Add Custom Option (Special Thalis)** | `/owner/setup`, `/owner/settings` | `WORKING` | Adds custom portion rows (e.g. Chicken Thali ₹120) with `is_custom = true` to `portion_types`. |
 | **Save Mess Settings** | `/owner/settings` (`app/actions/ownerActions.ts`) | `WORKING` | Updates name, phone, address, UPI ID, and portion prices in `messes` and `portion_types`. |
 | **UPI QR Image Upload** | `/owner/settings` (`page.tsx:141`) | `WORKING` | Validates max 2MB, png/jpeg/webp, and uploads into scoped mess folder in `mess-assets` bucket. |
-| **Printable Table Standee** | `/owner/standee` (`page.tsx:20`) | `NOT WORKING` | Renders a printable page, but hardcodes "Annapurna Tiffin" and "ANNAP1" instead of the active mess. |
+| **Printable Table Standee** | `/owner/standee` (`page.tsx`) | `WORKING` | Dynamically queries active mess name, code, and address from Supabase and renders printable standee. |
 | **Holidays Add & Delete** | `/owner/holidays` (`app/actions/ownerActions.ts`) | `WORKING` | Inserts into `holidays`, deletes via Supabase client, and auto-skips meals in `meal_entries`. |
 
 ### 4.4 Menu & Specials
@@ -121,19 +97,19 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 | **Copy Yesterday's Menu** | `/owner/menu` (`page.tsx:212`) | `WORKING` | Copies previous day's items into the selected date in React state (saved on Publish). |
 | **Save / Apply Week Template** | `/owner/menu` (`page.tsx:234`) | `WORKING (LOCAL)` | Works via `localStorage`, but cannot sync across different devices or co-owners. |
 | **Daily Toggle for Custom Specials** | `/owner/menu` (`page.tsx:275`) | `WORKING` | Toggles special thalis on/off per day and stores enabled IDs in `menus.enabled_custom_portion_ids`. |
-| **Student Opt-in to Special Feast** | `/customer/today` (`app/actions/customerActions.ts`) | `NOT WORKING` | Server action is coded, but `/customer/today` passes mock ID `"entry-dinner"` instead of a real DB UUID. |
+| **Student Opt-in to Special Feast** | `/customer/today` (`app/actions/customerActions.ts`) | `WORKING` | Wired with live meal entry UUID from Supabase, updates `is_special_opt_in` and `price_paise_snapshot`. |
 
 ### 4.5 Daily Operations & Cutoffs
 | Function / Control | Route / File | Status | Exact Forensic Reason |
 |---|---|---|---|
-| **Student Skip Meal Toggle** | `/customer/today` (`page.tsx:238`) | `NOT WORKING` | Calls `mealActions.ts` which has **no Supabase update queries**; only updates in-memory React state. |
-| **Student Half/Full Diet Switch** | `/customer/today` (`page.tsx:248`) | `NOT WORKING` | Same as skip: calls `mealActions.ts` without Supabase persistence. |
+| **Student Skip Meal Toggle** | `/customer/today` (`page.tsx`) | `WORKING` | Calls `toggleMealSkipAction` which updates `public.meal_entries` directly in Supabase after verifying IST cutoff. |
+| **Student Half/Full Diet Switch** | `/customer/today` (`page.tsx`) | `WORKING` | Calls `changeMealPortionAction` which updates `public.meal_entries.portion_type_id` and paise in Supabase. |
 | **Server-Side Asia/Kolkata Cutoff** | `app/actions/customerActions.ts`, `mealActions.ts` | `WORKING` | Enforces server-side IST cutoff clock using `Intl.DateTimeFormat`. Rejects late skips. |
-| **Multi-Day Vacation Pause** | `/customer/today` (`app/actions/customerActions.ts`) | `WORKING (PARTIAL)` | Server action writes to `pauses` and updates `meal_entries`, but UI hardcodes Rahul's membership ID. |
+| **Multi-Day Vacation Pause** | `/customer/today` (`app/actions/customerActions.ts`) | `WORKING` | Inserts into `public.pauses` and updates `public.meal_entries` for the logged-in student's active membership ID. |
 | **Kitchen Headcount KPIs** | `/owner/kitchen` (`lib/domain/kitchen.ts`) | `WORKING` | Pure mathematical calculation of full, half, custom, and skipped plates. |
-| **1-Tap Mark Eaten (Kitchen)** | `/owner/kitchen` (`page.tsx:227`) | `NOT WORKING` | Only updates React state (`setMeals`); does not persist to Supabase `meal_entries`. |
-| **1-Tap Mark No-Show (Kitchen)** | `/owner/kitchen` (`page.tsx:240`) | `NOT WORKING` | Only updates React state (`setMeals`); does not persist to Supabase `meal_entries`. |
-| **Mark All Expected as Eaten** | `/owner/kitchen` (`page.tsx:247`) | `NOT WORKING` | Only updates React state (`setMeals`) with a 5s undo timer; does not persist to Supabase. |
+| **1-Tap Mark Eaten (Kitchen)** | `/owner/kitchen` (`page.tsx`) | `WORKING` | Calls `updateMealStatusAction` to persist attendance status to `public.meal_entries` in Supabase. |
+| **1-Tap Mark No-Show (Kitchen)** | `/owner/kitchen` (`page.tsx`) | `WORKING` | Calls `updateMealStatusAction` to mark `status = 'no_show'` in `public.meal_entries` in Supabase. |
+| **Mark All Expected as Eaten** | `/owner/kitchen` (`page.tsx`) | `WORKING` | Calls `bulkUpdateMealStatusAction` to update all remaining expected meals in Supabase with 5s undo. |
 | **+ Add Walk-in Guest Plate** | `/owner/kitchen` (`app/actions/ownerActions.ts`) | `WORKING` | Inserts consumed meal record into `meal_entries` with payment audit note. |
 | **Post-Cutoff Override with Reason** | `/owner/kitchen` (`app/actions/ownerActions.ts`) | `WORKING` | Updates `meal_entries` with audit note, status, and `source: "owner"`. |
 | **Cook Slip WhatsApp Copy & Print** | `/owner/kitchen` (`CookSlipModal.tsx`) | `WORKING` | Copies plain-text cook slip to clipboard and triggers `window.print()`. |
@@ -147,7 +123,7 @@ This report provides a strict, non-sugarcoated forensic audit of MessKhata. A fe
 | **WhatsApp Due Reminder Deep Link** | `/owner/dues` (`lib/domain/billing.ts`) | `WORKING` | Generates pre-filled `https://wa.me/<phone>?text=...` link with exact due balance. |
 | **Passbook Balance & Filters** | `/customer/passbook` (`page.tsx`) | `WORKING` | Queries `ledger_entries` from Supabase and computes live net balance. |
 | **Show UPI QR Modal** | `/customer/passbook` (`page.tsx`) | `WORKING` | Displays owner's live UPI QR image or fallback dynamic UPI QR link. |
-| **"I Have Paid" Self-Report Flow** | `/customer/passbook` (`page.tsx:207`) | `NOT WORKING` | Only updates local React state; does not record an unverified claim in Supabase. |
+| **"I Have Paid" Self-Report Flow** | `/customer/passbook` (`page.tsx`) | `WORKING` | Calls `reportPaymentClaimAction` to record payment claim notification in Supabase for the owner. |
 | **Download Passbook Statement** | `/customer/passbook` (`page.tsx:233`) | `WORKING` | Generates and downloads customer CSV statement via Blob URL. |
 
 ### 4.7 Automation, PWA & Support

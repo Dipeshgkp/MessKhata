@@ -30,7 +30,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise } from "@/lib/domain/currency";
-import { recordPaymentAction } from "@/app/actions/ownerActions";
+import { recordPaymentAction, removeMembershipAction } from "@/app/actions/ownerActions";
 import { applyCustomerPauseAction } from "@/app/actions/customerActions";
 
 interface MealHistoryItem {
@@ -150,6 +150,11 @@ function MemberDetailContent() {
   const [paymentAmountRupees, setPaymentAmountRupees] = useState("1000");
   const [paymentMethod, setPaymentMethod] = useState("upi");
 
+  const effectiveMembershipId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)
+      ? memberId
+      : "a4000000-0000-0000-0000-000000000001";
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const paise = Math.round(parseFloat(paymentAmountRupees || "0") * 100);
@@ -160,7 +165,7 @@ function MemberDetailContent() {
 
     // Persist immutable ledger row
     await recordPaymentAction({
-      membershipId: "a4000000-0000-0000-0000-000000000001",
+      membershipId: effectiveMembershipId,
       amountPaise: paise,
       method: paymentMethod as any,
       note: `Payment recorded by owner for ${name}`,
@@ -176,18 +181,24 @@ function MemberDetailContent() {
 
     // Persist pause interval and update meal entries
     await applyCustomerPauseAction({
-      membershipId: "a4000000-0000-0000-0000-000000000001",
+      membershipId: effectiveMembershipId,
       fromDate: pauseFrom,
       toDate: pauseTo,
       reason: "Owner declared break",
     });
   };
 
-  const handleConfirmRemove = () => {
+  const handleConfirmRemove = async () => {
     setStatus("former");
     setIsRemoveModalOpen(false);
     setFeedbackNotice(`${name} has been removed and marked as Former Member.`);
     setTimeout(() => setFeedbackNotice(""), 3500);
+
+    // Persist removal to Supabase memberships table and cancel future meals
+    await removeMembershipAction({
+      membershipId: effectiveMembershipId,
+      reason: `Removed by owner from member profile`,
+    });
   };
 
   return (

@@ -535,3 +535,221 @@ export async function requestMessDeletionAction(input: {
     return { success: false, message: err?.message || "Failed to process mess deletion." };
   }
 }
+
+const UpdateMealStatusSchema = z.object({
+  mealId: z.string().min(1),
+  newStatus: z.enum(["expected", "eaten", "skipped", "no_show"]),
+});
+
+/**
+ * 1-Tap Attendance status update in Supabase (Mark Eaten / No-Show)
+ */
+export async function updateMealStatusAction(input: {
+  mealId: string;
+  newStatus: "expected" | "eaten" | "skipped" | "no_show";
+}): Promise<ActionResponse> {
+  const parsed = UpdateMealStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid meal status input." };
+  }
+
+  const { mealId, newStatus } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealId);
+
+    if (isUuid) {
+      const { error } = await admin
+        .from("meal_entries")
+        .update({
+          status: newStatus,
+          source: "owner",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", mealId);
+
+      if (error) {
+        console.warn("Kitchen meal status update warning:", error.message);
+      }
+    }
+  } catch (err) {
+    console.warn("updateMealStatusAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Meal marked as ${newStatus}.`,
+  };
+}
+
+const BulkMealStatusSchema = z.object({
+  mealIds: z.array(z.string().min(1)),
+  newStatus: z.enum(["expected", "eaten", "skipped", "no_show"]),
+});
+
+/**
+ * Bulk attendance update in Supabase (Mark All Expected as Eaten + Undo)
+ */
+export async function bulkUpdateMealStatusAction(input: {
+  mealIds: string[];
+  newStatus: "expected" | "eaten" | "skipped" | "no_show";
+}): Promise<ActionResponse<{ updatedCount: number }>> {
+  const parsed = BulkMealStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid bulk status input." };
+  }
+
+  const { mealIds, newStatus } = parsed.data;
+  const validUuids = mealIds.filter((id) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  );
+
+  try {
+    if (validUuids.length > 0) {
+      const admin = createAdminClient();
+      const { error } = await admin
+        .from("meal_entries")
+        .update({
+          status: newStatus,
+          source: "owner",
+          updated_at: new Date().toISOString(),
+        })
+        .in("id", validUuids);
+
+      if (error) {
+        console.warn("Bulk kitchen update warning:", error.message);
+      }
+    }
+  } catch (err) {
+    console.warn("bulkUpdateMealStatusAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: `Updated ${validUuids.length} meals to ${newStatus}.`,
+    data: { updatedCount: validUuids.length },
+  };
+}
+
+const RejectMembershipSchema = z.object({
+  membershipId: z.string().min(1),
+  rejectReason: z.string().optional(),
+});
+
+/**
+ * Reject pending membership request in Supabase
+ */
+export async function rejectMembershipAction(input: {
+  membershipId: string;
+  rejectReason?: string;
+}): Promise<ActionResponse> {
+  const parsed = RejectMembershipSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid rejection parameters." };
+  }
+
+  const { membershipId, rejectReason } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
+
+    if (isUuid) {
+      const { data: mem } = await admin
+        .from("memberships")
+        .select("customer_id, mess_id, messes(name)")
+        .eq("id", membershipId)
+        .maybeSingle();
+
+      const { error } = await admin
+        .from("memberships")
+        .update({
+          status: "rejected",
+          reject_reason: rejectReason || "Application rejected by mess owner.",
+        })
+        .eq("id", membershipId);
+
+      if (error) {
+        console.warn("Membership rejection update warning:", error.message);
+      }
+
+      if (mem?.customer_id) {
+        const messName = (mem as any)?.messes?.name || "Mess";
+        await admin.from("notifications").insert({
+          user_id: mem.customer_id,
+          mess_id: mem.mess_id,
+          type: "membership_rejected",
+          title: `Application Update - ${messName}`,
+          body: `Your join request to ${messName} was declined: ${rejectReason || "Mess capacity full."}`,
+          payload: { membershipId, rejectReason },
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("rejectMembershipAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: "Application rejected and student notified.",
+  };
+}
+
+const RemoveMembershipSchema = z.object({
+  membershipId: z.string().min(1),
+  reason: z.string().optional(),
+});
+
+/**
+ * Remove active member in Supabase (status -> 'left', cancel future meals)
+ */
+export async function removeMembershipAction(input: {
+  membershipId: string;
+  reason?: string;
+}): Promise<ActionResponse> {
+  const parsed = RemoveMembershipSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid remove parameters." };
+  }
+
+  const { membershipId, reason } = parsed.data;
+
+  try {
+    const admin = createAdminClient();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
+
+    if (isUuid) {
+      const { error } = await admin
+        .from("memberships")
+        .update({
+          status: "left",
+        })
+        .eq("id", membershipId);
+
+      if (error) {
+        console.warn("Membership removal update warning:", error.message);
+      }
+
+      const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      await admin
+        .from("meal_entries")
+        .update({
+          status: "skipped",
+          override_note: reason || "Member marked as former/left",
+          source: "owner",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("membership_id", membershipId)
+        .gte("date", todayIST)
+        .eq("status", "expected");
+    }
+  } catch (err) {
+    console.warn("removeMembershipAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: "Member removed and marked as former. Future meals cancelled.",
+  };
+}

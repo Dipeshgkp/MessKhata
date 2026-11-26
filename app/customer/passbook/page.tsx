@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise } from "@/lib/domain/currency";
+import { reportPaymentClaimAction } from "@/app/actions/customerActions";
 import {
   calculateKhataBalance,
   LedgerItem,
@@ -132,14 +133,40 @@ function CustomerPassbookContent() {
   const [isNotifyPaidOpen, setIsNotifyPaidOpen] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
+  const [activeMembership, setActiveMembership] = useState<{ membershipId: string; messId: string } | null>(null);
+
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("messes")
-      .select("name, upi_id, upi_qr_url")
-      .eq("id", "a1111111-1111-1111-1111-111111111111")
-      .single()
-      .then(({ data: mess }) => {
+
+    async function loadPassbookData() {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        let targetMessId = "a1111111-1111-1111-1111-111111111111";
+        let targetMemId = "a4000000-0000-0000-0000-000000000001";
+
+        if (user) {
+          const { data: mem } = await supabase
+            .from("memberships")
+            .select("id, mess_id, status")
+            .eq("customer_id", user.id)
+            .eq("status", "approved")
+            .limit(1)
+            .maybeSingle();
+
+          if (mem && (mem as any).id) {
+            targetMemId = (mem as any).id;
+            targetMessId = (mem as any).mess_id;
+            setActiveMembership({ membershipId: (mem as any).id, messId: (mem as any).mess_id });
+          }
+        }
+
+        // Load Mess Details
+        const { data: mess } = await supabase
+          .from("messes")
+          .select("name, upi_id, upi_qr_url")
+          .eq("id", targetMessId)
+          .single();
+
         if (mess) {
           setData((prev) => ({
             ...prev,
@@ -148,14 +175,14 @@ function CustomerPassbookContent() {
             upiQrUrl: (mess as any).upi_qr_url || prev.upiQrUrl,
           }));
         }
-      });
 
-    supabase
-      .from("ledger_entries")
-      .select("*")
-      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
-      .order("date", { ascending: false })
-      .then(({ data: ledger }) => {
+        // Load Ledger Entries
+        const { data: ledger } = await supabase
+          .from("ledger_entries")
+          .select("*")
+          .eq("membership_id", targetMemId)
+          .order("date", { ascending: false });
+
         if (ledger && ledger.length > 0) {
           const mapped: LedgerItem[] = (ledger as any[]).map((tx) => ({
             id: tx.id,
@@ -172,7 +199,12 @@ function CustomerPassbookContent() {
             ledger: mapped,
           }));
         }
-      });
+      } catch (err) {
+        console.warn("Failed to load customer passbook details:", err);
+      }
+    }
+
+    loadPassbookData();
   }, []);
 
   // Self-report payment form state
@@ -203,15 +235,15 @@ function CustomerPassbookContent() {
     setTimeout(() => setCopiedUpi(false), 2500);
   };
 
-  // Submit Self-Reported Payment
-  const handleNotifyOwner = (e: React.FormEvent) => {
+  // Submit Self-Reported Payment (Persisted to Supabase)
+  const handleNotifyOwner = async (e: React.FormEvent) => {
     e.preventDefault();
     const paidPaise = Math.round(parseFloat(notifyAmount || "0") * 100);
     if (paidPaise > 0) {
       const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
       const pendingPaymentItem: LedgerItem = {
         id: `self-${Date.now()}`,
-        membershipId: "mem-self",
+        membershipId: activeMembership?.membershipId || "mem-self",
         type: "payment",
         amountPaise: paidPaise,
         date: todayStr,
@@ -223,6 +255,15 @@ function CustomerPassbookContent() {
         ...prev,
         ledger: [pendingPaymentItem, ...prev.ledger],
       }));
+
+      // Persist payment claim to Supabase
+      await reportPaymentClaimAction({
+        membershipId: activeMembership?.membershipId,
+        messId: activeMembership?.messId,
+        amountPaise: paidPaise,
+        method: notifyMethod === "cash" ? "cash" : "upi",
+        referenceNote: notifyRef || `Self-reported payment via ${notifyMethod.toUpperCase()}`,
+      });
     }
     setIsNotifyPaidOpen(false);
     setToastMessage(`Payment of ₹${notifyAmount} notified to ${data.messName} for verification.`);

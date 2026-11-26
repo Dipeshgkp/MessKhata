@@ -21,10 +21,13 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { createClient } from "@/lib/supabase/client";
+import { cancelJoinRequestAction } from "@/app/actions/customerActions";
 
 export default function CustomerPendingPage() {
   const router = useRouter();
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [pendingMembershipId, setPendingMembershipId] = useState<string | undefined>(undefined);
   const [membershipData, setMembershipData] = useState<{
     messName: string;
     messPhone: string;
@@ -50,9 +53,37 @@ export default function CustomerPendingPage() {
     } catch {
       // Keep mock default
     }
+
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase
+          .from("memberships")
+          .select("id, mess_id, status, join_note, created_at, messes(name, phone)")
+          .eq("customer_id", user.id)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+          .then(({ data: mem }) => {
+            if (mem) {
+              const m = mem as any;
+              setPendingMembershipId(m.id);
+              setMembershipData((prev) => ({
+                ...prev,
+                messName: m.messes?.name || prev.messName,
+                messPhone: m.messes?.phone || prev.messPhone,
+                note: m.join_note || prev.note,
+              }));
+            }
+          });
+      }
+    });
   }, []);
 
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
+    // Persist deletion to Supabase memberships table
+    await cancelJoinRequestAction({ membershipId: pendingMembershipId });
     localStorage.removeItem("messkhata_membership_a1111111-1111-1111-1111-111111111111");
     localStorage.removeItem("messkhata_last_pending");
     setIsCancelModalOpen(false);

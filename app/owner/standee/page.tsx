@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Printer,
@@ -13,14 +13,49 @@ import {
 } from "lucide-react";
 import { MessKhataLogo, MessKhataMark } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
+import { createClient } from "@/lib/supabase/client";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 
 export default function StandeePrintPage() {
   const printRef = useRef<HTMLDivElement>(null);
 
-  const messName = "Annapurna Tiffin & Mess";
-  const joinCode = "ANNAP1";
-  const address = "Lane 4, Near MIT World Peace University, Kothrud, Pune";
-  const joinUrl = "https://messkhata.in/join/annapurna-tiffin";
+  const [messData, setMessData] = useState({
+    name: "Annapurna Tiffin & Mess",
+    joinCode: "ANNAP1",
+    address: "Lane 4, Near MIT World Peace University, Kothrud, Pune",
+    slug: "annapurna-tiffin",
+  });
+  const [origin, setOrigin] = useState("https://messkhata.in");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+    }
+    const supabase = createClient();
+    getActiveOwnerMessId(supabase).then((activeMessId) => {
+      supabase
+        .from("messes")
+        .select("name, join_code, slug, address")
+        .eq("id", activeMessId)
+        .maybeSingle()
+        .then(({ data: mess }) => {
+          if (mess) {
+            const m = mess as any;
+            setMessData({
+              name: m.name || "My Mess",
+              joinCode: m.join_code || "MESS01",
+              address: m.address || "Counter Standee",
+              slug: m.slug || m.join_code?.toLowerCase() || "join",
+            });
+          }
+        });
+    });
+  }, []);
+
+  const messName = messData.name;
+  const joinCode = messData.joinCode;
+  const address = messData.address;
+  const joinUrl = `${origin}/join/${messData.slug || messData.joinCode}`;
 
   const handlePrint = () => {
     window.print();

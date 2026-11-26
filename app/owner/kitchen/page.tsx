@@ -47,6 +47,8 @@ import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import {
   recordKitchenOverrideAction,
   recordWalkInMealAction,
+  updateMealStatusAction,
+  bulkUpdateMealStatusAction,
 } from "@/app/actions/ownerActions";
 
 // Sample initial kitchen attendance records
@@ -171,27 +173,36 @@ function KitchenDashboardContent() {
       .subscribe();
 
     // Fetch live kitchen attendance records from Supabase
-    getActiveOwnerMessId(supabase).then((activeMessId) => {
-      supabase
-        .from("meal_entries")
-        .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
-        .eq("mess_id", activeMessId)
-        .limit(30)
-        .then(({ data }) => {
-          if (data && data.length > 0) {
-            const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
-              id: entry.id,
-              name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
-              phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
-              portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
-              isSpecial: entry.price_paise_snapshot > 8000,
-              status: entry.status || "expected",
-              pricePaise: entry.price_paise_snapshot || 8000,
-              overrideNote: entry.override_note || undefined,
-            }));
-            setMeals(liveMeals);
-          }
-        });
+    getActiveOwnerMessId(supabase).then(async (activeMessId) => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        const isOwnerLoggedIn = Boolean(user);
+
+        const { data } = await supabase
+          .from("meal_entries")
+          .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
+          .eq("mess_id", activeMessId)
+          .limit(50);
+
+        if (data && data.length > 0) {
+          const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
+            id: entry.id,
+            name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
+            phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
+            portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
+            isSpecial: entry.price_paise_snapshot > 8000,
+            status: entry.status || "expected",
+            pricePaise: entry.price_paise_snapshot || 8000,
+            overrideNote: entry.override_note || undefined,
+          }));
+          setMeals(liveMeals);
+        } else if (isOwnerLoggedIn) {
+          // Clean empty state for logged-in mess owner when no meals recorded
+          setMeals([]);
+        }
+      } catch (err) {
+        console.warn("Failed to fetch live kitchen attendance:", err);
+      }
     });
 
     return () => {
@@ -223,28 +234,32 @@ function KitchenDashboardContent() {
   const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
   const [selectedMemberForOverride, setSelectedMemberForOverride] = useState<KitchenMealRecord | null>(null);
 
-  // 1-Tap Toggle: Mark Eaten
-  const handleToggleEaten = (id: string) => {
+  // 1-Tap Toggle: Mark Eaten (Persisted to Supabase)
+  const handleToggleEaten = async (id: string) => {
+    let nextStatus: "expected" | "eaten" = "eaten";
     setMeals((prev) =>
       prev.map((m) => {
         if (m.id === id) {
-          const nextStatus = m.status === "eaten" ? "expected" : "eaten";
+          nextStatus = m.status === "eaten" ? "expected" : "eaten";
           return { ...m, status: nextStatus };
         }
         return m;
       })
     );
+    await updateMealStatusAction({ mealId: id, newStatus: nextStatus });
   };
 
-  // 1-Tap Mark No-Show
-  const handleMarkNoShow = (id: string) => {
+  // 1-Tap Mark No-Show (Persisted to Supabase)
+  const handleMarkNoShow = async (id: string) => {
     setMeals((prev) =>
       prev.map((m) => (m.id === id ? { ...m, status: "no_show" } : m))
     );
+    await updateMealStatusAction({ mealId: id, newStatus: "no_show" });
   };
 
-  // Bulk Action: Mark All Expected as Eaten
-  const handleBulkMarkEaten = () => {
+  // Bulk Action: Mark All Expected as Eaten (Persisted to Supabase)
+  const handleBulkMarkEaten = async () => {
+    const expectedIds = meals.filter((m) => m.status === "expected").map((m) => m.id);
     setPreviousMealsState([...meals]);
     setMeals((prev) =>
       prev.map((m) => (m.status === "expected" ? { ...m, status: "eaten" } : m))
@@ -262,13 +277,22 @@ function KitchenDashboardContent() {
         return c - 1;
       });
     }, 1000);
+
+    if (expectedIds.length > 0) {
+      await bulkUpdateMealStatusAction({ mealIds: expectedIds, newStatus: "eaten" });
+    }
   };
 
-  const handleUndoBulkAction = () => {
+  const handleUndoBulkAction = async () => {
     if (previousMealsState) {
+      const revertIds = previousMealsState.filter((m) => m.status === "expected").map((m) => m.id);
       setMeals(previousMealsState);
       setPreviousMealsState(null);
       setUndoToastVisible(false);
+
+      if (revertIds.length > 0) {
+        await bulkUpdateMealStatusAction({ mealIds: revertIds, newStatus: "expected" });
+      }
     }
   };
 

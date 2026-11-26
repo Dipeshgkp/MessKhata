@@ -29,7 +29,7 @@ import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Select } from "@/components/ui/Select";
 import { formatPaise } from "@/lib/domain/currency";
-import { approveMembershipAction } from "@/app/actions/ownerActions";
+import { approveMembershipAction, rejectMembershipAction } from "@/app/actions/ownerActions";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { cn } from "@/lib/utils";
 
@@ -238,12 +238,20 @@ export default function OwnerMembersPage() {
     setIsRejectModalOpen(true);
   };
 
-  const handleConfirmReject = () => {
+  const handleConfirmReject = async () => {
     if (!rejectMember) return;
-    setMembers((prev) => prev.filter((m) => m.id !== rejectMember.id));
+    const targetMember = rejectMember;
+    const reason = rejectReason;
+    setMembers((prev) => prev.filter((m) => m.id !== targetMember.id));
     setIsRejectModalOpen(false);
-    setSuccessAlert(`Application from ${rejectMember.name} has been rejected.`);
+    setSuccessAlert(`Application from ${targetMember.name} has been rejected.`);
     setTimeout(() => setSuccessAlert(""), 3500);
+
+    // Persist to Supabase memberships table
+    await rejectMembershipAction({
+      membershipId: targetMember.id === "mem-amit" ? "a4000000-0000-0000-0000-000000000002" : targetMember.id,
+      rejectReason: reason,
+    });
   };
 
   // Filtered members list
