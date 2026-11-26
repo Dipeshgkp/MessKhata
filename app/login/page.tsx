@@ -503,6 +503,13 @@ export default function LoginPage() {
             )}
           </Card>
 
+          <p className="text-center text-xs text-[#667085]">
+            Trouble signing in?{" "}
+            <Link href="/support" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">
+              Contact Support
+            </Link>
+          </p>
+
           <p className="text-center text-[11px] text-[#667085]">
             By continuing, you agree to our{" "}
             <Link href="/terms" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">

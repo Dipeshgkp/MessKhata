@@ -461,6 +461,53 @@ export interface Database {
           created_at?: string;
         };
       };
+      support_tickets: {
+        Row: {
+          id: string;
+          ticket_code: string;
+          user_id: string | null;
+          full_name: string;
+          contact_email: string;
+          phone: string | null;
+          role: "student" | "owner" | "visitor" | null;
+          mess_code: string | null;
+          category: "login_otp" | "billing_khata" | "data_deletion" | "bug_report" | "other" | null;
+          subject: string;
+          message: string;
+          status: "open" | "in_progress" | "resolved";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ticket_code: string;
+          user_id?: string | null;
+          full_name: string;
+          contact_email: string;
+          phone?: string | null;
+          role?: "student" | "owner" | "visitor" | null;
+          mess_code?: string | null;
+          category?: "login_otp" | "billing_khata" | "data_deletion" | "bug_report" | "other" | null;
+          subject: string;
+          message: string;
+          status?: "open" | "in_progress" | "resolved";
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ticket_code?: string;
+          user_id?: string | null;
+          full_name?: string;
+          contact_email?: string;
+          phone?: string | null;
+          role?: "student" | "owner" | "visitor" | null;
+          mess_code?: string | null;
+          category?: "login_otp" | "billing_khata" | "data_deletion" | "bug_report" | "other" | null;
+          subject?: string;
+          message?: string;
+          status?: "open" | "in_progress" | "resolved";
+          created_at?: string;
+        };
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

@@ -138,14 +138,22 @@ export default function PrivacyPolicyPage() {
               <p><strong>Entity:</strong> MessKhata Software Solutions</p>
               <p><strong>Location:</strong> Pune, Maharashtra, Republic of India</p>
               <p>
-                <strong>Official Email:</strong>{" "}
+                <strong>Official Support &amp; Grievance Desk:</strong>{" "}
+                <Link
+                  href="/support"
+                  className="font-bold text-[#0F5132] underline hover:text-[#0B3D26]"
+                >
+                  Submit a Support / Grievance Ticket (/support)
+                </Link>
+              </p>
+              <p>
+                <strong>Direct Email:</strong>{" "}
                 <a
                   href="mailto:support@messkhata.in"
-                  className="font-bold text-[#0F5132] underline"
+                  className="font-bold text-[#0F5132] underline hover:text-[#0B3D26]"
                 >
                   support@messkhata.in
-                </a>{" "}
-                <span className="text-[11px] text-[#667085]">(Monitored support &amp; grievance inbox)</span>
+                </a>
               </p>
               <p className="text-[11px] text-[#667085] mt-1">
                 All data access requests, rectification requests, or grievances will be acknowledged within 48 hours and resolved within 30 days as mandated under Indian IT Rules.

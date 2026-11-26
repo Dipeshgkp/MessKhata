@@ -154,12 +154,21 @@ export default function TermsOfServicePage() {
               <span>
                 By continuing to use MessKhata, you acknowledge and agree to these terms.
               </span>
-              <a
-                href="mailto:support@messkhata.in"
-                className="font-bold text-[#0F5132] hover:underline"
-              >
-                support@messkhata.in
-              </a>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/support"
+                  className="font-bold text-[#0F5132] hover:underline"
+                >
+                  Help &amp; Grievance Desk
+                </Link>
+                <span>•</span>
+                <a
+                  href="mailto:support@messkhata.in"
+                  className="font-bold text-[#0F5132] hover:underline"
+                >
+                  support@messkhata.in
+                </a>
+              </div>
             </section>
           </div>
         </Card>

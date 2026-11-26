@@ -539,6 +539,9 @@ export default function LandingPage() {
             <Link href="/terms" className="hover:text-[#101828]">
               Terms
             </Link>
+            <Link href="/support" className="hover:text-[#101828]">
+              Help &amp; Support
+            </Link>
             {process.env.NODE_ENV !== "production" && (
               <Link href="/design" className="hover:text-[#0F5132] font-semibold text-[#0F5132]">
                 Design System

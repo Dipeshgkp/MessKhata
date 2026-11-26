@@ -21,6 +21,7 @@ import {
   Sliders,
   Plus,
   Trash2,
+  HelpCircle,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -843,6 +844,24 @@ export default function OwnerSettingsPage() {
               {deletionStatus}
             </p>
           )}
+        </Card>
+
+        {/* 7. Dedicated Support & Grievance Link */}
+        <Card className="p-4 bg-white border-[#E4E7EC] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] shrink-0">
+              <HelpCircle className="w-4 h-4 text-[#0F5132]" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-[#101828] block">Need assistance with your mess setup?</span>
+              <span className="text-[11px] text-[#667085]">Contact the dedicated MessKhata owner support desk</span>
+            </div>
+          </div>
+          <Link href="/support">
+            <Button variant="secondary" size="sm" className="text-xs font-bold text-[#0F5132] border-[#A7F3D0]">
+              Help &amp; Support
+            </Button>
+          </Link>
         </Card>
       </main>
 
