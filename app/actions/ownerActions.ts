@@ -36,7 +36,9 @@ export async function approveMembershipAction(input: {
       approved_at: new Date().toISOString(),
     };
     if (customPlanId) updatePayload.plan_id = customPlanId;
-    if (defaultPortions) updatePayload.default_portions = defaultPortions;
+    if (defaultPortions && Object.keys(defaultPortions).length > 0) {
+      updatePayload.default_portions = defaultPortions;
+    }
 
     const { error: updateError } = await admin
       .from("memberships")
@@ -47,14 +49,153 @@ export async function approveMembershipAction(input: {
       console.warn("Membership approval update note:", updateError.message);
     }
 
-    // 2. Call SQL function to generate rolling 14-day expected meal entries
-    try {
-      await admin.rpc("generate_membership_meal_entries" as any, {
-        target_membership_id: membershipId,
-        days_ahead: 14,
-      });
-    } catch (rpcErr) {
-      console.warn("generate_membership_meal_entries RPC notice:", rpcErr);
+    // 2. Fetch full membership details to get preferences & mess_id
+    const { data: memberRec } = await admin
+      .from("memberships")
+      .select("id, mess_id, customer_id, default_portions")
+      .eq("id", membershipId)
+      .maybeSingle();
+
+    if (memberRec) {
+      const messId = memberRec.mess_id;
+      const studentDefaultPortions = (memberRec.default_portions || {}) as Record<string, string>;
+      const hasPortionPreferences = Object.keys(studentDefaultPortions).length > 0;
+
+      // Fetch active meal slots for this mess
+      const { data: slots } = await admin
+        .from("meal_slots")
+        .select("id, name, open_weekdays, sort_order")
+        .eq("mess_id", messId)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+
+      // Fetch portion types for this mess
+      const { data: portionTypes } = await admin
+        .from("portion_types")
+        .select("id, slot_id, name, price_paise, is_default, is_custom")
+        .eq("mess_id", messId);
+
+      // Fetch active pauses for this student
+      const { data: studentPauses } = await admin
+        .from("pauses")
+        .select("from_date, to_date")
+        .eq("membership_id", membershipId);
+
+      // Fetch holidays for this mess
+      const { data: messHolidays } = await admin
+        .from("holidays")
+        .select("date, slot_id")
+        .eq("mess_id", messId);
+
+      // Generate rolling 14-day expected or skipped meal entries
+      const entriesToUpsert: any[] = [];
+      const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+      for (let dayOffset = 0; dayOffset < 14; dayOffset++) {
+        const d = new Date(Date.now() + dayOffset * 24 * 60 * 60 * 1000);
+        const dateStr = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+        }).format(d);
+
+        const istDayFormatter = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Kolkata",
+          weekday: "short",
+        });
+        const dayName = istDayFormatter.format(d);
+        const weekday = weekdayNames.indexOf(dayName) !== -1 ? weekdayNames.indexOf(dayName) : d.getDay();
+
+        // Check if student has paused
+        const isPaused = (studentPauses || []).some(
+          (p: any) => dateStr >= p.from_date && dateStr <= p.to_date
+        );
+
+        for (const slot of (slots || [])) {
+          // Check if slot is open on this weekday
+          if (Array.isArray(slot.open_weekdays) && !slot.open_weekdays.includes(weekday)) {
+            continue;
+          }
+
+          // Check holiday
+          const isHoliday = (messHolidays || []).some(
+            (h: any) => h.date === dateStr && (!h.slot_id || h.slot_id === slot.id)
+          );
+          if (isHoliday) {
+            continue;
+          }
+
+          // Check if slot is included in student preferences
+          const slotKey = slot.id;
+          const slotNameKey = slot.name?.toLowerCase() || "";
+          const userChoice = studentDefaultPortions[slotKey] || studentDefaultPortions[slotNameKey];
+
+          const isSlotIncluded = hasPortionPreferences
+            ? Boolean(userChoice && userChoice !== "null" && userChoice !== "SKIP")
+            : true;
+
+          if (!isSlotIncluded) {
+            // EXCLUDED SLOT: Mark as skipped with ₹0 charge
+            entriesToUpsert.push({
+              mess_id: messId,
+              membership_id: membershipId,
+              date: dateStr,
+              slot_id: slot.id,
+              status: "skipped",
+              portion_type_id: null,
+              price_paise_snapshot: 0,
+              source: "system",
+              override_note: "Not included in student meal plan",
+            });
+          } else {
+            // INCLUDED SLOT:
+            const choiceStr = typeof userChoice === "string" ? userChoice.toUpperCase() : "FULL";
+            const slotPortions = (portionTypes || []).filter((pt: any) => pt.slot_id === slot.id);
+            let targetPortion = slotPortions.find(
+              (pt: any) => choiceStr === "HALF" ? pt.name.toLowerCase().includes("half") : pt.name.toLowerCase().includes("full")
+            );
+            if (!targetPortion) {
+              targetPortion = slotPortions.find((pt: any) => pt.is_default) || slotPortions[0];
+            }
+
+            const portionId = targetPortion?.id || null;
+            const pricePaise = targetPortion?.price_paise || (choiceStr === "HALF" ? 6000 : 8000);
+
+            entriesToUpsert.push({
+              mess_id: messId,
+              membership_id: membershipId,
+              date: dateStr,
+              slot_id: slot.id,
+              status: isPaused ? "skipped" : "expected",
+              portion_type_id: portionId,
+              price_paise_snapshot: pricePaise,
+              source: "system",
+              override_note: isPaused ? "Member vacation pause" : null,
+            });
+          }
+        }
+      }
+
+      // Upsert the meal entries
+      if (entriesToUpsert.length > 0) {
+        for (let i = 0; i < entriesToUpsert.length; i += 50) {
+          const batch = entriesToUpsert.slice(i, i + 50);
+          const { error: upsertErr } = await admin
+            .from("meal_entries")
+            .upsert(batch, { onConflict: "mess_id,membership_id,date,slot_id" });
+          if (upsertErr) {
+            console.warn("Meal entries upsert notice:", upsertErr.message);
+          }
+        }
+      }
+
+      // Send in-app notification to customer
+      if (memberRec.customer_id) {
+        await admin.from("notifications").insert({
+          user_id: memberRec.customer_id,
+          title: "Membership Approved! 🎉",
+          body: `Welcome to the mess! Your meal plan is active. Manage your meals on your Today dashboard.`,
+          type: "success",
+        });
+      }
     }
   } catch (err) {
     console.warn("approveMembershipAction exception:", err);

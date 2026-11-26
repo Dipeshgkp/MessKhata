@@ -139,6 +139,12 @@ function JoinMessContent() {
             if (plans[0]) {
               setSelectedPlanId(plans[0].id);
             }
+            // Initialize portion choices for every available slot to FULL
+            const initialChoices: Record<string, "HALF" | "FULL" | null> = {};
+            slots.forEach((s: any) => {
+              initialChoices[s.id] = "FULL";
+            });
+            setPortionChoices(initialChoices);
           }
         });
     }
@@ -155,13 +161,31 @@ function JoinMessContent() {
 
   // Join Form State
   const [selectedPlanId, setSelectedPlanId] = useState(mess?.plans?.[0]?.id || "");
-  const [portionChoices, setPortionChoices] = useState<Record<string, "HALF" | "FULL">>({
-    "slot-lunch": "FULL",
-    "slot-dinner": "FULL",
-  });
+  const [portionChoices, setPortionChoices] = useState<Record<string, "HALF" | "FULL" | null>>({});
   const [hostelNote, setHostelNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorNotice, setErrorNotice] = useState("");
+
+  const handleTogglePortion = (slotId: string, portion: "HALF" | "FULL") => {
+    setPortionChoices((prev) => {
+      const current = prev[slotId];
+      if (current === portion) {
+        // Tap-to-unselect: tapping already selected portion unselects/clears it
+        const next = { ...prev };
+        delete next[slotId];
+        return next;
+      }
+      return { ...prev, [slotId]: portion };
+    });
+  };
+
+  const handleSkipSlot = (slotId: string) => {
+    setPortionChoices((prev) => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+  };
 
   if (!mess) {
     return (
@@ -233,14 +257,34 @@ function JoinMessContent() {
   const handleSubmitJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorNotice("");
+
+    // Verify at least 1 slot is selected
+    const activeSlots = Object.entries(portionChoices).filter(([_, portion]) => Boolean(portion));
+    if (activeSlots.length === 0) {
+      setErrorNotice("Please select at least 1 meal slot to join.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
+      // Build filtered preferences: only included slots
+      const filteredPortions: Record<string, string> = {};
+      mess.slots.forEach((s: any) => {
+        const choice = portionChoices[s.id];
+        if (choice) {
+          filteredPortions[s.id] = choice;
+          if (s.name) {
+            filteredPortions[s.name.toLowerCase()] = choice;
+          }
+        }
+      });
+
       // Persist to Supabase
       const res = await submitJoinRequestAction({
         messId: mess.id,
         planId: selectedPlanId,
-        defaultPortions: portionChoices,
+        defaultPortions: filteredPortions,
         joinNote: hostelNote,
       });
 
@@ -487,59 +531,101 @@ function JoinMessContent() {
 
               {/* Default Portion per Slot */}
               <div className="pt-2 border-t border-[#F2F4F7] space-y-3">
-                <div>
-                  <h3 className="text-xs font-bold text-[#344054] uppercase tracking-wider">
-                    Default Portions Per Slot
-                  </h3>
-                  <p className="text-[11px] text-[#667085]">
-                    Your daily plate size. You can always change or skip before cutoff.
-                  </p>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-bold text-[#344054] uppercase tracking-wider">
+                      Select Meal Slots &amp; Portions
+                    </h3>
+                    <p className="text-[11px] text-[#667085]">
+                      Choose your daily meals. Tap an active portion again or click &quot;Skip Slot&quot; to exclude any meal.
+                    </p>
+                  </div>
                 </div>
 
-                {mess.slots.map((s: any) => (
-                  <div
-                    key={s.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
-                  >
-                    <div>
-                      <span className="text-xs font-bold text-[#101828] block">
-                        {s.name} Slot
-                      </span>
-                      <span className="text-[11px] text-[#667085]">{s.timing}</span>
-                    </div>
+                <div className="space-y-2">
+                  {mess.slots.map((s: any) => {
+                    const currentChoice = portionChoices[s.id];
+                    const isIncluded = Boolean(currentChoice);
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPortionChoices((prev) => ({ ...prev, [s.id]: "HALF" }))
-                        }
+                    return (
+                      <div
+                        key={s.id}
                         className={cn(
-                          "px-2.5 py-1 text-xs font-bold rounded-md border transition-all",
-                          portionChoices[s.id] === "HALF"
-                            ? "bg-[#0F5132] text-white border-[#0F5132]"
-                            : "bg-white text-[#475467] border-[#D0D5DD]"
+                          "flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border transition-all",
+                          isIncluded
+                            ? "border-[#E4E7EC] bg-[#F9FAFB]"
+                            : "border-[#E4E7EC] bg-white opacity-90"
                         )}
                       >
-                        Half {formatPaise(s.halfPricePaise)}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPortionChoices((prev) => ({ ...prev, [s.id]: "FULL" }))
-                        }
-                        className={cn(
-                          "px-2.5 py-1 text-xs font-bold rounded-md border transition-all",
-                          portionChoices[s.id] === "FULL"
-                            ? "bg-[#0F5132] text-white border-[#0F5132]"
-                            : "bg-white text-[#475467] border-[#D0D5DD]"
-                        )}
-                      >
-                        Full {formatPaise(s.fullPricePaise)}
-                      </button>
-                    </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-[#101828] block">
+                              {s.name} Slot
+                            </span>
+                            {!isIncluded ? (
+                              <Badge variant="neutral" size="sm" className="text-[10px] bg-[#F2F4F7] text-[#667085] font-semibold border border-[#D0D5DD]">
+                                Not Included
+                              </Badge>
+                            ) : (
+                              <span className="text-[10px] font-bold text-[#0F5132] bg-[#ECFDF3] px-1.5 py-0.5 rounded border border-[#A7F3D0]">
+                                {currentChoice === "HALF" ? "Half Diet" : "Full Diet"}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-[#667085]">{s.timing}</span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePortion(s.id, "HALF")}
+                            className={cn(
+                              "px-2.5 py-1 text-xs font-bold rounded-md border transition-all min-h-[36px] select-none",
+                              currentChoice === "HALF"
+                                ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                                : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]"
+                            )}
+                            title={currentChoice === "HALF" ? "Tap to unselect Half" : "Select Half"}
+                          >
+                            Half {formatPaise(s.halfPricePaise)}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePortion(s.id, "FULL")}
+                            className={cn(
+                              "px-2.5 py-1 text-xs font-bold rounded-md border transition-all min-h-[36px] select-none",
+                              currentChoice === "FULL"
+                                ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                                : "bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]"
+                            )}
+                            title={currentChoice === "FULL" ? "Tap to unselect Full" : "Select Full"}
+                          >
+                            Full {formatPaise(s.fullPricePaise)}
+                          </button>
+
+                          {isIncluded && (
+                            <button
+                              type="button"
+                              onClick={() => handleSkipSlot(s.id)}
+                              className="px-2 py-1 text-[11px] font-semibold rounded-md border border-[#D0D5DD] text-[#667085] hover:text-[#B42318] hover:border-[#FDA29B] bg-white transition-all select-none min-h-[36px]"
+                              title="Skip this slot from your meal plan"
+                            >
+                              Skip Slot
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Inline warning if all slots unselected */}
+                {Object.values(portionChoices).filter(Boolean).length === 0 && (
+                  <div className="p-3 bg-[#FEF3F2] border border-[#FECDCA] rounded-lg text-xs font-semibold text-[#B42318] flex items-center gap-2">
+                    <Info className="w-4 h-4 shrink-0 text-[#D92D20]" />
+                    <span>Please select at least 1 meal slot to join.</span>
                   </div>
-                ))}
+                )}
               </div>
 
               {/* Room / Hostel Note */}
@@ -559,6 +645,7 @@ function JoinMessContent() {
                 size="lg"
                 className="w-full"
                 isLoading={isSubmitting}
+                disabled={Object.values(portionChoices).filter(Boolean).length === 0 || isSubmitting}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
                 Submit Join Request

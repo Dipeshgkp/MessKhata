@@ -45,8 +45,8 @@ interface MemberRecord {
   status: MemberTab;
   planName: string;
   planId: string;
-  defaultLunchPortion: "HALF" | "FULL";
-  defaultDinnerPortion: "HALF" | "FULL";
+  defaultLunchPortion: "HALF" | "FULL" | "NONE";
+  defaultDinnerPortion: "HALF" | "FULL" | "NONE";
   note?: string;
   balancePaise: number; // positive = advance, negative = dues
   joinedAt: string;
@@ -74,23 +74,30 @@ export default function OwnerMembersPage() {
         .eq("mess_id", activeMessId)
         .then(({ data }) => {
           if (data && data.length > 0) {
-            const liveMembers: MemberRecord[] = (data as any[]).map((m) => ({
-              id: m.id,
-              name: m.profiles?.full_name || "Student Member",
-              phone: m.profiles?.phone || "",
-              status: m.status === "approved" ? "active" : m.status || "pending",
-              planName: m.plans?.name || "Pay As You Eat (Per Meal)",
-              planId: m.plan_id || "ppm",
-              defaultLunchPortion: m.default_portions?.lunch || "FULL",
-              defaultDinnerPortion: m.default_portions?.dinner || "FULL",
-              note: m.join_note || undefined,
-              balancePaise: 0,
-              joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              }),
-            }));
+            const liveMembers: MemberRecord[] = (data as any[]).map((m) => {
+              const def = m.default_portions || {};
+              const hasPrefs = Object.keys(def).length > 0;
+              const lunchPortion = def.lunch || (hasPrefs ? "NONE" : "FULL");
+              const dinnerPortion = def.dinner || (hasPrefs ? "NONE" : "FULL");
+
+              return {
+                id: m.id,
+                name: m.profiles?.full_name || "Student Member",
+                phone: m.profiles?.phone || "",
+                status: m.status === "approved" ? "active" : m.status || "pending",
+                planName: m.plans?.name || "Pay As You Eat (Per Meal)",
+                planId: m.plan_id || "ppm",
+                defaultLunchPortion: lunchPortion as any,
+                defaultDinnerPortion: dinnerPortion as any,
+                note: m.join_note || undefined,
+                balancePaise: 0,
+                joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                }),
+              };
+            });
             setMembers(liveMembers);
           } else {
             setMembers([]);
@@ -132,8 +139,8 @@ export default function OwnerMembersPage() {
   const handleOpenEditApprove = (member: MemberRecord) => {
     setEditMember(member);
     setAdjustedPlan(member.planId);
-    setAdjustedLunch(member.defaultLunchPortion);
-    setAdjustedDinner(member.defaultDinnerPortion);
+    setAdjustedLunch(member.defaultLunchPortion === "NONE" ? "FULL" : member.defaultLunchPortion);
+    setAdjustedDinner(member.defaultDinnerPortion === "NONE" ? "FULL" : member.defaultDinnerPortion);
     setIsEditModalOpen(true);
   };
 
@@ -442,7 +449,9 @@ export default function OwnerMembersPage() {
                     <div className="text-xs text-[#475467]">
                       Portions:{" "}
                       <span className="font-bold text-[#101828]">
-                        Lunch ({member.defaultLunchPortion}) • Dinner ({member.defaultDinnerPortion})
+                        {member.defaultLunchPortion !== "NONE" ? `Lunch (${member.defaultLunchPortion})` : "Lunch (Excluded)"}
+                        {" • "}
+                        {member.defaultDinnerPortion !== "NONE" ? `Dinner (${member.defaultDinnerPortion})` : "Dinner (Excluded)"}
                       </span>
                     </div>
 

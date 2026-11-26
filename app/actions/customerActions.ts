@@ -365,6 +365,16 @@ export async function submitJoinRequestAction(input: {
         if (firstPlan) validPlanId = firstPlan.id;
       }
 
+      // Clean defaultPortions to only include slots that have valid portion values (exclude unselected slots)
+      const cleanPortions: Record<string, string> = {};
+      if (defaultPortions) {
+        Object.entries(defaultPortions).forEach(([slotId, portion]) => {
+          if (portion && typeof portion === "string" && portion !== "null" && portion !== "SKIP") {
+            cleanPortions[slotId] = portion;
+          }
+        });
+      }
+
       const { data, error } = await admin
         .from("memberships")
         .upsert(
@@ -373,7 +383,7 @@ export async function submitJoinRequestAction(input: {
             customer_id: user.id,
             status: "pending",
             plan_id: validPlanId,
-            default_portions: defaultPortions || {},
+            default_portions: cleanPortions,
             join_note: joinNote || null,
             joined_at: new Date().toISOString(),
           },
