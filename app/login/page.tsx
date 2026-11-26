@@ -359,7 +359,7 @@ function LoginContent() {
                 <Input
                   label="Email Address"
                   type="email"
-                  placeholder="e.g. rahul@college.edu or owner@mess.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   leftIcon={<Mail className="w-4 h-4" />}
@@ -410,7 +410,7 @@ function LoginContent() {
                 <Input
                   label="Email Address"
                   type="email"
-                  placeholder="e.g. rahul@college.edu or owner@mess.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   leftIcon={<Mail className="w-4 h-4" />}

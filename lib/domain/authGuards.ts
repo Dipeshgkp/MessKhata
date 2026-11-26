@@ -58,6 +58,11 @@ export async function resolveCustomerMembership(
       .eq("id", user.id)
       .maybeSingle();
 
+    if (profileRow?.active_role === "owner") {
+      router.replace("/owner/kitchen");
+      return null;
+    }
+
     const profile = {
       fullName: profileRow?.full_name || user.email?.split("@")[0] || "Student",
       phone: profileRow?.phone || "",
@@ -127,6 +132,11 @@ export async function resolveOwnerMess(
       .select("full_name, phone, active_role")
       .eq("id", user.id)
       .maybeSingle();
+
+    if (profileRow?.active_role === "customer") {
+      router.replace("/customer/today");
+      return null;
+    }
 
     const profile = {
       fullName: profileRow?.full_name || user.email?.split("@")[0] || "Mess Owner",

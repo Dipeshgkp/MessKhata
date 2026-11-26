@@ -121,8 +121,19 @@ export default function CustomerAccountPage() {
     }
   };
 
-  const handleSignOut = () => {
-    router.push("/login");
+  const handleSignOut = async () => {
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch (e) {
+      console.warn("Sign out error:", e);
+    }
+    try {
+      localStorage.removeItem("messkhata_offline_skip_queue");
+      localStorage.removeItem("messkhata_active_owner_mess_id");
+      localStorage.removeItem("messkhata_last_pending");
+    } catch {}
+    window.location.href = "/login";
   };
 
   const activeMess = joinedMesses.find((m) => m.id === activeMessId) || joinedMesses[0];

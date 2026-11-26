@@ -24,6 +24,7 @@ interface CookSlipModalProps {
   cutoffTime: string;
   kpis: KitchenHeadcountKPIs;
   menuSummary?: string;
+  isCutoffPassed?: boolean;
 }
 
 export function CookSlipModal({
@@ -35,7 +36,8 @@ export function CookSlipModal({
   servingTime,
   cutoffTime,
   kpis,
-  menuSummary = "Shahi Paneer, Dal Makhani, 3 Phulkas, Jeera Rice, Gulab Jamun",
+  menuSummary = "",
+  isCutoffPassed = false,
 }: CookSlipModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -47,6 +49,7 @@ export function CookSlipModal({
     cutoffTime,
     kpis,
     menuSummary,
+    isCutoffPassed,
   });
 
   const handleCopyWhatsApp = () => {

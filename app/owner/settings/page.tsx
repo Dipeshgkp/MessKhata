@@ -25,6 +25,7 @@ import {
   Trash2,
   HelpCircle,
   Compass,
+  LogOut,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -275,13 +276,13 @@ export default function OwnerSettingsPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <Link href="/owner/holidays">
               <Button
                 variant="secondary"
                 size="sm"
                 leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
-                className="text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 sm:h-9"
+                className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
               >
                 Holidays
               </Button>
@@ -291,9 +292,9 @@ export default function OwnerSettingsPage() {
               size="sm"
               onClick={() => setIsQrModalOpen(true)}
               leftIcon={<QrCode className="w-3.5 h-3.5" />}
-              className="text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 sm:h-9"
+              className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
             >
-              QR Standee
+              Standee
             </Button>
           </div>
         </div>
@@ -977,6 +978,29 @@ export default function OwnerSettingsPage() {
               Help &amp; Support
             </Button>
           </Link>
+        </Card>
+
+        {/* 8. Owner Sign Out */}
+        <Card className="p-4 bg-white border-[#FECDCA] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+              <LogOut className="w-4 h-4 text-rose-600" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-[#101828] block">Sign Out of MessKhata</span>
+              <span className="text-[11px] text-[#667085]">Securely exit your owner session on this device</span>
+            </div>
+          </div>
+          <form action="/auth/signout" method="post">
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              className="text-xs font-bold text-[#B42318] hover:bg-[#FEF3F2] border border-[#FECDCA]"
+            >
+              Sign Out
+            </Button>
+          </form>
         </Card>
       </main>
 

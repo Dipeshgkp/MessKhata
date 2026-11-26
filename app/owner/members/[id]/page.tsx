@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, notFound } from "next/navigation";
 import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   ArrowLeft,
@@ -49,9 +49,10 @@ function MemberDetailContent() {
   const router = useRouter();
   const memberId = (params?.id as string) || "";
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
+  const [isNotFound, setIsNotFound] = useState(false);
 
   // Member Detail Data
-  const [name, setName] = useState("Member");
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<"active" | "paused" | "former">("active");
   const [planName, setPlanName] = useState("Standard Plan");
@@ -66,28 +67,36 @@ function MemberDetailContent() {
       if (!ctx) return;
       setOwnerCtx(ctx);
 
-      if (!memberId) return;
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!memberId || !uuidRegex.test(memberId)) {
+        setIsNotFound(true);
+        return;
+      }
 
       const { data } = await supabase
         .from("memberships")
-        .select("id, status, plan_id, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
+        .select("id, mess_id, status, plan_id, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
         .eq("id", memberId)
+        .eq("mess_id", ctx.activeMess.id)
         .maybeSingle();
 
-      if (data) {
-        const m = data as any;
-        if (m.profiles?.full_name) setName(m.profiles.full_name);
-        if (m.profiles?.phone) setPhone(m.profiles.phone);
-        if (m.status) setStatus(m.status === "approved" ? "active" : m.status);
-        if (m.plans?.name) setPlanName(m.plans.name);
-        if (m.join_note) setNote(m.join_note);
-        if (m.joined_at) {
-          setJoinedAt(new Date(m.joined_at).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }));
-        }
+      if (!data) {
+        setIsNotFound(true);
+        return;
+      }
+
+      const m = data as any;
+      if (m.profiles?.full_name) setName(m.profiles.full_name);
+      if (m.profiles?.phone) setPhone(m.profiles.phone);
+      if (m.status) setStatus(m.status === "approved" ? "active" : m.status);
+      if (m.plans?.name) setPlanName(m.plans.name);
+      if (m.join_note) setNote(m.join_note);
+      if (m.joined_at) {
+        setJoinedAt(new Date(m.joined_at).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }));
       }
 
       // Fetch meal history
@@ -192,6 +201,10 @@ function MemberDetailContent() {
       reason: `Removed by owner from member profile`,
     });
   };
+
+  if (isNotFound) {
+    notFound();
+  }
 
   return (
     <AppShell

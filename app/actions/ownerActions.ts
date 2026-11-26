@@ -113,7 +113,7 @@ export async function recordKitchenOverrideAction(input: {
 
 const WalkInSchema = z.object({
   messId: z.string().optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: z.string().optional(),
   slotId: z.string().optional(),
   guestName: z.string().min(1),
   portion: z.enum(["HALF", "FULL"]),
@@ -239,7 +239,7 @@ export async function recordWalkInMealAction(input: {
 
     await admin.from("meal_entries").insert({
       mess_id: targetMessId,
-      date: date || todayIST,
+      date: (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) ? date : todayIST,
       slot_id: targetSlotId,
       status: "eaten",
       price_paise_snapshot: pricePaise,
@@ -294,7 +294,7 @@ export async function recordPaymentAction(input: {
       membership_id: targetMembershipId,
       type: "payment",
       amount_paise: amountPaise,
-      date: date || todayIST,
+      date: (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) ? date : todayIST,
       method: method,
       note: note || `Payment received via ${method.toUpperCase()}`,
     });

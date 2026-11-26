@@ -56,7 +56,7 @@ function JoinMessContent() {
     if (targetIdentifier) {
       supabase
         .from("messes")
-        .select("id, name, slug, join_code, address, area_landmark, diet_type")
+        .select("id, name, slug, join_code, address, area_landmark, diet_type, is_verified")
         .or(`slug.eq.${targetIdentifier},join_code.eq.${targetIdentifier.toUpperCase()}`)
         .maybeSingle()
         .then(async ({ data: m }) => {
@@ -93,6 +93,7 @@ function JoinMessContent() {
               slug: messData.slug,
               joinCode: messData.join_code,
               address: messData.address,
+              isVerified: messData.is_verified === true,
               phone: "Shared upon approval",
               openDaysText: "Open all 7 days (Mon - Sun)",
               slots: [
@@ -209,14 +210,6 @@ function JoinMessContent() {
   const handleSubmitJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorNotice("");
-
-    // Duplicate check
-    const existingMembership = localStorage.getItem(`messkhata_membership_${mess.id}`);
-    if (existingMembership === "pending" || existingMembership === "approved") {
-      router.push("/customer/pending");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -283,9 +276,11 @@ function JoinMessContent() {
         <Card elevated className="p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <Badge variant="emerald" size="sm" dot className="mb-1.5">
-                Verified Indian Mess
-              </Badge>
+              {mess.isVerified && (
+                <Badge variant="emerald" size="sm" dot className="mb-1.5">
+                  Verified Indian Mess
+                </Badge>
+              )}
               <h1 className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">
                 {mess.name}
               </h1>
@@ -379,7 +374,7 @@ function JoinMessContent() {
                   <Input
                     label="Email Address"
                     type="email"
-                    placeholder="e.g. rahul@college.edu"
+                    placeholder="you@example.com"
                     value={inlineEmail}
                     onChange={(e) => setInlineEmail(e.target.value)}
                     leftIcon={<Mail className="w-4 h-4" />}
@@ -481,7 +476,7 @@ function JoinMessContent() {
                 {mess.slots.map((s: any) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
+                    className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
                   >
                     <div>
                       <span className="text-xs font-bold text-[#101828] block">

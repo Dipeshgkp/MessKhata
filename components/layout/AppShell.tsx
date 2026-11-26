@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Building2,
   SlidersHorizontal,
+  LogOut,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { NotificationDrawer } from "@/components/layout/NotificationDrawer";
@@ -104,31 +105,30 @@ export function AppShell({
   const navItems = role === "customer" ? CUSTOMER_NAV : OWNER_NAV;
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col md:flex-row antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col md:flex-row antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* ========================================================= */}
-      {/* DESKTOP SIDEBAR (>= 768px): Fixed 240px Left Navigation   */}
+      {/* DESKTOP PERMANENT LEFT SIDEBAR (>= 768px)                 */}
       {/* ========================================================= */}
-      <aside className="hidden md:flex flex-col w-60 border-r border-[#E4E7EC] bg-white h-screen sticky top-0 shrink-0 z-30 select-none">
-        {/* Brand Header */}
-        <div className="h-16 px-5 border-b border-[#F2F4F7] flex items-center justify-between">
-          <Link href="/" className="hover:opacity-90 transition-opacity">
-            <MessKhataLogo size="sm" withBadge />
+      <aside className="hidden md:flex flex-col w-64 border-r border-[#E4E7EC] bg-white shrink-0 sticky top-0 h-screen select-none">
+        {/* Logo & Header */}
+        <div className="p-4 border-b border-[#F2F4F7] flex items-center justify-between">
+          <Link href="/" className="hover:opacity-90">
+            <MessKhataLogo size="md" withBadge />
           </Link>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="relative p-2 rounded-lg text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828] transition-colors"
-            title="Notifications"
-            aria-label="View notifications"
+            className="p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
+            aria-label="Notifications"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B42318] ring-2 ring-white" />
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#B45309]" />
             )}
           </button>
         </div>
 
-        {/* Mess Selector & Switcher */}
-        <div className="p-3 border-b border-[#F2F4F7]">
+        {/* Current Active Mess Context Card */}
+        <div className="p-3 border-b border-[#F2F4F7] bg-[#FAFAFA]/50">
           <div
             onClick={() => {
               if (role === "customer") {
@@ -137,16 +137,16 @@ export function AppShell({
                 router.push("/owner/settings");
               }
             }}
-            className="p-2.5 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] hover:bg-[#F2F4F7] cursor-pointer transition-colors"
-            title={role === "customer" ? "Manage Joined Messes in Account" : "Manage Mess Configuration in Settings"}
+            className="p-2.5 rounded-lg border border-[#E4E7EC] bg-white cursor-pointer hover:border-[#0F5132]/40 transition-all shadow-2xs"
+            title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
           >
-            <div className="flex items-center justify-between text-xs text-[#667085] mb-1 font-medium">
-              <span className="flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-[#0F5132]" />
-                Active Mess
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider flex items-center gap-1">
+                <Building2 className="w-3 h-3 text-[#0F5132]" />
+                {role === "customer" ? "Active Mess" : "Managed Mess"}
               </span>
-              <span className="font-numeric font-semibold text-[#0F5132]">
-                {messCode}
+              <span className="text-[10px] font-numeric font-medium text-[#0F5132]">
+                Code: {messCode}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -196,8 +196,8 @@ export function AppShell({
           })}
         </nav>
 
-        {/* User Profile Footer */}
-        <div className="p-3 border-t border-[#F2F4F7] bg-[#FAFAFA]/80">
+        {/* User Profile Footer & Sign Out */}
+        <div className="p-3 border-t border-[#F2F4F7] bg-[#FAFAFA]/80 space-y-2">
           <div className="flex items-center justify-between px-2 py-1.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-xs font-bold text-[#0F5132] shrink-0">
@@ -208,7 +208,7 @@ export function AppShell({
                   {userName}
                 </p>
                 <p className="text-[11px] text-[#667085] truncate capitalize">
-                  {role} Account
+                  {role === "customer" ? "Student Account" : "Owner Account"}
                 </p>
               </div>
             </div>
@@ -219,18 +219,28 @@ export function AppShell({
               {role === "customer" ? "Student" : "Owner"}
             </Badge>
           </div>
+
+          <form action="/auth/signout" method="post" className="w-full">
+            <button
+              type="submit"
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all"
+            >
+              <LogOut className="w-3.5 h-3.5 text-rose-600" />
+              <span>Sign Out</span>
+            </button>
+          </form>
         </div>
       </aside>
 
       {/* ========================================================= */}
       {/* MOBILE STICKY TOP BAR (< 768px)                           */}
       {/* ========================================================= */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-4 h-14 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Link href="/" className="hover:opacity-90">
+          <Link href="/" className="hover:opacity-90 shrink-0">
             <MessKhataLogo size="sm" withBadge />
           </Link>
-          <div className="h-4 w-[1px] bg-[#E4E7EC] mx-1" />
+          <div className="h-4 w-[1px] bg-[#E4E7EC] mx-0.5 sm:mx-1 shrink-0" />
           <div
             onClick={() => {
               if (role === "customer") {
@@ -242,7 +252,7 @@ export function AppShell({
             className="min-w-0 flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
             title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
           >
-            <p className="text-xs font-bold text-[#101828] truncate max-w-[115px] leading-snug">
+            <p className="text-xs font-bold text-[#101828] truncate max-w-[95px] sm:max-w-[120px] leading-snug">
               {messName}
             </p>
             <p className="text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
@@ -256,13 +266,13 @@ export function AppShell({
             variant={role === "customer" ? "emerald" : "amber"}
             size="sm"
             dot
-            className="text-[10px] px-2 py-0.5"
+            className="text-[10px] px-1.5 sm:px-2 py-0.5 shrink-0"
           >
             {role === "customer" ? "Student" : "Owner"}
           </Badge>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
+            className="p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
             aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />
@@ -289,10 +299,13 @@ export function AppShell({
 
       {/* ========================================================= */}
       {/* MOBILE FIXED BOTTOM NAVIGATION BAR (< 768px)              */}
-      {/* 48px touch targets, safe-area padding                     */}
+      {/* Dynamic columns: 5 for owner, 4 for student               */}
       {/* ========================================================= */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E4E7EC] safe-bottom shadow-lg">
-        <div className="grid grid-cols-4 h-16 items-center px-1">
+        <div className={cn(
+          "grid h-16 items-center px-1",
+          role === "owner" ? "grid-cols-5" : "grid-cols-4"
+        )}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -313,7 +326,7 @@ export function AppShell({
                 <div className="relative">
                   <Icon
                     className={cn(
-                      "w-5 h-5 transition-transform",
+                      "w-4 h-4 sm:w-5 sm:h-5 transition-transform",
                       isActive ? "scale-110 text-[#0F5132]" : "text-[#667085]"
                     )}
                   />
@@ -323,7 +336,7 @@ export function AppShell({
                 </div>
                 <span
                   className={cn(
-                    "text-[11px] mt-1 font-medium leading-none",
+                    "text-[10px] mt-1 font-medium leading-none truncate px-0.5",
                     isActive ? "font-bold text-[#0F5132]" : "text-[#667085]"
                   )}
                 >

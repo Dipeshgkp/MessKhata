@@ -48,7 +48,7 @@ export interface SetupPortion {
 const STEPS = [
   { id: 1, title: "Basics", subtitle: "Name, address & QR standee", icon: Building2 },
   { id: 2, title: "Schedule", subtitle: "Meal slots & 7-day timings", icon: CalendarDays },
-  { id: 3, title: "Portions & Rates", subtitle: "Half/Full prices in paise", icon: IndianRupee },
+  { id: 3, title: "Portions & Rates", subtitle: "Half and Full plate pricing", icon: IndianRupee },
   { id: 4, title: "Billing Plans", subtitle: "Pay-per-meal or monthly flat", icon: Layers },
   { id: 5, title: "Rules & Cutoffs", subtitle: "Skip cutoff, pause & UPI ID", icon: Clock },
 ];

@@ -339,7 +339,13 @@ export default function OwnerMenuManagerPage() {
   const dinnerCustomOptions = availableCustomPortions.filter((p) => p.slotName === "Dinner");
 
   return (
-    <AppShell role="owner" activeTab="menu">
+    <AppShell
+      role="owner"
+      activeTab="menu"
+      messName={ownerCtx?.activeMess.name}
+      messCode={ownerCtx?.activeMess.joinCode}
+      userName={ownerCtx?.profile.fullName}
+    >
       <div className="space-y-5 pb-24 max-w-5xl mx-auto w-full">
         {successAlert && (
           <Alert variant="success" onDismiss={() => setSuccessAlert("")}>

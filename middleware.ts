@@ -56,6 +56,31 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Strict role isolation for authenticated sessions
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("active_role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const activeRole = profile?.active_role;
+
+    // Student accounts cannot access any /owner/* routes
+    if (pathname.startsWith("/owner") && activeRole === "customer") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/customer/today";
+      return NextResponse.redirect(url);
+    }
+
+    // Owner accounts cannot access any /customer/* routes
+    if (pathname.startsWith("/customer") && activeRole === "owner") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/owner/kitchen";
+      return NextResponse.redirect(url);
+    }
+  }
+
   return supabaseResponse;
 }
 

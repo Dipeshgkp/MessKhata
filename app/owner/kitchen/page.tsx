@@ -60,6 +60,7 @@ function KitchenDashboardContent() {
   // Date & Slot state
   const [selectedDate, setSelectedDate] = useState("Today");
   const [selectedSlot, setSelectedSlot] = useState<"Morning" | "Lunch" | "Dinner">("Dinner");
+  const [menuSummary, setMenuSummary] = useState<string>("");
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
@@ -72,9 +73,10 @@ function KitchenDashboardContent() {
       setOwnerCtx(ctx);
       const activeMessId = ctx.activeMess.id;
 
-      // Supabase Realtime channel subscription for meal_entries
+      // Supabase Realtime channel subscription for meal_entries (unique per mount to avoid post-subscribe attach error)
+      const channelName = `realtime-kitchen-${activeMessId}-${Date.now()}`;
       channel = supabase
-        .channel(`realtime-kitchen-${activeMessId}`)
+        .channel(channelName)
         .on(
           "postgres_changes",
           {
@@ -142,6 +144,21 @@ function KitchenDashboardContent() {
           setMeals(liveMeals);
         } else {
           setMeals([]);
+        }
+
+        // Fetch published menu for cook slip
+        const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        const { data: menuData } = await supabase
+          .from("menus")
+          .select("items, meal_slots!inner(name)")
+          .eq("mess_id", activeMessId)
+          .eq("date", todayIST);
+
+        if (menuData && menuData.length > 0) {
+          const match = (menuData as any[]).find((m) => m.meal_slots?.name?.toLowerCase() === selectedSlot.toLowerCase());
+          if (match && match.items && match.items.length > 0) {
+            setMenuSummary(match.items.join(", "));
+          }
         }
       } catch (err) {
         console.warn("Failed to fetch live kitchen attendance:", err);
@@ -262,9 +279,10 @@ function KitchenDashboardContent() {
     setMeals((prev) => [newGuest, ...prev]);
 
     // Persist to Supabase
+    const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     await recordWalkInMealAction({
       messId: ownerCtx?.activeMess.id,
-      date: selectedDate,
+      date: todayIST,
       guestName: guest.name,
       portion: guest.portion === "HALF" ? "HALF" : "FULL",
       pricePaise: guest.pricePaise,
@@ -560,7 +578,7 @@ function KitchenDashboardContent() {
         <div className="space-y-2.5">
           {filteredMeals.length === 0 ? (
             <Card className="p-8 text-center text-xs text-[#667085]">
-              No members found matching &quot;{searchQuery}&quot;.
+              {searchQuery.trim() ? `No members found matching "${searchQuery}".` : "No members scheduled for this slot."}
             </Card>
           ) : (
             filteredMeals.map((member) => {
@@ -739,6 +757,8 @@ function KitchenDashboardContent() {
         servingTime={selectedSlot === "Dinner" ? "07:30 - 09:30 PM" : "12:30 - 02:30 PM"}
         cutoffTime={cutoffStatus.formattedCutoffTime}
         kpis={kpis}
+        menuSummary={menuSummary}
+        isCutoffPassed={cutoffStatus.isPassed}
       />
 
       <WalkInModal

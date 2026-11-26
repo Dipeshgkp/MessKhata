@@ -65,7 +65,7 @@ export default function CustomerPendingPage() {
           .order("joined_at", { ascending: false })
           .limit(1)
           .maybeSingle()
-          .then(({ data: mem }) => {
+          .then(async ({ data: mem }) => {
             if (mem) {
               const m = mem as any;
               setPendingMembershipId(m.id);
@@ -75,6 +75,20 @@ export default function CustomerPendingPage() {
                 messPhone: m.messes?.phone || prev.messPhone,
                 note: m.join_note || prev.note,
               }));
+            } else {
+              // Check if user was already approved
+              const { data: approved } = await supabase
+                .from("memberships")
+                .select("id")
+                .eq("customer_id", user.id)
+                .eq("status", "approved")
+                .limit(1);
+
+              if (approved && approved.length > 0) {
+                router.replace("/customer/today");
+              } else {
+                router.replace("/join");
+              }
             }
           });
       }
@@ -138,9 +152,9 @@ export default function CustomerPendingPage() {
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-[#E4E7EC]">
-              <span className="text-[#667085]">Default Diet</span>
+              <span className="text-[#667085]">Requested Plan</span>
               <span className="font-bold text-[#101828]">
-                Lunch (Full) • Dinner (Full)
+                {membershipData.planName || "Pay As You Eat"}
               </span>
             </div>
             {membershipData.note && (

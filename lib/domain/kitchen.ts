@@ -106,6 +106,7 @@ export function formatWhatsAppCookSlip(params: {
   cutoffTime: string;
   kpis: KitchenHeadcountKPIs;
   menuSummary?: string;
+  isCutoffPassed?: boolean;
 }): string {
   const {
     messName,
@@ -115,11 +116,16 @@ export function formatWhatsAppCookSlip(params: {
     cutoffTime,
     kpis,
     menuSummary,
+    isCutoffPassed = false,
   } = params;
 
   const customLines = Object.entries(kpis.customBreakdown || {}).map(
     ([optionName, count]) => `- ${optionName}: ${count}`
   );
+
+  const statusText = isCutoffPassed
+    ? "Status: LOCKED (Cutoff passed in Asia/Kolkata)"
+    : "Status: LIVE HEADCOUNT (Pre-Cutoff in Asia/Kolkata)";
 
   const lines = [
     `*${messName.toUpperCase()} - KITCHEN COOK SLIP*`,
@@ -133,8 +139,8 @@ export function formatWhatsAppCookSlip(params: {
     kpis.specialCount > 0 ? `- Special Feast Plates: ${kpis.specialCount}` : null,
     `- Skipped (Do Not Cook): ${kpis.skippedPlates}`,
     `----------------------------------------`,
-    menuSummary ? `Menu: ${menuSummary}\n----------------------------------------` : null,
-    `Status: LOCKED (Cutoff passed in Asia/Kolkata)`,
+    `Menu: ${menuSummary || "Not published yet for this slot"}\n----------------------------------------`,
+    statusText,
     `Generated via MessKhata`,
   ].filter(Boolean);
 

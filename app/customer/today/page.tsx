@@ -177,6 +177,7 @@ function CustomerTodayContent() {
 
   // Live query to fetch live meal entries and enabled custom portions for the selected day/menu
   useEffect(() => {
+    if (!activeMembershipId) return;
     const supabase = createClient();
     async function loadDayData() {
       try {
@@ -297,46 +298,7 @@ function CustomerTodayContent() {
   }, [selectedDate, activeMembershipId]);
 
   // Meals for Today
-  const [meals, setMeals] = useState([
-    {
-      id: "entry-lunch",
-      slotName: "Lunch",
-      timing: "12:30 PM - 02:30 PM",
-      cutoffTime24h: "10:30",
-      status: "eaten" as "expected" | "skipped" | "eaten",
-      portion: "FULL" as "HALF" | "FULL" | "CUSTOM",
-      customPortionId: undefined as string | undefined,
-      customPortionName: undefined as string | undefined,
-      customPricePaise: undefined as number | undefined,
-      halfPricePaise: 6000,
-      fullPricePaise: 8000,
-      menuItems: [] as string[],
-      isSpecial: false,
-      specialLabel: "",
-      specialPricePaise: 0,
-      specialOptedIn: false,
-      enabledCustomOptions: [] as Array<{ id: string; name: string; pricePaise: number }>,
-    },
-    {
-      id: "entry-dinner",
-      slotName: "Dinner",
-      timing: "07:30 PM - 09:30 PM",
-      cutoffTime24h: "19:30",
-      status: "expected" as "expected" | "skipped" | "eaten",
-      portion: "FULL" as "HALF" | "FULL" | "CUSTOM",
-      customPortionId: undefined as string | undefined,
-      customPortionName: undefined as string | undefined,
-      customPricePaise: undefined as number | undefined,
-      halfPricePaise: 6000,
-      fullPricePaise: 8000,
-      menuItems: [] as string[],
-      isSpecial: false,
-      specialLabel: "",
-      specialPricePaise: 0,
-      specialOptedIn: false,
-      enabledCustomOptions: [] as Array<{ id: string; name: string; pricePaise: number }>,
-    },
-  ]);
+  const [meals, setMeals] = useState<any[]>([]);
 
   // Skip Confirmation Drawer State
   const [skipTargetMeal, setSkipTargetMeal] = useState<(typeof meals)[0] | null>(null);
@@ -664,7 +626,16 @@ function CustomerTodayContent() {
 
         {/* 3. MEAL CARDS (Morning / Lunch / Dinner) */}
         <div className="space-y-4">
-          {meals.map((meal) => {
+          {!activeMembershipId ? (
+            <div className="p-8 text-center text-xs text-[#667085] bg-white rounded-xl border border-[#E4E7EC]">
+              Loading your mess schedule...
+            </div>
+          ) : meals.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[#667085] bg-white rounded-xl border border-[#E4E7EC]">
+              No meals scheduled for this date.
+            </div>
+          ) : (
+            meals.map((meal) => {
             const cutoff = getMealCutoffStatus(
               meal.cutoffTime24h,
               isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")
@@ -783,7 +754,7 @@ function CustomerTodayContent() {
                     <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block mb-1">
                       Today&apos;s Dishes
                     </span>
-                    {meal.menuItems.map((dish, i) => (
+                    {meal.menuItems.map((dish: string, i: number) => (
                       <p key={i} className="font-medium">
                         • {dish}
                       </p>
@@ -858,7 +829,7 @@ function CustomerTodayContent() {
                                 handlePortionSelect(meal.id, "FULL");
                                 return;
                               }
-                              const opt = meal.enabledCustomOptions?.find((o) => o.id === selectedId);
+                              const opt = meal.enabledCustomOptions?.find((o: any) => o.id === selectedId);
                               if (opt) {
                                 handleCustomPortionSelect(meal.id, opt);
                               }
@@ -876,7 +847,7 @@ function CustomerTodayContent() {
                                 ? `Selected: ${meal.customPortionName} (${formatPaise(meal.customPricePaise || 0)})`
                                 : "Choose a special option..."}
                             </option>
-                            {meal.enabledCustomOptions.map((opt) => (
+                            {meal.enabledCustomOptions.map((opt: any) => (
                               <option key={opt.id} value={opt.id}>
                                 {opt.name} — {formatPaise(opt.pricePaise)}
                               </option>
@@ -927,7 +898,7 @@ function CustomerTodayContent() {
                 </div>
               </Card>
             );
-          })}
+          }))}
         </div>
 
         {/* Multi-Day Skip & Pause Drawer Trigger */}
