@@ -39,6 +39,7 @@ export async function middleware(request: NextRequest) {
 
   // Protected route patterns
   const isProtectedRoute =
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/owner") ||
     pathname.startsWith("/customer") ||
     pathname.startsWith("/onboarding");
@@ -60,6 +61,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/admin/:path*",
     "/owner/:path*",
     "/customer/:path*",
     "/onboarding/:path*",
