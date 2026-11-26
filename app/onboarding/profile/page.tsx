@@ -57,11 +57,13 @@ function ProfileOnboardingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
+  const isRoleExplicit = roleParam === "student" || roleParam === "owner" || roleParam === "customer";
   const initialRole: "owner" | "customer" = roleParam === "owner" ? "owner" : "customer";
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [activeRole, setActiveRole] = useState<"owner" | "customer">(initialRole);
+  const [isChangingRole, setIsChangingRole] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -231,75 +233,153 @@ function ProfileOnboardingContent() {
                 )}
               </div>
 
-              {/* Role Selection Cards */}
-              <div>
-                <label className="text-xs font-semibold text-[#344054] block mb-2">
-                  How will you use MessKhata?
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Option: Student / Customer */}
+              {/* Role Selection or Compact Confirmation Pill */}
+              {isRoleExplicit && !isChangingRole ? (
+                <div>
+                  <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                    Account Role
+                  </label>
                   <div
-                    onClick={() => setActiveRole("customer")}
                     className={cn(
-                      "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
-                      activeRole === "customer"
-                        ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
-                        : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
-                    )}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#0F5132]">
-                          <UtensilsCrossed className="w-4 h-4" />
-                        </div>
-                        {activeRole === "customer" && (
-                          <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
-                        )}
-                      </div>
-                      <h3 className="text-sm font-bold text-[#101828]">
-                        I eat at a mess
-                      </h3>
-                      <p className="text-[11px] text-[#475467] mt-1 leading-snug">
-                        Student or working professional. Mark skips before cutoff &amp; track passbook.
-                      </p>
-                    </div>
-                    <Badge variant="neutral" size="sm" className="mt-3 w-fit">
-                      Student / Diner
-                    </Badge>
-                  </div>
-
-                  {/* Option: Mess Owner */}
-                  <div
-                    onClick={() => setActiveRole("owner")}
-                    className={cn(
-                      "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
+                      "p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors",
                       activeRole === "owner"
-                        ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
-                        : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
+                        ? "bg-[#FEF6EE] border-[#FECDCA]"
+                        : "bg-[#ECFDF3] border-[#A7F3D0]"
                     )}
                   >
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#B45309]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={cn(
+                          "w-8 h-8 rounded-lg bg-white border flex items-center justify-center shrink-0",
+                          activeRole === "owner"
+                            ? "border-[#FECDCA] text-[#B45309]"
+                            : "border-[#A7F3D0] text-[#0F5132]"
+                        )}
+                      >
+                        {activeRole === "owner" ? (
                           <ChefHat className="w-4 h-4" />
-                        </div>
-                        {activeRole === "owner" && (
-                          <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+                        ) : (
+                          <UtensilsCrossed className="w-4 h-4" />
                         )}
                       </div>
-                      <h3 className="text-sm font-bold text-[#101828]">
-                        I run a mess
-                      </h3>
-                      <p className="text-[11px] text-[#475467] mt-1 leading-snug">
-                        Mess owner or manager. Get live kitchen headcounts, collect UPI dues, manage menu.
-                      </p>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#101828] truncate">
+                            {activeRole === "owner"
+                              ? "Setting up as: Mess Owner"
+                              : "Setting up as: Student / Diner"}
+                          </span>
+                          <Badge
+                            variant={activeRole === "owner" ? "amber" : "neutral"}
+                            size="sm"
+                            className="text-[10px] px-1.5 py-0 h-4 shrink-0"
+                          >
+                            {activeRole === "owner" ? "Owner" : "Student"}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-[#475467] truncate mt-0.5">
+                          {activeRole === "owner"
+                            ? "Managing kitchen headcounts, QR payments & menus"
+                            : "Ordering meals, skipping before cutoff & khata"}
+                        </p>
+                      </div>
                     </div>
-                    <Badge variant="amber" size="sm" className="mt-3 w-fit">
-                      Mess Owner
-                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => setIsChangingRole(true)}
+                      className="text-xs font-semibold text-[#0F5132] hover:text-[#0B3D26] underline shrink-0 select-none ml-1"
+                    >
+                      Change role
+                    </button>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-semibold text-[#344054] block">
+                      How will you use MessKhata?
+                    </label>
+                    {isRoleExplicit && (
+                      <button
+                        type="button"
+                        onClick={() => setIsChangingRole(false)}
+                        className="text-xs text-[#667085] hover:text-[#101828] underline"
+                      >
+                        Keep selection
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Option: Student / Customer */}
+                    <div
+                      onClick={() => {
+                        setActiveRole("customer");
+                        if (isRoleExplicit) setIsChangingRole(false);
+                      }}
+                      className={cn(
+                        "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
+                        activeRole === "customer"
+                          ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
+                          : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
+                      )}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#0F5132]">
+                            <UtensilsCrossed className="w-4 h-4" />
+                          </div>
+                          {activeRole === "customer" && (
+                            <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+                          )}
+                        </div>
+                        <h3 className="text-sm font-bold text-[#101828]">
+                          I eat at a mess
+                        </h3>
+                        <p className="text-[11px] text-[#475467] mt-1 leading-snug">
+                          Student or working professional. Mark skips before cutoff &amp; track passbook.
+                        </p>
+                      </div>
+                      <Badge variant="neutral" size="sm" className="mt-3 w-fit">
+                        Student / Diner
+                      </Badge>
+                    </div>
+
+                    {/* Option: Mess Owner */}
+                    <div
+                      onClick={() => {
+                        setActiveRole("owner");
+                        if (isRoleExplicit) setIsChangingRole(false);
+                      }}
+                      className={cn(
+                        "p-4 rounded-xl border text-left cursor-pointer transition-all relative flex flex-col justify-between",
+                        activeRole === "owner"
+                          ? "border-[#0F5132] bg-[#ECFDF3] shadow-xs ring-2 ring-[#0F5132]"
+                          : "border-[#D0D5DD] bg-white hover:border-[#98A2B3]"
+                      )}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-[#E4E7EC] flex items-center justify-center text-[#B45309]">
+                            <ChefHat className="w-4 h-4" />
+                          </div>
+                          {activeRole === "owner" && (
+                            <CheckCircle2 className="w-5 h-5 text-[#0F5132]" />
+                          )}
+                        </div>
+                        <h3 className="text-sm font-bold text-[#101828]">
+                          I run a mess
+                        </h3>
+                        <p className="text-[11px] text-[#475467] mt-1 leading-snug">
+                          Mess owner or manager. Get live kitchen headcounts, collect UPI dues, manage menu.
+                        </p>
+                      </div>
+                      <Badge variant="amber" size="sm" className="mt-3 w-fit">
+                        Mess Owner
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Submit CTA */}
               <Button

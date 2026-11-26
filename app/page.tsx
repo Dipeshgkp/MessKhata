@@ -138,9 +138,14 @@ export default function LandingPage() {
       {/* STICKY TOP NAVBAR                                         */}
       {/* ========================================================= */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="hover:opacity-95 transition-opacity">
-            <MessKhataLogo size="md" withBadge />
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
+          <Link href="/" className="hover:opacity-95 transition-opacity shrink-0">
+            <span className="sm:hidden">
+              <MessKhataLogo size="sm" withBadge={false} />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <MessKhataLogo size="md" withBadge />
+            </span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#475467]">
@@ -161,7 +166,7 @@ export default function LandingPage() {
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {process.env.NODE_ENV !== "production" && (
               <Link href="/design" className="hidden lg:inline-flex">
                 <Button variant="ghost" size="sm" className="text-xs px-2 text-[#0F5132]">
@@ -170,48 +175,27 @@ export default function LandingPage() {
               </Link>
             )}
 
-            {/* Mobile Single Sign-In Button (Zero header wrapping on 360px) */}
-            <Link href="/login" className="sm:hidden">
+            {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
+            <Link href="/login">
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
-                leftIcon={<LogIn className="w-3.5 h-3.5 text-[#0F5132]" />}
-                className="whitespace-nowrap text-xs px-2.5 py-1.5"
+                className="text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2 sm:px-3 h-8 sm:h-9"
               >
                 Sign In
               </Button>
             </Link>
 
-            {/* Desktop Dual Login & Register Actions */}
-            <div className="hidden sm:flex items-center gap-2">
-              <Link href="/login?role=student">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5"
-                >
-                  Student Login
-                </Button>
-              </Link>
-              <Link href="/login?role=owner">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<LogIn className="w-3.5 h-3.5 text-[#0F5132]" />}
-                  className="whitespace-nowrap text-xs px-2.5"
-                >
-                  Owner Login
-                </Button>
-              </Link>
+            {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
+            <Link href="/login?role=owner">
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => setIsOwnerRegisterOpen(true)}
-                className="text-xs whitespace-nowrap"
+                className="text-xs font-bold px-2.5 sm:px-3.5 h-8 sm:h-9 whitespace-nowrap"
               >
                 Register Mess
               </Button>
-            </div>
+            </Link>
           </div>
         </div>
       </header>
