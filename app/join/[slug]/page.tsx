@@ -56,8 +56,9 @@ function JoinMessContent() {
     if (targetIdentifier) {
       supabase
         .from("messes")
-        .select("id, name, slug, join_code, address, area_landmark, diet_type, is_verified")
+        .select("id, name, slug, join_code, address, area_landmark, diet_type, is_verified, is_published")
         .or(`slug.eq.${targetIdentifier},join_code.eq.${targetIdentifier.toUpperCase()}`)
+        .eq("is_published", true)
         .maybeSingle()
         .then(async ({ data: m }) => {
           const messData = m as any;

@@ -69,6 +69,8 @@ export default function OwnerSettingsPage() {
   const [walkInMode, setWalkInMode] = useState(true);
   const [allowPause, setAllowPause] = useState(true);
   const [isPublic, setIsPublic] = useState(false);
+  const [isPublished, setIsPublished] = useState(true);
+  const [isDeletionScheduled, setIsDeletionScheduled] = useState(false);
   const [areaLandmark, setAreaLandmark] = useState("");
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
@@ -86,7 +88,7 @@ export default function OwnerSettingsPage() {
       setActiveMessId(resolvedId);
       supabase
         .from("messes")
-        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause, is_public, area_landmark, diet_type")
+        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause, is_public, area_landmark, diet_type, is_published, notes")
         .eq("id", resolvedId)
         .single()
         .then(({ data }) => {
@@ -101,6 +103,8 @@ export default function OwnerSettingsPage() {
             if (typeof m.walk_in_mode === "boolean") setWalkInMode(m.walk_in_mode);
             if (typeof m.allow_pause === "boolean") setAllowPause(m.allow_pause);
             if (typeof m.is_public === "boolean") setIsPublic(m.is_public);
+            if (typeof m.is_published === "boolean") setIsPublished(m.is_published);
+            if (m.notes && m.notes.includes("DELETION_ARCHIVE_REQUESTED")) setIsDeletionScheduled(true);
             if (m.area_landmark) setAreaLandmark(m.area_landmark);
             if (m.diet_type === "pure_veg" || m.diet_type === "veg_nonveg") setDietType(m.diet_type);
           }
@@ -363,9 +367,19 @@ export default function OwnerSettingsPage() {
                 </p>
               </div>
             </div>
-            <Badge variant="emerald" dot size="sm">
-              Published &amp; Active
-            </Badge>
+            {isDeletionScheduled ? (
+              <Badge variant="danger" dot size="sm">
+                Deletion Scheduled (Archived)
+              </Badge>
+            ) : isPublished ? (
+              <Badge variant="emerald" dot size="sm">
+                Published &amp; Active
+              </Badge>
+            ) : (
+              <Badge variant="amber" dot size="sm">
+                Unpublished (Private)
+              </Badge>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -109,15 +109,24 @@ function KitchenDashboardContent() {
         .subscribe();
 
       try {
+        const todayDateStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        const targetDateStr = selectedDate === "Tomorrow"
+          ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000))
+          : todayDateStr;
+
         const { data } = await supabase
           .from("meal_entries")
-          .select("id, status, price_paise_snapshot, override_note, membership_id, memberships(status, customer_id, profiles:customer_id(full_name, phone))")
+          .select("id, date, status, price_paise_snapshot, override_note, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
-          .limit(50);
+          .eq("date", targetDateStr)
+          .limit(100);
 
         if (data && data.length > 0) {
           const liveMeals: KitchenMealRecord[] = (data as any[])
             .filter((entry) => {
+              if (entry.meal_slots?.name && entry.meal_slots.name.toLowerCase() !== selectedSlot.toLowerCase()) {
+                return false;
+              }
               if (!entry.membership_id) return true;
               const memStatus = entry.memberships?.status;
               return memStatus !== "pending" && memStatus !== "left";
@@ -147,18 +156,21 @@ function KitchenDashboardContent() {
         }
 
         // Fetch published menu for cook slip
-        const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
         const { data: menuData } = await supabase
           .from("menus")
           .select("items, meal_slots!inner(name)")
           .eq("mess_id", activeMessId)
-          .eq("date", todayIST);
+          .eq("date", targetDateStr);
 
         if (menuData && menuData.length > 0) {
           const match = (menuData as any[]).find((m) => m.meal_slots?.name?.toLowerCase() === selectedSlot.toLowerCase());
           if (match && match.items && match.items.length > 0) {
             setMenuSummary(match.items.join(", "));
+          } else {
+            setMenuSummary("");
           }
+        } else {
+          setMenuSummary("");
         }
       } catch (err) {
         console.warn("Failed to fetch live kitchen attendance:", err);
@@ -170,7 +182,7 @@ function KitchenDashboardContent() {
         supabase.removeChannel(channel);
       }
     };
-  }, [router]);
+  }, [router, selectedDate, selectedSlot]);
 
   const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "19:30";
   const cutoffStatus = getMealCutoffStatus(

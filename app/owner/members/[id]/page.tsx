@@ -407,10 +407,20 @@ function MemberDetailContent() {
                     {m.paiseCharged > 0 ? formatPaise(m.paiseCharged) : "₹0 (Skipped)"}
                   </span>
                   <Badge
-                    variant={m.status === "eaten" ? "emerald" : "danger"}
+                    variant={
+                      m.status === "eaten"
+                        ? "emerald"
+                        : m.status === "skipped"
+                        ? "danger"
+                        : "blue"
+                    }
                     size="sm"
                   >
-                    {m.status === "eaten" ? "Eaten" : "Skipped Before Cutoff"}
+                    {m.status === "eaten"
+                      ? "Eaten"
+                      : m.status === "skipped"
+                      ? "Skipped Before Cutoff"
+                      : "Expected"}
                   </Badge>
                 </div>
               </div>
