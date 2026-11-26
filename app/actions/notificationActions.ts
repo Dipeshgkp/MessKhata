@@ -17,7 +17,7 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "notif-1",
     title: "Special Dinner Tonight",
-    message: "Annapurna Kitchen has added Wednesday Chicken Feast (₹120) / Shahi Paneer. Opt in before 5:30 PM.",
+    message: "Kitchen has added special feast options for tonight. Opt in before cutoff time.",
     type: "menu",
     isRead: false,
     createdAt: "Today at 04:00 PM",
@@ -33,7 +33,7 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "notif-3",
     title: "Payment Acknowledged",
-    message: "Ramesh Patil recorded payment of ₹1,000 via UPI. Passbook balance updated.",
+    message: "Owner recorded payment of ₹1,000 via UPI. Passbook balance updated.",
     type: "payment",
     isRead: true,
     createdAt: "22 Nov 2026",
@@ -77,7 +77,7 @@ export async function fetchNotificationsAction(): Promise<ActionResponse<Notific
 
   return {
     success: true,
-    message: "Sample notifications loaded",
+    message: "Notifications loaded",
     data: DEFAULT_NOTIFICATIONS,
   };
 }

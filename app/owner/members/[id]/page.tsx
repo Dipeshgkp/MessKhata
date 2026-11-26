@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useParams, useRouter } from "next/navigation";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   ArrowLeft,
   Phone,
@@ -46,95 +47,88 @@ interface MealHistoryItem {
 function MemberDetailContent() {
   const params = useParams();
   const router = useRouter();
-  const memberId = (params?.id as string) || "mem-rahul";
+  const memberId = (params?.id as string) || "";
+  const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
 
-  // Mock Member Detail Data
-  const [name, setName] = useState("Rahul Sharma");
-  const [phone, setPhone] = useState("+91 98765 43210");
+  // Member Detail Data
+  const [name, setName] = useState("Member");
+  const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<"active" | "paused" | "former">("active");
-  const [planName, setPlanName] = useState("Pay As You Eat (Per Meal)");
-  const [balancePaise, setBalancePaise] = useState(200000); // ₹2,000 Advance
-  const [note, setNote] = useState("Room 304, MIT Boys Campus, Pune");
-  const [joinedAt, setJoinedAt] = useState("15 Oct 2026");
+  const [planName, setPlanName] = useState("Standard Plan");
+  const [balancePaise, setBalancePaise] = useState(0);
+  const [note, setNote] = useState("");
+  const [joinedAt, setJoinedAt] = useState("");
+  const [mealHistory, setMealHistory] = useState<MealHistoryItem[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("memberships")
-      .select("id, status, plan_id, join_note, created_at, plans(name), profiles:customer_id(full_name, phone)")
-      .eq("id", memberId.startsWith("mem-") ? "a4000000-0000-0000-0000-000000000001" : memberId)
-      .single()
-      .then(({ data }) => {
-        if (data) {
-          const m = data as any;
-          if (m.profiles?.full_name) setName(m.profiles.full_name);
-          if (m.profiles?.phone) setPhone(m.profiles.phone);
-          if (m.status) setStatus(m.status === "approved" ? "active" : m.status);
-          if (m.plans?.name) setPlanName(m.plans.name);
-          if (m.join_note) setNote(m.join_note);
-        }
-      });
-  }, [memberId]);
+    resolveOwnerMess(supabase, router).then(async (ctx) => {
+      if (!ctx) return;
+      setOwnerCtx(ctx);
 
-  // Recent 7-14 Days Meal History
-  const [mealHistory, setMealHistory] = useState<MealHistoryItem[]>([
-    {
-      id: "m-1",
-      date: "2026-11-25",
-      slotName: "Dinner",
-      portion: "Full Diet",
-      status: "eaten",
-      paiseCharged: 8000,
-    },
-    {
-      id: "m-2",
-      date: "2026-11-25",
-      slotName: "Lunch",
-      portion: "Full Diet",
-      status: "eaten",
-      paiseCharged: 8000,
-    },
-    {
-      id: "m-3",
-      date: "2026-11-24",
-      slotName: "Dinner",
-      portion: "Full Diet",
-      status: "skipped",
-      paiseCharged: 0,
-    },
-    {
-      id: "m-4",
-      date: "2026-11-24",
-      slotName: "Lunch",
-      portion: "Full Diet",
-      status: "eaten",
-      paiseCharged: 8000,
-    },
-    {
-      id: "m-5",
-      date: "2026-11-23",
-      slotName: "Dinner",
-      portion: "Full Diet",
-      status: "eaten",
-      paiseCharged: 8000,
-    },
-    {
-      id: "m-6",
-      date: "2026-11-23",
-      slotName: "Lunch",
-      portion: "Full Diet",
-      status: "skipped",
-      paiseCharged: 0,
-    },
-    {
-      id: "m-7",
-      date: "2026-11-22",
-      slotName: "Dinner (Special)",
-      portion: "Chicken Thali",
-      status: "eaten",
-      paiseCharged: 12000,
-    },
-  ]);
+      if (!memberId) return;
+
+      const { data } = await supabase
+        .from("memberships")
+        .select("id, status, plan_id, join_note, created_at, plans(name), profiles:customer_id(full_name, phone)")
+        .eq("id", memberId)
+        .maybeSingle();
+
+      if (data) {
+        const m = data as any;
+        if (m.profiles?.full_name) setName(m.profiles.full_name);
+        if (m.profiles?.phone) setPhone(m.profiles.phone);
+        if (m.status) setStatus(m.status === "approved" ? "active" : m.status);
+        if (m.plans?.name) setPlanName(m.plans.name);
+        if (m.join_note) setNote(m.join_note);
+        if (m.created_at) {
+          setJoinedAt(new Date(m.created_at).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }));
+        }
+      }
+
+      // Fetch meal history
+      const { data: entries } = await supabase
+        .from("meal_entries")
+        .select("id, date, status, price_paise_snapshot, meal_slots(name), portion_types(name)")
+        .eq("membership_id", memberId)
+        .order("date", { ascending: false })
+        .limit(14);
+
+      if (entries && entries.length > 0) {
+        setMealHistory(
+          (entries as any[]).map((e) => ({
+            id: e.id,
+            date: e.date,
+            slotName: e.meal_slots?.name || "Meal",
+            portion: e.portion_types?.name || "Standard",
+            status: e.status || "expected",
+            paiseCharged: e.status === "skipped" ? 0 : e.price_paise_snapshot || 8000,
+          }))
+        );
+      } else {
+        setMealHistory([]);
+      }
+
+      // Fetch ledger balance
+      const { data: ledger } = await supabase
+        .from("ledger_entries")
+        .select("type, amount_paise")
+        .eq("membership_id", memberId);
+
+      if (ledger) {
+        let bal = 0;
+        for (const row of (ledger as any[])) {
+          if (row.type === "payment" || row.type === "credit") bal += row.amount_paise || 0;
+          else if (row.type === "charge") bal -= row.amount_paise || 0;
+        }
+        setBalancePaise(bal);
+      }
+    });
+  }, [memberId, router]);
 
   // Modal States
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -151,10 +145,7 @@ function MemberDetailContent() {
   const [paymentAmountRupees, setPaymentAmountRupees] = useState("1000");
   const [paymentMethod, setPaymentMethod] = useState("upi");
 
-  const effectiveMembershipId =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)
-      ? memberId
-      : "a4000000-0000-0000-0000-000000000001";
+  const effectiveMembershipId = memberId;
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +194,13 @@ function MemberDetailContent() {
   };
 
   return (
-    <AppShell role="owner" activeTab="members">
+    <AppShell
+      role="owner"
+      activeTab="members"
+      messName={ownerCtx?.activeMess.name}
+      messCode={ownerCtx?.activeMess.joinCode}
+      userName={ownerCtx?.profile.fullName}
+    >
       <div className="space-y-5 pb-16 max-w-4xl mx-auto w-full">
         {/* Navigation Breadcrumb / WhatsApp Header */}
         <div className="flex items-center justify-between gap-3">

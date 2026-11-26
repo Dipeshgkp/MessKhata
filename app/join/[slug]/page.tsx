@@ -32,118 +32,12 @@ import { createClient } from "@/lib/supabase/client";
 import { submitJoinRequestAction } from "@/app/actions/customerActions";
 
 // Mock Verified Mess Data matching Seed
-const MESS_DATABASE: Record<
-  string,
-  {
-    id: string;
-    name: string;
-    slug: string;
-    joinCode: string;
-    address: string;
-    phone: string;
-    openDaysText: string;
-    slots: {
-      id: string;
-      name: string;
-      timing: string;
-      halfPricePaise: number;
-      fullPricePaise: number;
-    }[];
-    plans: {
-      id: string;
-      type: "pay_per_meal" | "monthly" | "weekly";
-      name: string;
-      priceText: string;
-      desc: string;
-      badge?: string;
-    }[];
-  }
-> = {
-  "annapurna-tiffin": {
-    id: "a1111111-1111-1111-1111-111111111111",
-    name: "Annapurna Tiffin & Mess",
-    slug: "annapurna-tiffin",
-    joinCode: "ANNAP1",
-    address: "Lane 4, Near MIT World Peace University, Kothrud, Pune",
-    phone: "+91 98220 12345",
-    openDaysText: "Open all 7 days (Mon - Sun)",
-    slots: [
-      {
-        id: "slot-lunch",
-        name: "Lunch",
-        timing: "12:30 PM - 02:30 PM",
-        halfPricePaise: 6000,
-        fullPricePaise: 8000,
-      },
-      {
-        id: "slot-dinner",
-        name: "Dinner",
-        timing: "07:30 PM - 09:30 PM",
-        halfPricePaise: 6000,
-        fullPricePaise: 8000,
-      },
-    ],
-    plans: [
-      {
-        id: "plan-ppm",
-        type: "pay_per_meal",
-        name: "Pay As You Eat (Per Meal)",
-        priceText: "₹60 Half / ₹80 Full",
-        desc: "₹0 debited when you skip before cutoff. Best for students eating outside occasionally.",
-        badge: "Most Popular",
-      },
-      {
-        id: "plan-monthly",
-        type: "monthly",
-        name: "Monthly Flat Package",
-        priceText: "₹2,800 / month",
-        desc: "Includes skip credit up to 6 skips/month (₹40 credited back per skip).",
-      },
-    ],
-  },
-  "shiv-shakti-bhojanalay": {
-    id: "b1111111-1111-1111-1111-111111111111",
-    name: "Shiv Shakti Bhojanalay",
-    slug: "shiv-shakti-bhojanalay",
-    joinCode: "SHIV09",
-    address: "Plot 42, Opposite Allen Samyak, Landmark City, Kunhari, Kota",
-    phone: "+91 94140 54321",
-    openDaysText: "Monday to Saturday (Sunday Closed)",
-    slots: [
-      {
-        id: "slot-lunch",
-        name: "Lunch",
-        timing: "11:30 AM - 02:00 PM",
-        halfPricePaise: 5000,
-        fullPricePaise: 7000,
-      },
-      {
-        id: "slot-dinner",
-        name: "Dinner",
-        timing: "07:00 PM - 09:30 PM",
-        halfPricePaise: 5000,
-        fullPricePaise: 7000,
-      },
-    ],
-    plans: [
-      {
-        id: "plan-monthly-kota",
-        type: "monthly",
-        name: "Monthly Full Package",
-        priceText: "₹2,800 / month",
-        desc: "Fixed monthly subscription with skip refund credit. Sunday kitchen closed.",
-        badge: "Recommended",
-      },
-    ],
-  },
-};
-
 function JoinMessContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Resolve slug from param or code query (?code=ANNAP1)
+  // Resolve slug from param or code query (?code=XXXX)
   const slugParam = (params?.slug as string) || "";
   const codeParam = searchParams.get("code")?.toUpperCase() || "";
 
@@ -207,14 +101,7 @@ function JoinMessContent() {
     }
   }, [slugParam, codeParam, supabase]);
 
-  let mess = MESS_DATABASE[slugParam] || liveMess;
-  if (!mess && codeParam) {
-    if (codeParam === "SHIV09") mess = MESS_DATABASE["shiv-shakti-bhojanalay"];
-    else if (codeParam === "ANNAP1") mess = MESS_DATABASE["annapurna-tiffin"];
-  }
-  if (!mess && !slugParam && !codeParam) {
-    mess = MESS_DATABASE["annapurna-tiffin"];
-  }
+  const mess = liveMess;
 
   // User Auth State
   const [isSignedIn, setIsSignedIn] = useState(false);
@@ -324,7 +211,7 @@ function JoinMessContent() {
       console.warn("Join submission notice:", err);
     }
 
-    // Store pending membership locally for demo state persistence
+    // Store pending membership locally for client state persistence
     localStorage.setItem(`messkhata_membership_${mess.id}`, "pending");
     localStorage.setItem(
       "messkhata_last_pending",
@@ -402,7 +289,7 @@ function JoinMessContent() {
               Meal Slots &amp; Pricing
             </h3>
             <div className="space-y-2">
-              {mess.slots.map((s) => (
+              {mess.slots.map((s: any) => (
                 <div
                   key={s.id}
                   className="p-3 rounded-lg border border-[#E4E7EC] bg-white flex items-center justify-between text-xs"
@@ -473,21 +360,6 @@ function JoinMessContent() {
                   <Button variant="primary" size="md" className="w-full">
                     Send 6-Digit Login Code
                   </Button>
-                  {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
-                    <div className="text-center pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInlineEmail("rahul.demo@mitpune.edu");
-                          setOtpSent(true);
-                          setInlineOtp("123456");
-                        }}
-                        className="text-xs text-[#0F5132] font-semibold hover:underline"
-                      >
-                        Quick fill Demo Student Email
-                      </button>
-                    </div>
-                  )}
                 </form>
               </div>
             ) : (
@@ -524,7 +396,7 @@ function JoinMessContent() {
 
               {/* Plans Radio Cards */}
               <div className="space-y-2.5">
-                {mess.plans.map((p) => {
+                {mess.plans.map((p: any) => {
                   const isSelected = selectedPlanId === p.id;
                   return (
                     <div
@@ -578,7 +450,7 @@ function JoinMessContent() {
                   </p>
                 </div>
 
-                {mess.slots.map((s) => (
+                {mess.slots.map((s: any) => (
                   <div
                     key={s.id}
                     className="flex items-center justify-between p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"

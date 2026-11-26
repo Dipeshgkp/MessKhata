@@ -200,7 +200,7 @@ function ProfileOnboardingContent() {
               {/* Full Name */}
               <Input
                 label="Full Name"
-                placeholder="e.g. Rahul Sharma or Ramesh Patil"
+                placeholder="e.g. Aarav Sharma or Rajesh Patel"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 leftIcon={<User className="w-4 h-4" />}

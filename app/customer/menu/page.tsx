@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveCustomerMembership } from "@/lib/domain/authGuards";
 import {
   UtensilsCrossed,
   Sparkles,
@@ -15,7 +17,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { getWeekdayNameIST } from "@/lib/domain/date";
+import { getWeekdayNameIST, getTodayIST, addDaysToDateStr } from "@/lib/domain/date";
 import { cn } from "@/lib/utils";
 
 interface DayMenuPlan {
@@ -32,14 +34,21 @@ interface DayMenuPlan {
   };
 }
 
+const DEFAULT_PLAN: DayMenuPlan = {
+  dayName: "Today",
+  dateStr: "Today",
+  lunch: { items: ["Dal", "Roti", "Rice", "Sabzi"] },
+  dinner: { items: ["Dal", "Roti", "Rice", "Sabzi"] },
+};
+
 function generateDynamicWeeklyMenu(): DayMenuPlan[] {
-  const baseDate = new Date("2026-11-26T00:00:00+05:30");
+  const todayIST = getTodayIST();
   const plans: DayMenuPlan[] = [];
 
   const sampleMeals = [
     { lunch: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Cucumber Salad"], dinner: ["Aloo Gobhi Adraki", "Moong Dal", "3 Phulkas", "Jeera Rice", "Semolina Kheer"], special: undefined },
     { lunch: ["Rajma Masala (Punjabi)", "Boondi Raita", "3 Rotis", "Steamed Basmati Rice"], dinner: ["Baingan Bharta (Desi Style)", "Toor Dal", "3 Phulkas", "Rice", "Papad"], special: undefined },
-    { lunch: ["Mix Veg Curry", "Dal Fry", "3 Butter Rotis", "Jeera Rice", "Green Salad"], dinner: ["Kolhapuri Chicken Curry / Shahi Paneer", "Dal Makhani", "3 Butter Phulkas", "Biryani Rice", "Gulab Jamun"], special: "Thursday Special Feast (₹120)" },
+    { lunch: ["Mix Veg Curry", "Dal Fry", "3 Butter Rotis", "Jeera Rice", "Green Salad"], dinner: ["Special Paneer Masala / Seasonal Curry", "Dal Makhani", "3 Butter Phulkas", "Biryani Rice", "Gulab Jamun"], special: "Thursday Special Feast (₹120)" },
     { lunch: ["Chole Bhature / 3 Rotis", "Pulao Rice", "Pickle & Onion", "Masala Buttermilk"], dinner: ["Lauki Kofta Curry", "Panchratna Dal", "3 Phulkas", "Steamed Rice"], special: undefined },
     { lunch: ["Matar Mushroom / Soya Chaap", "Dal Tadka", "3 Butter Rotis", "Rice"], dinner: ["Sev Tamatar (Kathiyawadi)", "Kadhi Pakoda", "Khichdi & 3 Rotis"], special: undefined },
     { lunch: ["Kadhai Paneer", "Yellow Dal", "3 Phulkas", "Jeera Rice", "Boondi Raita"], dinner: ["Pav Bhaji (Butter Toasted) / Dal Khichdi", "Gulab Jamun"], special: undefined },
@@ -47,10 +56,14 @@ function generateDynamicWeeklyMenu(): DayMenuPlan[] {
   ];
 
   for (let offset = -2; offset <= 4; offset++) {
-    const cur = new Date(baseDate.getTime() + offset * 86400000);
-    const isoDate = cur.toISOString().split("T")[0];
+    const isoDate = addDaysToDateStr(todayIST, offset);
     const dayName = getWeekdayNameIST(isoDate, "long");
-    const dateFormatted = cur.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+    const d = new Date(`${isoDate}T12:00:00+05:30`);
+    const dateFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(d);
     const isToday = offset === 0;
     const mealIdx = ((offset + 2) % sampleMeals.length + sampleMeals.length) % sampleMeals.length;
     const sample = sampleMeals[mealIdx];
@@ -68,45 +81,72 @@ function generateDynamicWeeklyMenu(): DayMenuPlan[] {
 }
 
 export default function CustomerMenuPage() {
-  const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>(generateDynamicWeeklyMenu);
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0F5132]" />
+        </div>
+      }
+    >
+      <CustomerMenuContent />
+    </Suspense>
+  );
+}
+
+function CustomerMenuContent() {
+  const router = useRouter();
+  const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>([]);
   const [selectedDayIndex, setSelectedDayIndex] = useState(2); // Today (offset 0)
+  const [activeMessName, setActiveMessName] = useState("");
+  const [activeMessCode, setActiveMessCode] = useState("");
+  const [activeUserName, setActiveUserName] = useState("");
 
   useEffect(() => {
+    setMenuPlans(generateDynamicWeeklyMenu());
     const supabase = createClient();
-    supabase
-      .from("menus")
-      .select("date, items, is_special, special_label, meal_slots(name)")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          setMenuPlans((prev) =>
-            prev.map((day) => {
-              const matching = (data as any[]).filter((m) => m.date.includes(day.dateStr.split(" ")[0]));
-              if (matching.length > 0) {
-                const lunchRow = matching.find((m) => m.meal_slots?.name === "Lunch");
-                const dinnerRow = matching.find((m) => m.meal_slots?.name === "Dinner");
-                return {
-                  ...day,
-                  lunch: lunchRow ? { items: lunchRow.items, special: lunchRow.special_label } : day.lunch,
-                  dinner: dinnerRow ? { items: dinnerRow.items, special: dinnerRow.special_label } : day.dinner,
-                };
-              }
-              return day;
-            })
-          );
-        }
-      });
-  }, []);
+    resolveCustomerMembership(supabase, router).then(async (authCtx) => {
+      if (!authCtx) return;
 
-  const currentPlan = menuPlans[selectedDayIndex] || menuPlans[0];
+      setActiveMessName(authCtx.activeMembership.messName);
+      setActiveMessCode(authCtx.activeMembership.messCode);
+      setActiveUserName(authCtx.profile.fullName);
+
+      const messId = authCtx.activeMembership.messId;
+      const { data } = await supabase
+        .from("menus")
+        .select("date, items, is_special, special_label, meal_slots(name)")
+        .eq("mess_id", messId);
+
+      if (data && data.length > 0) {
+        setMenuPlans((prev) =>
+          prev.map((day) => {
+            const matching = (data as any[]).filter((m) => m.date.includes(day.dateStr.split(" ")[0]));
+            if (matching.length > 0) {
+              const lunchRow = matching.find((m) => m.meal_slots?.name === "Lunch");
+              const dinnerRow = matching.find((m) => m.meal_slots?.name === "Dinner");
+              return {
+                ...day,
+                lunch: lunchRow ? { items: lunchRow.items, special: lunchRow.special_label } : day.lunch,
+                dinner: dinnerRow ? { items: dinnerRow.items, special: dinnerRow.special_label } : day.dinner,
+              };
+            }
+            return day;
+          })
+        );
+      }
+    });
+  }, [router]);
+
+  const currentPlan = menuPlans[selectedDayIndex] || menuPlans[0] || DEFAULT_PLAN;
 
   return (
     <AppShell
       role="customer"
       activeTab="menu"
-      messName="Annapurna Tiffin & Mess"
-      messCode="ANNAP1"
-      userName="Rahul Sharma"
+      messName={activeMessName}
+      messCode={activeMessCode}
+      userName={activeUserName}
     >
       <div className="space-y-4 max-w-lg mx-auto w-full">
         {/* Header */}

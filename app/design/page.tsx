@@ -46,7 +46,7 @@ export default function DesignShowcasePage() {
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [buttonLoading, setButtonLoading] = useState(false);
-  const [demoInputVal, setDemoInputVal] = useState("ANNAP1");
+  const [demoInputVal, setDemoInputVal] = useState("DEMO01");
   const [activeAppShellTab, setActiveAppShellTab] = useState("today");
 
   return (
@@ -385,7 +385,7 @@ export default function DesignShowcasePage() {
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 title="Confirm Meal Skip"
-                description="Skipping dinner for tonight (Annapurna Tiffin Service)"
+                description="Skipping dinner for tonight (Campus Tiffin Service)"
               >
                 <div className="space-y-4">
                   <div className="p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#B45309]">
@@ -500,7 +500,7 @@ export default function DesignShowcasePage() {
               <EmptyState
                 icon={<Users className="w-6 h-6" />}
                 title="No Registered Members Yet"
-                description="Share your unique mess code ANNAP1 with hostel students to start building your khata."
+                description="Share your unique mess code DEMO01 with hostel students to start building your khata."
                 actionLabel="Copy Mess Join Link"
                 onAction={() => alert("Link copied")}
               />
@@ -523,9 +523,9 @@ export default function DesignShowcasePage() {
                 role="customer"
                 activeTab={activeAppShellTab}
                 onTabChange={setActiveAppShellTab}
-                messName="Annapurna Tiffin Service"
-                messCode="ANNAP1"
-                userName="Rahul Sharma"
+                messName="Campus Tiffin Service"
+                messCode="DEMO01"
+                userName="Design Tester"
               >
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
@@ -540,7 +540,7 @@ export default function DesignShowcasePage() {
                         {activeAppShellTab === "dues" && "Monthly Dues Collection"}
                       </h2>
                       <p className="text-xs text-[#475467]">
-                        Active Mess: Annapurna Tiffin (Kothrud, Pune)
+                        Active Mess: Campus Tiffin (Kothrud, Pune)
                       </p>
                     </div>
                     <Badge variant="emerald" dot>

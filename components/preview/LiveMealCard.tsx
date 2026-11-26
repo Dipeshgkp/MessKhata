@@ -65,7 +65,7 @@ export function LiveMealCard() {
             <span className="text-xs text-white/90 font-medium">Today</span>
           </div>
           <h3 className="text-lg sm:text-xl font-bold tracking-tight">
-            Annapurna Tiffin
+            Campus Tiffin
           </h3>
         </div>
         <div className="text-right">

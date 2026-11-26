@@ -39,7 +39,9 @@ export function QrStandeeModal({
   const [copied, setCopied] = React.useState(false);
   const printRef = useRef<HTMLDivElement>(null);
 
-  const joinUrl = `https://messkhata.in/join/${slug || "annapurna-tiffin"}`;
+  const joinUrl = typeof window !== "undefined"
+    ? `${window.location.origin}/join/${slug || (joinCode ? `?code=${joinCode}` : "")}`
+    : `https://messkhata.in/join/${slug || (joinCode ? `?code=${joinCode}` : "")}`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(joinUrl);
@@ -154,7 +156,7 @@ export function QrStandeeModal({
               Or Enter 6-Char Mess Code
             </span>
             <span className="text-2xl font-black font-numeric text-[#0F5132] tracking-widest mt-0.5 block">
-              {joinCode || "ANNAP1"}
+              {joinCode || "------"}
             </span>
           </div>
 

@@ -63,7 +63,7 @@ const DEFAULT_CHECKLIST: ChecklistItem[] = [
 ];
 
 export function OwnerSetupChecklist({
-  messName = "Annapurna Tiffin Service",
+  messName = "My Mess",
 }: {
   messName?: string;
 }) {

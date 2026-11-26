@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveCustomerMembership } from "@/lib/domain/authGuards";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -39,77 +41,12 @@ interface CustomerPassbookData {
   ledger: LedgerItem[];
 }
 
-const SEED_CUSTOMER_PASSBOOK: CustomerPassbookData = {
-  messName: "Annapurna Mess",
-  upiId: "annapurna@okaxis",
-  upiQrUrl: "/icons/icon-512.png",
-  planName: "Pay-Per-Meal (₹60 Half / ₹80 Full)",
-  cyclePeriod: "November 2026",
-  ledger: [
-    {
-      id: "tx-7",
-      membershipId: "mem-self",
-      type: "charge",
-      amountPaise: 8000,
-      date: "2026-11-26",
-      note: "Lunch • Full Meal (Dal Tadka, Paneer, Rice, 4 Roti)",
-      method: "system",
-    },
-    {
-      id: "tx-6",
-      membershipId: "mem-self",
-      type: "charge",
-      amountPaise: 6000,
-      date: "2026-11-26",
-      note: "Morning • Half Meal (Poha, Chai)",
-      method: "system",
-    },
-    {
-      id: "tx-5",
-      membershipId: "mem-self",
-      type: "charge",
-      amountPaise: 12000,
-      date: "2026-11-22",
-      note: "Sunday Special Chicken Dinner Opt-in",
-      method: "system",
-    },
-    {
-      id: "tx-4",
-      membershipId: "mem-self",
-      type: "credit",
-      amountPaise: 5000,
-      date: "2026-11-18",
-      note: "Early Skip Credit (Dinner skipped 4 hours before cutoff)",
-      method: "system",
-    },
-    {
-      id: "tx-3",
-      membershipId: "mem-self",
-      type: "payment",
-      amountPaise: 100000,
-      date: "2026-11-15",
-      note: "GPay UPI Payment (Ref #9823719082)",
-      method: "upi",
-    },
-    {
-      id: "tx-2",
-      membershipId: "mem-self",
-      type: "charge",
-      amountPaise: 160000,
-      date: "2026-11-14",
-      note: "20 Meals Eaten (1 Nov - 14 Nov)",
-      method: "system",
-    },
-    {
-      id: "tx-1",
-      membershipId: "mem-self",
-      type: "charge",
-      amountPaise: 65000,
-      date: "2026-11-01",
-      note: "October Past Outstanding Balance Carried Forward",
-      method: "system",
-    },
-  ],
+const INITIAL_CUSTOMER_PASSBOOK: CustomerPassbookData = {
+  messName: "My Mess",
+  upiId: "",
+  planName: "Active Membership",
+  cyclePeriod: "Current Month",
+  ledger: [],
 };
 
 export default function CustomerPassbookPage() {
@@ -127,11 +64,14 @@ export default function CustomerPassbookPage() {
 }
 
 function CustomerPassbookContent() {
-  const [data, setData] = useState<CustomerPassbookData>(SEED_CUSTOMER_PASSBOOK);
+  const router = useRouter();
+  const [data, setData] = useState<CustomerPassbookData>(INITIAL_CUSTOMER_PASSBOOK);
   const [filterType, setFilterType] = useState<"all" | "charges" | "payments" | "credits">("all");
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isNotifyPaidOpen, setIsNotifyPaidOpen] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [activeMessCode, setActiveMessCode] = useState("");
+  const [activeUserName, setActiveUserName] = useState("");
 
   const [activeMembership, setActiveMembership] = useState<{ membershipId: string; messId: string } | null>(null);
 
@@ -140,50 +80,37 @@ function CustomerPassbookContent() {
 
     async function loadPassbookData() {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        let targetMessId = "a1111111-1111-1111-1111-111111111111";
-        let targetMemId = "a4000000-0000-0000-0000-000000000001";
+        const authCtx = await resolveCustomerMembership(supabase, router);
+        if (!authCtx) return;
 
-        if (user) {
-          const { data: mem } = await supabase
-            .from("memberships")
-            .select("id, mess_id, status")
-            .eq("customer_id", user.id)
-            .eq("status", "approved")
-            .limit(1)
-            .maybeSingle();
+        setActiveMessCode(authCtx.activeMembership.messCode);
+        setActiveUserName(authCtx.profile.fullName);
+        setActiveMembership({
+          membershipId: authCtx.activeMembership.id,
+          messId: authCtx.activeMembership.messId,
+        });
 
-          if (mem && (mem as any).id) {
-            targetMemId = (mem as any).id;
-            targetMessId = (mem as any).mess_id;
-            setActiveMembership({ membershipId: (mem as any).id, messId: (mem as any).mess_id });
-          }
-        }
-
-        // Load Mess Details
-        const { data: mess } = await supabase
+        const { data: memData }: any = await supabase
           .from("messes")
           .select("name, upi_id, upi_qr_url")
-          .eq("id", targetMessId)
-          .single();
+          .eq("id", authCtx.activeMembership.messId)
+          .maybeSingle();
 
-        if (mess) {
-          setData((prev) => ({
-            ...prev,
-            messName: (mess as any).name || prev.messName,
-            upiId: (mess as any).upi_id || prev.upiId,
-            upiQrUrl: (mess as any).upi_qr_url || prev.upiQrUrl,
-          }));
-        }
+        setData((prev) => ({
+          ...prev,
+          messName: memData?.name || authCtx.activeMembership.messName,
+          upiId: memData?.upi_id || "",
+          upiQrUrl: memData?.upi_qr_url || undefined,
+        }));
 
         // Load Ledger Entries
         const { data: ledger } = await supabase
           .from("ledger_entries")
           .select("*")
-          .eq("membership_id", targetMemId)
+          .eq("membership_id", authCtx.activeMembership.id)
           .order("date", { ascending: false });
 
-        if (ledger && ledger.length > 0) {
+        if (ledger) {
           const mapped: LedgerItem[] = (ledger as any[]).map((tx) => ({
             id: tx.id,
             membershipId: tx.membership_id,
@@ -205,7 +132,7 @@ function CustomerPassbookContent() {
     }
 
     loadPassbookData();
-  }, []);
+  }, [router]);
 
   // Self-report payment form state
   const [notifyAmount, setNotifyAmount] = useState("");
@@ -296,7 +223,13 @@ function CustomerPassbookContent() {
   };
 
   return (
-    <AppShell role="customer" activeTab="passbook">
+    <AppShell
+      role="customer"
+      activeTab="passbook"
+      messName={data.messName}
+      messCode={activeMessCode}
+      userName={activeUserName}
+    >
       <div className="space-y-5 max-w-lg mx-auto pb-10">
         {/* Toast */}
         {toastMessage && (

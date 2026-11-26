@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AppShell } from "@/components/layout/AppShell";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -35,7 +37,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+
 
 interface MemberDuesRecord {
   id: string;
@@ -51,177 +53,7 @@ interface MemberDuesRecord {
   ledger: LedgerItem[];
 }
 
-const SEED_DUES_MEMBERS: MemberDuesRecord[] = [
-  {
-    id: "mem-1",
-    name: "Rahul Sharma",
-    phone: "9876543210",
-    roomNote: "Room 204, Green PG",
-    planName: "Monthly Flat",
-    planType: "monthly",
-    cyclePricePaise: 280000,
-    lastPaymentDate: "2026-11-15",
-    lastPaymentAmountPaise: 280000,
-    lastPaymentMethod: "upi",
-    ledger: [
-      {
-        id: "l-101",
-        membershipId: "mem-1",
-        type: "charge",
-        amountPaise: 280000,
-        date: "2026-11-01",
-        note: "November 2026 Monthly Subscription",
-        method: "system",
-      },
-      {
-        id: "l-102",
-        membershipId: "mem-1",
-        type: "payment",
-        amountPaise: 280000,
-        date: "2026-11-15",
-        note: "UPI Ref #4392810932",
-        method: "upi",
-      },
-    ],
-  },
-  {
-    id: "mem-2",
-    name: "Sneha Patel",
-    phone: "9876543211",
-    roomNote: "B-Block 102",
-    planName: "Pay-Per-Meal",
-    planType: "pay_per_meal",
-    lastPaymentDate: "2026-11-10",
-    lastPaymentAmountPaise: 100000,
-    lastPaymentMethod: "cash",
-    ledger: [
-      {
-        id: "l-201",
-        membershipId: "mem-2",
-        type: "charge",
-        amountPaise: 184000,
-        date: "2026-11-20",
-        note: "23 Meals Eaten in Nov (Half ₹60, Full ₹80)",
-        method: "system",
-      },
-      {
-        id: "l-202",
-        membershipId: "mem-2",
-        type: "payment",
-        amountPaise: 100000,
-        date: "2026-11-10",
-        note: "Cash payment to cook",
-        method: "cash",
-      },
-    ],
-  },
-  {
-    id: "mem-3",
-    name: "Amit Deshmukh",
-    phone: "9876543212",
-    roomNote: "Room 301, Sai Residency",
-    planName: "Monthly Flat",
-    planType: "monthly",
-    cyclePricePaise: 280000,
-    lastPaymentDate: "2026-10-30",
-    lastPaymentAmountPaise: 280000,
-    lastPaymentMethod: "upi",
-    ledger: [
-      {
-        id: "l-301",
-        membershipId: "mem-3",
-        type: "charge",
-        amountPaise: 280000,
-        date: "2026-11-01",
-        note: "November 2026 Monthly Subscription",
-        method: "system",
-      },
-      {
-        id: "l-302",
-        membershipId: "mem-3",
-        type: "credit",
-        amountPaise: 25000,
-        date: "2026-11-24",
-        note: "Early Skip Credits (5 verified skips @ ₹50)",
-        method: "system",
-      },
-    ],
-  },
-  {
-    id: "mem-4",
-    name: "Vikram Malhotra",
-    phone: "9876543214",
-    roomNote: "Wing C, Flat 12",
-    planName: "Weekly Flat",
-    planType: "weekly",
-    cyclePricePaise: 75000,
-    lastPaymentDate: "2026-11-20",
-    lastPaymentAmountPaise: 100000,
-    lastPaymentMethod: "upi",
-    ledger: [
-      {
-        id: "l-401",
-        membershipId: "mem-4",
-        type: "charge",
-        amountPaise: 75000,
-        date: "2026-11-19",
-        note: "Week 4 Subscription (19 Nov - 25 Nov)",
-        method: "system",
-      },
-      {
-        id: "l-402",
-        membershipId: "mem-4",
-        type: "payment",
-        amountPaise: 100000,
-        date: "2026-11-20",
-        note: "Advance payment via GPay",
-        method: "upi",
-      },
-    ],
-  },
-  {
-    id: "mem-5",
-    name: "Priya Nair",
-    phone: "9876543215",
-    roomNote: "Room 105",
-    planName: "Monthly Flat",
-    planType: "monthly",
-    cyclePricePaise: 280000,
-    lastPaymentDate: "2026-11-02",
-    lastPaymentAmountPaise: 280000,
-    lastPaymentMethod: "cash",
-    ledger: [
-      {
-        id: "l-501",
-        membershipId: "mem-5",
-        type: "charge",
-        amountPaise: 280000,
-        date: "2026-11-01",
-        note: "November 2026 Monthly Subscription",
-        method: "system",
-      },
-      {
-        id: "l-502",
-        membershipId: "mem-5",
-        type: "payment",
-        amountPaise: 280000,
-        date: "2026-11-02",
-        note: "Cash received in full",
-        method: "cash",
-      },
-      {
-        id: "l-503",
-        membershipId: "mem-5",
-        type: "charge",
-        amountPaise: 12000,
-        date: "2026-11-22",
-        note: "Sunday Special Chicken Dinner Opt-in",
-        method: "system",
-      },
-    ],
-  },
-];
-
+const SEED_DUES_MEMBERS: MemberDuesRecord[] = [];
 export default function OwnerDuesPage() {
   return (
     <Suspense
@@ -237,13 +69,34 @@ export default function OwnerDuesPage() {
 }
 
 function OwnerDuesContent() {
-  const [members, setMembers] = useState<MemberDuesRecord[]>(SEED_DUES_MEMBERS);
+  const router = useRouter();
+  const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
+  const [members, setMembers] = useState<MemberDuesRecord[]>([]);
+  const [messDetails, setMessDetails] = useState<{ name: string; upiId: string }>({ name: "My Mess", upiId: "" });
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "overdue" | "clear" | "advance">("all");
 
   useEffect(() => {
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((activeMessId) => {
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      setAuthCtx(ctx);
+      const activeMessId = ctx.activeMess.id;
+
+      supabase
+        .from("messes")
+        .select("name, upi_id")
+        .eq("id", activeMessId)
+        .maybeSingle()
+        .then(({ data: mess }) => {
+          if (mess) {
+            setMessDetails({
+              name: (mess as any).name || ctx.activeMess.name || "My Mess",
+              upiId: (mess as any).upi_id || "",
+            });
+          }
+        });
+
       supabase
         .from("memberships")
         .select("id, status, join_note, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
@@ -273,7 +126,7 @@ function OwnerDuesContent() {
             return {
               id: m.id,
               name: m.profiles?.full_name || "Student Member",
-              phone: m.profiles?.phone || "9876543210",
+              phone: m.profiles?.phone || "",
               roomNote: m.join_note || undefined,
               planName: m.plans?.name || "Pay As You Eat",
               planType: (m.plans?.type as any) || "monthly",
@@ -281,11 +134,13 @@ function OwnerDuesContent() {
               lastPaymentDate: lastPay?.date,
               lastPaymentAmountPaise: lastPay?.amountPaise,
               lastPaymentMethod: lastPay?.method,
-              ledger: memberLedger.length > 0 ? memberLedger : (SEED_DUES_MEMBERS[0]?.ledger || []),
+              ledger: memberLedger,
             };
           });
 
           if (liveDues.length > 0) setMembers(liveDues);
+        } else {
+          setMembers([]);
         }
       });
     });
@@ -442,7 +297,7 @@ function OwnerDuesContent() {
 
     // Persist immutable ledger entry
     await recordPaymentAction({
-      membershipId: selectedMemberForPayment.id === "mem-1" ? "a4000000-0000-0000-0000-000000000001" : selectedMemberForPayment.id,
+      membershipId: selectedMemberForPayment.id,
       amountPaise,
       method: paymentMethod,
       date: paymentDate,
@@ -463,7 +318,13 @@ function OwnerDuesContent() {
   };
 
   return (
-    <AppShell role="owner" activeTab="dues">
+    <AppShell
+      role="owner"
+      activeTab="dues"
+      messName={authCtx?.activeMess?.name || messDetails.name}
+      messCode={authCtx?.activeMess?.joinCode || ""}
+      userName={authCtx?.profile?.fullName || "Mess Owner"}
+    >
       <div className="space-y-6">
         {/* Toast Notification */}
         {actionSuccessToast && (
@@ -872,10 +733,10 @@ function OwnerDuesContent() {
                 const reminder = formatWhatsAppReminderMessage({
                   customerName: selectedMemberForWa.name,
                   phone: selectedMemberForWa.phone,
-                  messName: "Annapurna Mess",
+                  messName: messDetails.name,
                   balancePaise: bal.balancePaise,
-                  upiId: "annapurna@okaxis",
-                  cycleMonth: "November 2026",
+                  upiId: messDetails.upiId || undefined,
+                  cycleMonth: "Current Month",
                 });
 
                 return (

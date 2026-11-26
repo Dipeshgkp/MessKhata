@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveCustomerMembership } from "@/lib/domain/authGuards";
 import {
   CalendarDays,
   ReceiptText,
@@ -90,45 +92,57 @@ function generateNovember2026(): CalendarDayRecord[] {
 }
 
 export default function CustomerCalendarPage() {
+  const router = useRouter();
   const days = generateNovember2026();
   const [calendarDays, setCalendarDays] = useState<CalendarDayRecord[]>(days);
   const [selectedDay, setSelectedDay] = useState<CalendarDayRecord>(days[25]); // Nov 26 (Today)
 
   // Running totals
-  const [totalEatenMeals, setTotalEatenMeals] = useState(38); // 19 days * 2
-  const [totalSkips, setTotalSkips] = useState(4);
-  const [totalSpendPaise, setTotalSpendPaise] = useState(304000); // ₹3,040
+  const [totalEatenMeals, setTotalEatenMeals] = useState(0);
+  const [totalSkips, setTotalSkips] = useState(0);
+  const [totalSpendPaise, setTotalSpendPaise] = useState(0);
+  const [activeMessName, setActiveMessName] = useState("");
+  const [activeMessCode, setActiveMessCode] = useState("");
+  const [activeUserName, setActiveUserName] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("meal_entries")
-      .select("date, status, price_paise_snapshot, override_note")
-      .eq("membership_id", "a4000000-0000-0000-0000-000000000001")
-      .gte("date", "2026-11-01")
-      .lte("date", "2026-11-30")
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const eaten = (data as any[]).filter((d) => d.status === "eaten").length;
-          const skipped = (data as any[]).filter((d) => d.status === "skipped").length;
-          const spend = (data as any[])
-            .filter((d) => d.status === "eaten")
-            .reduce((sum, d) => sum + (d.price_paise_snapshot || 8000), 0);
+    resolveCustomerMembership(supabase, router).then(async (authCtx) => {
+      if (!authCtx) return;
 
-          if (eaten > 0) setTotalEatenMeals(eaten);
-          if (skipped > 0) setTotalSkips(skipped);
-          if (spend > 0) setTotalSpendPaise(spend);
-        }
-      });
-  }, []);
+      setActiveMessName(authCtx.activeMembership.messName);
+      setActiveMessCode(authCtx.activeMembership.messCode);
+      setActiveUserName(authCtx.profile.fullName);
+
+      const activeMemId = authCtx.activeMembership.id;
+      const { data } = await supabase
+        .from("meal_entries")
+        .select("date, status, price_paise_snapshot, override_note")
+        .eq("membership_id", activeMemId)
+        .gte("date", "2026-11-01")
+        .lte("date", "2026-11-30");
+
+      if (data && data.length > 0) {
+        const eaten = (data as any[]).filter((d) => d.status === "eaten").length;
+        const skipped = (data as any[]).filter((d) => d.status === "skipped").length;
+        const spend = (data as any[])
+          .filter((d) => d.status === "eaten")
+          .reduce((sum, d) => sum + (d.price_paise_snapshot || 8000), 0);
+
+        setTotalEatenMeals(eaten);
+        setTotalSkips(skipped);
+        setTotalSpendPaise(spend);
+      }
+    });
+  }, [router]);
 
   return (
     <AppShell
       role="customer"
       activeTab="passbook"
-      messName="Annapurna Tiffin & Mess"
-      messCode="ANNAP1"
-      userName="Rahul Sharma"
+      messName={activeMessName}
+      messCode={activeMessCode}
+      userName={activeUserName}
     >
       <div className="space-y-4 max-w-lg mx-auto w-full">
         {/* Month Header & Running Metrics */}

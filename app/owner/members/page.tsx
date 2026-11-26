@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   Users,
   Search,
@@ -51,84 +53,21 @@ interface MemberRecord {
   pauseDates?: string;
 }
 
-const INITIAL_MEMBERS: MemberRecord[] = [
-  {
-    id: "mem-amit",
-    name: "Amit Verma",
-    phone: "+91 97654 32109",
-    status: "pending",
-    planName: "Pay As You Eat (Per Meal)",
-    planId: "ppm",
-    defaultLunchPortion: "HALF",
-    defaultDinnerPortion: "FULL",
-    note: "Room 204, MIT-WPU Mech Dept Hostel",
-    balancePaise: 0,
-    joinedAt: "Today at 06:30 PM",
-  },
-  {
-    id: "mem-rahul",
-    name: "Rahul Sharma",
-    phone: "+91 98765 43210",
-    status: "active",
-    planName: "Pay As You Eat (Per Meal)",
-    planId: "ppm",
-    defaultLunchPortion: "FULL",
-    defaultDinnerPortion: "FULL",
-    note: "Room 304, MIT Boys Campus",
-    balancePaise: 200000, // ₹2,000 Advance
-    joinedAt: "15 Oct 2026",
-  },
-  {
-    id: "mem-vikram",
-    name: "Vikram Joshi",
-    phone: "+91 98234 56789",
-    status: "active",
-    planName: "Monthly Flat Package (₹2,800)",
-    planId: "monthly",
-    defaultLunchPortion: "FULL",
-    defaultDinnerPortion: "FULL",
-    note: "Sai Prasad PG, Kothrud",
-    balancePaise: -280000, // ₹2,800 Due
-    joinedAt: "01 Nov 2026",
-  },
-  {
-    id: "mem-sneha",
-    name: "Sneha Kulkarni",
-    phone: "+91 99887 65432",
-    status: "paused",
-    planName: "Monthly Flat Package",
-    planId: "monthly",
-    defaultLunchPortion: "HALF",
-    defaultDinnerPortion: "HALF",
-    note: "Semester Exam break",
-    balancePaise: 80000, // ₹800 Advance
-    joinedAt: "10 Sep 2026",
-    pauseDates: "15 Nov - 25 Nov (10 Days)",
-  },
-  {
-    id: "mem-rohit",
-    name: "Rohit Deshmukh",
-    phone: "+91 91234 56780",
-    status: "former",
-    planName: "Pay As You Eat",
-    planId: "ppm",
-    defaultLunchPortion: "FULL",
-    defaultDinnerPortion: "FULL",
-    note: "Graduated and moved to Bengaluru",
-    balancePaise: 0,
-    joinedAt: "Aug 2025",
-  },
-];
-
 export default function OwnerMembersPage() {
+  const router = useRouter();
+  const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const [activeTab, setActiveTab] = useState<MemberTab>("pending");
   const [searchQuery, setSearchQuery] = useState("");
-  const [members, setMembers] = useState<MemberRecord[]>(INITIAL_MEMBERS);
+  const [members, setMembers] = useState<MemberRecord[]>([]);
   const [successAlert, setSuccessAlert] = useState("");
 
   useEffect(() => {
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((activeMessId) => {
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      setOwnerCtx(ctx);
+      const activeMessId = ctx.activeMess.id;
+
       supabase
         .from("memberships")
         .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
@@ -138,7 +77,7 @@ export default function OwnerMembersPage() {
             const liveMembers: MemberRecord[] = (data as any[]).map((m) => ({
               id: m.id,
               name: m.profiles?.full_name || "Student Member",
-              phone: m.profiles?.phone || "+91 98765 43210",
+              phone: m.profiles?.phone || "",
               status: m.status === "approved" ? "active" : m.status || "pending",
               planName: m.plans?.name || "Pay As You Eat (Per Meal)",
               planId: m.plan_id || "ppm",
@@ -153,10 +92,12 @@ export default function OwnerMembersPage() {
               }),
             }));
             setMembers(liveMembers);
+          } else {
+            setMembers([]);
           }
         });
     });
-  }, []);
+  }, [router]);
 
   // Edit & Approve Drawer State
   const [editMember, setEditMember] = useState<MemberRecord | null>(null);
@@ -183,7 +124,7 @@ export default function OwnerMembersPage() {
 
     // Persist to Supabase and trigger rolling 14-day schedule
     await approveMembershipAction({
-      membershipId: memberId === "mem-amit" ? "a4000000-0000-0000-0000-000000000002" : memberId,
+      membershipId: memberId,
     });
   };
 
@@ -223,8 +164,8 @@ export default function OwnerMembersPage() {
 
     // Persist to Supabase
     await approveMembershipAction({
-      membershipId: editMember.id === "mem-amit" ? "a4000000-0000-0000-0000-000000000002" : editMember.id,
-      customPlanId: adjustedPlan === "ppm" ? "a3000000-0000-0000-0000-000000000001" : undefined,
+      membershipId: editMember.id,
+      customPlanId: adjustedPlan === "ppm" ? undefined : undefined,
       defaultPortions: {
         lunch: adjustedLunch,
         dinner: adjustedDinner,
@@ -250,7 +191,7 @@ export default function OwnerMembersPage() {
 
     // Persist to Supabase memberships table
     await rejectMembershipAction({
-      membershipId: targetMember.id === "mem-amit" ? "a4000000-0000-0000-0000-000000000002" : targetMember.id,
+      membershipId: targetMember.id,
       rejectReason: reason,
     });
   };
@@ -300,7 +241,13 @@ export default function OwnerMembersPage() {
   };
 
   return (
-    <AppShell role="owner" activeTab="members">
+    <AppShell
+      role="owner"
+      activeTab="members"
+      messName={ownerCtx?.activeMess.name}
+      messCode={ownerCtx?.activeMess.joinCode}
+      userName={ownerCtx?.profile.fullName}
+    >
       <div className="space-y-5 pb-16">
         {successAlert && (
           <Alert variant="success" onDismiss={() => setSuccessAlert("")}>

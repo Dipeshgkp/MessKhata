@@ -120,11 +120,11 @@ export default function OwnerSetupWizard() {
   };
 
   // STEP 1: Basics
-  const [messName, setMessName] = useState("Annapurna Tiffin & Mess");
-  const [address, setAddress] = useState("Lane 4, Near MIT World Peace University, Kothrud, Pune");
-  const [phone, setPhone] = useState("9822012345");
-  const [joinCode, setJoinCode] = useState("ANNAP1");
-  const [slug, setSlug] = useState("annapurna-tiffin");
+  const [messName, setMessName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [slug, setSlug] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [areaLandmark, setAreaLandmark] = useState("");
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
@@ -179,7 +179,7 @@ export default function OwnerSetupWizard() {
   const [dinnerCutoffOption, setDinnerCutoffOption] = useState<"2_hours" | "previous_day">("2_hours");
   const [walkInMode, setWalkInMode] = useState(false);
   const [allowPause, setAllowPause] = useState(true);
-  const [upiId, setUpiId] = useState("ramesh.patil@okaxis");
+  const [upiId, setUpiId] = useState("");
 
   // Auto-generate join code helper
   const handleRegenerateCode = () => {
@@ -483,7 +483,7 @@ export default function OwnerSetupWizard() {
                 <div className="space-y-4">
                   <Input
                     label="Mess / Tiffin Name"
-                    placeholder="e.g. Annapurna Tiffin & Mess"
+                    placeholder="e.g. Sai Krupa Tiffin & Mess"
                     value={messName}
                     onChange={(e) => setMessName(e.target.value)}
                     required
@@ -746,7 +746,7 @@ export default function OwnerSetupWizard() {
                     Portion Types &amp; Pricing
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Define Half ₹60, Full ₹80, or custom diets. Stored accurately as integer paise in Postgres.
+                    Define Half ₹60, Full ₹80, or custom meal options with exact ₹0.01 billing accuracy.
                   </p>
                 </div>
 
@@ -1302,7 +1302,7 @@ export default function OwnerSetupWizard() {
                       Owner UPI ID (for Auto QR Bill Payments)
                     </label>
                     <Input
-                      placeholder="e.g. ramesh.patil@okaxis"
+                      placeholder="e.g. yourname@okaxis"
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
                       leftIcon={<IndianRupee className="w-4 h-4 text-[#0F5132]" />}

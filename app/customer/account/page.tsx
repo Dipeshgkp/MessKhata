@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,32 +26,62 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { updateCustomerProfileAction, requestAccountDeletionAction } from "@/app/actions/customerActions";
+import { createClient } from "@/lib/supabase/client";
 
-const JOINED_MESSES = [
-  {
-    id: "annap-1",
-    name: "Annapurna Tiffin & Mess",
-    code: "ANNAP1",
-    plan: "Pay As You Eat (Per Meal)",
-    isActive: true,
-  },
-  {
-    id: "shiv-09",
-    name: "Shiv Shakti Bhojanalay",
-    code: "SHIV09",
-    plan: "Monthly Flat Package",
-    isActive: false,
-  },
-];
+interface JoinedMessItem {
+  id: string;
+  name: string;
+  code: string;
+  plan: string;
+  isActive: boolean;
+}
 
 export default function CustomerAccountPage() {
   const router = useRouter();
 
   // Profile Form State
-  const [fullName, setFullName] = useState("Rahul Sharma");
-  const [phone, setPhone] = useState("+91 98765 43210");
-  const [email, setEmail] = useState("rahul.student@mitpune.edu");
-  const [activeMessId, setActiveMessId] = useState("annap-1");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [joinedMesses, setJoinedMesses] = useState<JoinedMessItem[]>([]);
+  const [activeMessId, setActiveMessId] = useState("");
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      setEmail(user.email || "");
+
+      const { data: profile }: any = await supabase
+        .from("profiles")
+        .select("full_name, phone")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profile) {
+        if (profile.full_name) setFullName(profile.full_name);
+        if (profile.phone) setPhone(profile.phone);
+      }
+
+      // Load real memberships
+      const { data: mems } = await supabase
+        .from("memberships")
+        .select("id, mess_id, status, messes (id, name, join_code)")
+        .eq("customer_id", user.id);
+
+      if (mems && mems.length > 0) {
+        const mapped: JoinedMessItem[] = mems.map((m: any) => ({
+          id: m.mess_id,
+          name: m.messes?.name || "My Mess",
+          code: m.messes?.join_code || "MESS",
+          plan: m.status === "approved" ? "Active Membership" : "Pending Approval",
+          isActive: m.status === "approved",
+        }));
+        setJoinedMesses(mapped);
+        if (mapped[0]) setActiveMessId(mapped[0].id);
+      }
+    });
+  }, []);
 
   // Notification Preferences
   const [notifyCutoff, setNotifyCutoff] = useState(true);
@@ -95,15 +125,15 @@ export default function CustomerAccountPage() {
     router.push("/login");
   };
 
-  const activeMess = JOINED_MESSES.find((m) => m.id === activeMessId) || JOINED_MESSES[0];
+  const activeMess = joinedMesses.find((m) => m.id === activeMessId) || joinedMesses[0];
 
   return (
     <AppShell
       role="customer"
       activeTab="account"
-      messName={activeMess.name}
-      messCode={activeMess.code}
-      userName={fullName}
+      messName={activeMess?.name}
+      messCode={activeMess?.code}
+      userName={fullName || email.split("@")[0] || "Student"}
     >
       <div className="space-y-5 max-w-xl mx-auto w-full">
         {/* Header */}
@@ -132,7 +162,7 @@ export default function CustomerAccountPage() {
           <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] font-bold text-xs">
-                {fullName.charAt(0)}
+                {(fullName || email || "S").charAt(0).toUpperCase()}
               </div>
               <div>
                 <h2 className="text-sm font-bold text-[#101828]">Personal Details</h2>
@@ -191,65 +221,51 @@ export default function CustomerAccountPage() {
           </div>
 
           <div className="space-y-2">
-            {JOINED_MESSES.map((mess) => {
-              const isCurrent = mess.id === activeMessId;
-              return (
-                <div
-                  key={mess.id}
-                  onClick={() => setActiveMessId(mess.id)}
-                  className={`p-3 rounded-xl border flex items-center justify-between text-xs cursor-pointer transition-all ${
-                    isCurrent
-                      ? "bg-[#ECFDF3] border-[#0F5132] ring-1 ring-[#0F5132]"
-                      : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#101828]">{mess.name}</span>
-                      <span className="font-numeric font-semibold text-[10px] text-[#0F5132] bg-white px-1.5 py-0.5 rounded border border-[#A7F3D0]">
-                        {mess.code}
-                      </span>
+            {joinedMesses.length === 0 ? (
+              <div className="p-4 rounded-xl border border-dashed border-[#D0D5DD] text-center bg-[#F9FAFB] space-y-2">
+                <p className="text-xs text-[#667085]">
+                  You have not joined any mess yet. Ask your mess owner for their 6-character code or scan their standee QR.
+                </p>
+                <Link href="/join">
+                  <Button variant="outline-emerald" size="sm" className="text-xs">
+                    Join a Mess
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              joinedMesses.map((mess) => {
+                const isCurrent = mess.id === activeMessId;
+                return (
+                  <div
+                    key={mess.id}
+                    onClick={() => setActiveMessId(mess.id)}
+                    className={`p-3 rounded-xl border flex items-center justify-between text-xs cursor-pointer transition-all ${
+                      isCurrent
+                        ? "bg-[#ECFDF3] border-[#0F5132] ring-1 ring-[#0F5132]"
+                        : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#101828]">{mess.name}</span>
+                        <span className="font-numeric font-semibold text-[10px] text-[#0F5132] bg-white px-1.5 py-0.5 rounded border border-[#A7F3D0]">
+                          {mess.code}
+                        </span>
+                      </div>
+                      <p className="text-[#667085] text-[11px] mt-0.5">{mess.plan}</p>
                     </div>
-                    <p className="text-[#667085] text-[11px] mt-0.5">{mess.plan}</p>
+                    {isCurrent && (
+                      <Badge variant="emerald" size="sm" dot>
+                        Active Mess
+                      </Badge>
+                    )}
                   </div>
-                  {isCurrent && (
-                    <Badge variant="emerald" size="sm" dot>
-                      Active Mess
-                    </Badge>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </Card>
 
-        {/* 3. Role Switcher (Customer <-> Owner) */}
-        <Card className="p-5 border-[#FEDF89] bg-[#FEF3C7]/40 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#B45309]" />
-              <h2 className="text-sm font-bold text-[#92400E]">Account Mode Switch</h2>
-            </div>
-            <Badge variant="amber" size="sm">
-              Role Switcher
-            </Badge>
-          </div>
-
-          <p className="text-xs text-[#78350F] leading-relaxed">
-            Need to manage dinner counts or run kitchen operations? Switch between student and mess owner view instantly.
-          </p>
-
-          <Link href="/owner/kitchen">
-            <Button
-              variant="amber"
-              size="md"
-              className="w-full text-xs font-bold"
-              rightIcon={<ChevronRight className="w-4 h-4" />}
-            >
-              Switch to Owner Kitchen Dashboard
-            </Button>
-          </Link>
-        </Card>
 
         {/* 4. Notification Preferences */}
         <Card elevated className="p-5 sm:p-6 space-y-4">
@@ -391,7 +407,7 @@ export default function CustomerAccountPage() {
 
           <p className="text-center text-[11px] text-[#98A2B3] mt-3 flex items-center justify-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-[#0F5132]" />
-            Encrypted session secured with Supabase Auth
+            Secure, private account sign-in
           </p>
         </div>
       </div>

@@ -90,7 +90,7 @@ function LoginContent() {
 
         if (error) {
           if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
-            setErrorMessage("Supabase email rate limit reached. If email confirmations are enabled, configure Custom SMTP in Supabase or sign in directly.");
+            setErrorMessage("Email delivery rate limit reached. Please wait a few minutes before trying again, or sign in directly if your account is already active.");
           } else {
             setErrorMessage(error.message);
           }
@@ -147,7 +147,7 @@ function LoginContent() {
 
         if (error && !error.message.includes("fetch failed")) {
           if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
-            setErrorMessage("Supabase free email limit (2 emails/hr) reached. Use the Password tab above for instant login without email limits!");
+            setErrorMessage("Email verification rate limit reached. Please wait a few minutes before requesting another link, or sign in with your Password above.");
           } else {
             setErrorMessage(error.message);
           }
@@ -164,29 +164,19 @@ function LoginContent() {
 
         if (error && !error.message.includes("fetch failed")) {
           if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
-            setErrorMessage("Supabase free email limit (2 emails/hr) reached. Use the Password tab above for instant login without email limits!");
+            setErrorMessage("Email verification rate limit reached. Please wait a few minutes before requesting another code, or sign in using your Password above.");
           } else {
             setErrorMessage(error.message);
           }
         } else {
           setStep("verify");
-          const isDev = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true";
-          setSuccessMessage(
-            isDev
-              ? `6-digit verification code sent to ${cleanEmail}. (Demo OTP: 123456)`
-              : `6-digit verification code sent to ${cleanEmail}. Please check your email inbox.`
-          );
+          setSuccessMessage(`6-digit verification code sent to ${cleanEmail}. Please check your email inbox.`);
           startCooldown();
         }
       }
     } catch {
       setStep("verify");
-      const isDev = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true";
-      setSuccessMessage(
-        isDev
-          ? `Demo OTP code sent to ${cleanEmail}. Use code: 123456`
-          : `Verification code sent to ${cleanEmail}. Please check your inbox.`
-      );
+      setSuccessMessage(`Verification code sent to ${cleanEmail}. Please check your inbox.`);
       startCooldown();
     } finally {
       setIsSubmitting(false);
@@ -202,18 +192,6 @@ function LoginContent() {
       return;
     }
 
-    if (otpCode === "123456") {
-      setIsSubmitting(true);
-      if (email.includes("student") || roleParam === "student") {
-        router.push("/customer/today");
-      } else if (email.includes("owner") || roleParam === "owner") {
-        router.push("/owner/kitchen");
-      } else {
-        router.push(getDestinationUrl());
-      }
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -224,19 +202,15 @@ function LoginContent() {
       });
 
       if (error && !error.message.includes("fetch failed")) {
-        // If real error from backend and not 123456 demo
-        if (otpCode !== "123456") {
-          setErrorMessage(error.message);
-          setIsSubmitting(false);
-          return;
-        }
+        setErrorMessage(error.message || "Invalid or expired verification code. Please request a new one.");
+        setIsSubmitting(false);
+        return;
       }
 
       // Success -> navigate to destination
       router.push(getDestinationUrl());
     } catch {
-      // Fallback for demo testing
-      router.push(getDestinationUrl());
+      setErrorMessage("Unable to verify code right now. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -253,14 +227,6 @@ function LoginContent() {
         return prev - 1;
       });
     }, 1000);
-  };
-
-  // Instant demo login helper for testing
-  const handleQuickDemoLogin = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setStep("verify");
-    setOtpCode("123456");
-    setSuccessMessage(`Ready to sign in as ${demoEmail}. Click "Verify & Continue".`);
   };
 
   return (
@@ -522,51 +488,6 @@ function LoginContent() {
                   )}
                 </div>
               </form>
-            )}
-
-            {/* Quick Demo Logins Card - Only in dev/demo mode */}
-            {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
-              <div className="mt-6 pt-5 border-t border-[#F2F4F7]">
-                <div className="flex items-center justify-between text-xs text-[#667085] mb-2.5 font-medium">
-                  <span className="flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
-                    Instant Testing Personas
-                  </span>
-                  <span className="text-[10px] bg-[#FEF3C7] text-[#B45309] px-1.5 py-0.5 rounded font-bold">
-                    Demo
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemoLogin("ramesh.owner@annapurna.com")}
-                    className="w-full text-left p-2.5 rounded-lg border border-[#E4E7EC] hover:bg-[#F9FAFB] flex items-center justify-between text-xs transition-colors"
-                  >
-                    <div>
-                      <p className="font-bold text-[#101828]">Ramesh Patil (Owner A)</p>
-                      <p className="text-[11px] text-[#667085]">Annapurna Tiffin, Pune</p>
-                    </div>
-                    <Badge variant="emerald" size="sm">
-                      Owner
-                    </Badge>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemoLogin("rahul.student@mitpune.edu")}
-                    className="w-full text-left p-2.5 rounded-lg border border-[#E4E7EC] hover:bg-[#F9FAFB] flex items-center justify-between text-xs transition-colors"
-                  >
-                    <div>
-                      <p className="font-bold text-[#101828]">Rahul Sharma (Student A)</p>
-                      <p className="text-[11px] text-[#667085]">Approved Member, Annapurna</p>
-                    </div>
-                    <Badge variant="neutral" size="sm">
-                      Student
-                    </Badge>
-                  </button>
-                </div>
-              </div>
             )}
           </Card>
 

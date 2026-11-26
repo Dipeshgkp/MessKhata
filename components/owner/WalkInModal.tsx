@@ -61,7 +61,7 @@ export function WalkInModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           label="Guest Name / Note (Optional)"
-          placeholder="e.g. Ramesh's Friend / Cash Walk-in"
+          placeholder="e.g. Cash Guest / Walk-in Friend"
           value={guestName}
           onChange={(e) => setGuestName(e.target.value)}
           autoFocus

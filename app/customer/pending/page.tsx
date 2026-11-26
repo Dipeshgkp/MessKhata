@@ -36,12 +36,12 @@ export default function CustomerPendingPage() {
     note: string;
     joinedAt: string;
   }>({
-    messName: "Annapurna Tiffin & Mess",
-    messPhone: "+91 98220 12345",
-    planName: "Pay As You Eat (Per Meal)",
-    portions: { "slot-lunch": "FULL", "slot-dinner": "FULL" },
-    note: "Hostel Room 304, MIT Boys Campus",
-    joinedAt: "Today at 07:15 PM IST",
+    messName: "Your Mess",
+    messPhone: "Shared on approval",
+    planName: "Meal Plan",
+    portions: {},
+    note: "",
+    joinedAt: "Today",
   });
 
   useEffect(() => {
@@ -84,7 +84,9 @@ export default function CustomerPendingPage() {
   const handleConfirmCancel = async () => {
     // Persist deletion to Supabase memberships table
     await cancelJoinRequestAction({ membershipId: pendingMembershipId });
-    localStorage.removeItem("messkhata_membership_a1111111-1111-1111-1111-111111111111");
+    if (pendingMembershipId) {
+      localStorage.removeItem(`messkhata_membership_${pendingMembershipId}`);
+    }
     localStorage.removeItem("messkhata_last_pending");
     setIsCancelModalOpen(false);
     router.push("/");
@@ -201,7 +203,7 @@ export default function CustomerPendingPage() {
         isOpen={isCancelModalOpen}
         onClose={() => setIsCancelModalOpen(false)}
         title="Cancel Join Request?"
-        description="Are you sure you want to cancel your membership request to Annapurna Tiffin?"
+        description={`Are you sure you want to cancel your membership request to ${membershipData.messName}?`}
       >
         <div className="space-y-4">
           <p className="text-xs text-[#475467] leading-relaxed">

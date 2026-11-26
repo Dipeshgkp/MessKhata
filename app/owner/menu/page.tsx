@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   UtensilsCrossed,
   Sparkles,
@@ -76,20 +78,21 @@ function generateSevenDays() {
 }
 
 export default function OwnerMenuManagerPage() {
+  const router = useRouter();
+  const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const dateStrip = generateSevenDays();
   const [selectedDate, setSelectedDate] = useState(dateStrip[0].dateStr);
   const [successAlert, setSuccessAlert] = useState("");
 
-  const [availableCustomPortions, setAvailableCustomPortions] = useState<CustomPortionOption[]>([
-    { id: "a2000000-0000-0000-0000-000000000005", slotName: "Lunch", name: "Chicken Thali", pricePaise: 12000 },
-    { id: "a2000000-0000-0000-0000-000000000006", slotName: "Lunch", name: "Paneer Special Thali", pricePaise: 11000 },
-    { id: "a2000000-0000-0000-0000-000000000007", slotName: "Dinner", name: "Chicken Thali", pricePaise: 12000 },
-    { id: "a2000000-0000-0000-0000-000000000008", slotName: "Dinner", name: "Paneer Special Thali", pricePaise: 11000 },
-  ]);
+  const [availableCustomPortions, setAvailableCustomPortions] = useState<CustomPortionOption[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((activeMessId) => {
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      setOwnerCtx(ctx);
+      const activeMessId = ctx.activeMess.id;
+
       // 1. Fetch live menus
       supabase
         .from("menus")
@@ -141,7 +144,7 @@ export default function OwnerMenuManagerPage() {
           }
         });
     });
-  }, []);
+  }, [router]);
 
   // Menu data per date
   const [menusByDate, setMenusByDate] = useState<Record<string, Record<string, SlotMenu>>>({
@@ -150,37 +153,37 @@ export default function OwnerMenuManagerPage() {
         slotId: "slot-morning",
         slotName: "Morning Breakfast",
         timing: "07:30 AM - 09:30 AM",
-        itemsText: "Poha, Sev, Masala Chai, Boiled Sprouts, Banana",
+        itemsText: "",
         isSpecial: false,
         specialLabel: "",
         specialPriceRupees: "",
-        note: "Hot breakfast & ginger tea",
-        isPublished: true,
+        note: "",
+        isPublished: false,
         enabledCustomPortionIds: [],
       },
       "slot-lunch": {
         slotId: "slot-lunch",
         slotName: "Lunch",
         timing: "12:30 PM - 02:30 PM",
-        itemsText: "Paneer Bhurji, Dal Tadka, 3 Butter Rotis, Steamed Rice, Boondi Raita",
+        itemsText: "",
         isSpecial: false,
         specialLabel: "",
         specialPriceRupees: "",
-        note: "Fresh curd raita included",
-        isPublished: true,
-        enabledCustomPortionIds: ["a2000000-0000-0000-0000-000000000005"], // Sample Chicken Thali active on load
+        note: "",
+        isPublished: false,
+        enabledCustomPortionIds: [],
       },
       "slot-dinner": {
         slotId: "slot-dinner",
         slotName: "Dinner",
         timing: "07:30 PM - 09:30 PM",
-        itemsText: "Kolhapuri Chicken Curry, Dal Makhani, 3 Butter Phulkas, Jeera Rice, Gulab Jamun",
-        isSpecial: true,
-        specialLabel: "Wednesday Chicken Special Thali",
-        specialPriceRupees: "120",
-        note: "Unlimited phulkas and hot steamed rice",
-        isPublished: true,
-        enabledCustomPortionIds: ["a2000000-0000-0000-0000-000000000007"],
+        itemsText: "",
+        isSpecial: false,
+        specialLabel: "",
+        specialPriceRupees: "",
+        note: "",
+        isPublished: false,
+        enabledCustomPortionIds: [],
       },
     },
   });
@@ -718,7 +721,7 @@ export default function OwnerMenuManagerPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                     <Input
                       label="Special Meal Name"
-                      placeholder="e.g. Wednesday Chicken Special Thali"
+                      placeholder="e.g. Sunday Feast / Special Thali"
                       value={currentDinner.specialLabel}
                       onChange={(e) =>
                         updateSlotMenu(selectedDate, "slot-dinner", {

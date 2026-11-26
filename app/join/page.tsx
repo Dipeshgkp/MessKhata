@@ -59,12 +59,6 @@ function JoinFinderContent() {
           slug: mess.slug,
           address: mess.address || "",
         });
-      } else if (code === "ANNAP1") {
-        setFoundMess({
-          name: "Annapurna Tiffin & Mess",
-          slug: "annapurna-tiffin",
-          address: "Lane 4, Near MIT World Peace University, Kothrud, Pune",
-        });
       } else {
         setFoundMess(null);
         setSearchError(`No mess found for code "${code}". Please check with your mess owner.`);
@@ -125,7 +119,7 @@ function JoinFinderContent() {
               <div>
                 <Input
                   label="Mess Code"
-                  placeholder="e.g. ANNAP1"
+                  placeholder="e.g. MK7821"
                   value={messCode}
                   onChange={(e) => {
                     setMessCode(e.target.value.toUpperCase());

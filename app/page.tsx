@@ -24,61 +24,21 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { LiveMealCard } from "@/components/preview/LiveMealCard";
 import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
 import { formatPaise } from "@/lib/domain/currency";
 import { createClient } from "@/lib/supabase/client";
 
-// Sample verified messes for instant code lookup demo
-const SAMPLE_MESSES: Record<
-  string,
-  {
-    name: string;
-    city: string;
-    address: string;
-    lunchPricePaise: number;
-    dinnerPricePaise: number;
-    openSlots: string;
-    membersCount: number;
-    slug?: string;
-  }
-> = {
-  ANNAP1: {
-    name: "Annapurna Tiffin & Mess",
-    slug: "annapurna-tiffin",
-    city: "Pune (Kothrud)",
-    address: "Lane 4, Near MIT World Peace University",
-    lunchPricePaise: 8000,
-    dinnerPricePaise: 8000,
-    openSlots: "Lunch (12:30 PM) & Dinner (7:30 PM)",
-    membersCount: 84,
-  },
-  SHIV09: {
-    name: "Shiv Shakti Bhojanalay",
-    slug: "shiv-shakti-bhojanalay",
-    city: "Kota (Landmark City)",
-    address: "Opposite Allen Samyak, Kunhari",
-    lunchPricePaise: 7000,
-    dinnerPricePaise: 7000,
-    openSlots: "Lunch & Dinner • Pure Desi Ghee",
-    membersCount: 132,
-  },
-  TASTY7: {
-    name: "Taste of Home Tiffin",
-    slug: "taste-of-home",
-    city: "Bengaluru (Koramangala)",
-    address: "5th Block, Behind Jyoti Nivas College",
-    lunchPricePaise: 9000,
-    dinnerPricePaise: 9000,
-    openSlots: "North & South Indian Tiffin",
-    membersCount: 65,
-  },
-};
+interface SearchedMessResult {
+  name: string;
+  slug: string;
+  city: string;
+  address: string;
+}
 
 export default function LandingPage() {
   const router = useRouter();
   const [messCode, setMessCode] = useState("");
-  const [searchedMess, setSearchedMess] = useState<typeof SAMPLE_MESSES["ANNAP1"] | null>(null);
+  const [searchedMess, setSearchedMess] = useState<SearchedMessResult | null>(null);
   const [searchError, setSearchError] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -123,20 +83,11 @@ export default function LandingPage() {
     setSearchError("");
     setIsSearching(true);
 
-    const found = SAMPLE_MESSES[code];
-    if (found) {
-      setTimeout(() => {
-        setIsSearching(false);
-        setSearchedMess(found);
-      }, 300);
-      return;
-    }
-
     try {
       const supabase = createClient();
       const { data } = await supabase
         .from("messes")
-        .select("name, slug, address, phone")
+        .select("name, slug, address")
         .eq("join_code", code)
         .maybeSingle();
 
@@ -147,18 +98,14 @@ export default function LandingPage() {
           slug: messData.slug,
           city: messData.address?.split(",").slice(-1)[0]?.trim() || "India",
           address: messData.address || "",
-          lunchPricePaise: 8000,
-          dinnerPricePaise: 8000,
-          openSlots: "Lunch & Dinner",
-          membersCount: 1,
         });
       } else {
         setSearchedMess(null);
-        setSearchError(`No mess found with code "${code}". Try sample ANNAP1 or SHIV09.`);
+        setSearchError(`No mess found with code "${code}". Please check with your mess owner.`);
       }
     } catch {
       setSearchedMess(null);
-      setSearchError(`No mess found with code "${code}".`);
+      setSearchError(`Unable to lookup mess code. Please check your connection.`);
     } finally {
       setIsSearching(false);
     }
@@ -187,25 +134,9 @@ export default function LandingPage() {
             <a href="#how-it-works" className="hover:text-[#101828] transition-colors">
               How It Works
             </a>
-            {process.env.NODE_ENV !== "production" && (
-              <Link
-                href="/design"
-                className="hover:text-[#0F5132] font-semibold text-[#0F5132] flex items-center gap-1.5 bg-[#ECFDF3] px-2.5 py-1 rounded-md border border-[#A7F3D0]"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Design System Showcase
-              </Link>
-            )}
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {process.env.NODE_ENV !== "production" && (
-              <Link href="/design" className="hidden lg:inline-flex">
-                <Button variant="ghost" size="sm" className="text-xs px-2 text-[#0F5132]">
-                  UI System
-                </Button>
-              </Link>
-            )}
 
             {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
             <Link href="/login">
@@ -251,7 +182,7 @@ export default function LandingPage() {
             </h1>
 
             <p className="text-sm sm:text-base text-[#475467] max-w-xl leading-relaxed">
-              Real-time kitchen headcounts before cooking begins. Strict cutoff-enforced meal skips in 1-tap. Transparent monthly ledgers stored in paise with zero end-of-month disputes.
+              Real-time kitchen headcounts before cooking begins. Strict cutoff-enforced meal skips in 1-tap. Transparent monthly ledgers with exact ₹0.01 billing accuracy and zero end-of-month disputes.
             </p>
 
             {/* Student Quick-Join Card */}
@@ -275,7 +206,7 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="flex-1">
                   <Input
-                    placeholder="Enter Code (e.g. ANNAP1)"
+                    placeholder="Enter 6-character Mess Code"
                     value={messCode}
                     onChange={(e) => {
                       setMessCode(e.target.value.toUpperCase());
@@ -317,33 +248,6 @@ export default function LandingPage() {
                 </a>
               </div>
 
-              {/* Sample Code Pills - Only in development / demo mode */}
-              {process.env.NODE_ENV !== "production" && (
-                <div className="flex flex-wrap items-center gap-1.5 mt-3 text-xs text-[#667085]">
-                  <span className="font-medium text-[11px]">Quick try demo codes:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMessCode("ANNAP1");
-                      handleSearchMess("ANNAP1");
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
-                  >
-                    ANNAP1 (Pune)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMessCode("SHIV09");
-                      handleSearchMess("SHIV09");
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
-                  >
-                    SHIV09 (Kota)
-                  </button>
-                </div>
-              )}
-
               {/* Search Result Preview */}
               {searchedMess && (
                 <div className="mt-4 p-3.5 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl text-left animate-in fade-in">
@@ -358,17 +262,7 @@ export default function LandingPage() {
                       </h4>
                       <p className="text-xs text-[#475467] flex items-center gap-1 mt-0.5">
                         <MapPin className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
-                        {searchedMess.address}, {searchedMess.city}
-                      </p>
-                      <p className="text-[11px] text-[#667085] mt-1">
-                        Active Members:{" "}
-                        <span className="font-numeric font-bold text-[#101828]">
-                          {searchedMess.membersCount} students
-                        </span>{" "}
-                        • Thali:{" "}
-                        <span className="font-numeric font-bold text-[#0F5132]">
-                          {formatPaise(searchedMess.lunchPricePaise)}
-                        </span>
+                        {searchedMess.address ? `${searchedMess.address}, ` : ""}{searchedMess.city}
                       </p>
                     </div>
                     <Link href={searchedMess.slug ? `/join/${searchedMess.slug}` : `/join?code=${messCode}`}>
@@ -399,17 +293,70 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Right Column: Realistic Interactive Meal Card */}
+          {/* Right Column: Clean 3-Step Value Card */}
           <div className="lg:col-span-5 flex flex-col items-center">
-            <div className="w-full max-w-sm relative">
-              {/* Subtle visual backdrop badge */}
-              <div className="hidden sm:block absolute -top-4 -right-4 z-10">
-                <span className="px-3 py-1 rounded-full bg-[#0F5132] text-white text-[11px] font-bold shadow-md uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#A7F3D0] animate-ping" />
-                  {process.env.NODE_ENV === "production" ? "Sample Student View" : "Live Interactive Demo"}
-                </span>
+            <div className="w-full max-w-md bg-white border border-[#E4E7EC] rounded-2xl p-6 sm:p-7 shadow-xs">
+              <div className="flex items-center justify-between pb-4 border-b border-[#F2F4F7]">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
+                    <ReceiptText className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#101828]">How MessKhata Works</h3>
+                    <p className="text-[11px] text-[#667085]">Zero paper registers • Zero WhatsApp chaos</p>
+                  </div>
+                </div>
+                <Badge variant="emerald" size="sm" dot>Live System</Badge>
               </div>
-              <LiveMealCard />
+
+              <div className="mt-5 space-y-4">
+                {/* Step 1 */}
+                <div className="flex items-start gap-3.5">
+                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
+                    1
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Scan Standee QR or Enter Code</h4>
+                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
+                      Find your mess using their unique 6-character code or scan the QR placed at the kitchen counter.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 2 */}
+                <div className="flex items-start gap-3.5">
+                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
+                    2
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Skip Before Cutoff in 1 Tap</h4>
+                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
+                      Mark skips before kitchen cooking begins. The cook gets exact headcount; you never pay for uneaten meals.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 3 */}
+                <div className="flex items-start gap-3.5">
+                  <div className="w-7 h-7 rounded-full bg-[#ECFDF3] text-[#0F5132] font-black text-xs flex items-center justify-center shrink-0 border border-[#A7F3D0]">
+                    3
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-[#101828]">Transparent Passbook Khata</h4>
+                    <p className="text-[11px] sm:text-xs text-[#475467] mt-0.5 leading-relaxed">
+                      Every eaten meal, portion change, and UPI/Cash payment is recorded in real time. Zero month-end disputes.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-[#F2F4F7] flex items-center justify-between text-xs text-[#667085]">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
+                  <span className="font-medium text-[#344054]">DPDP Act Compliant</span>
+                </div>
+                <span className="font-semibold text-[#0F5132]">100% Free for Diners</span>
+              </div>
             </div>
           </div>
         </div>
@@ -507,7 +454,7 @@ export default function LandingPage() {
                   Transparent Monthly Ledger
                 </h3>
                 <p className="text-xs sm:text-sm text-[#475467] leading-relaxed mb-4">
-                  Every meal, portion, and skip is recorded in integer paise. Parents and students get a tamper-proof WhatsApp bill with full audit trails on the 1st of every month.
+                  Every meal, portion, and skip is recorded with exact billing accuracy. Parents and students get a tamper-proof WhatsApp bill with full audit trails on the 1st of every month.
                 </p>
               </div>
               <div className="p-3 bg-[#F9FAFB] rounded-lg border border-[#E4E7EC] text-xs font-numeric">
@@ -553,7 +500,7 @@ export default function LandingPage() {
               </span>
               <h4 className="text-base font-bold text-white">Owner Publishes Schedule</h4>
               <p className="text-xs text-[#D1FAE5] leading-relaxed">
-                Set lunch &amp; dinner timings, half/full thali prices in paise, and daily cutoff hours in under 5 minutes.
+                Set lunch &amp; dinner timings, half/full thali prices, and daily cutoff hours in under 5 minutes.
               </p>
             </div>
             <div className="p-6 rounded-2xl bg-[#145A38] border border-[#27794E] space-y-3">
@@ -575,21 +522,6 @@ export default function LandingPage() {
               </p>
             </div>
           </div>
-
-          {process.env.NODE_ENV !== "production" && (
-            <div className="pt-4 text-center">
-              <Link href="/design">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="bg-white text-[#0F5132] font-bold hover:bg-[#F2F4F7]"
-                  rightIcon={<ArrowRight className="w-4 h-4" />}
-                >
-                  Developer: Open /design Showcase
-                </Button>
-              </Link>
-            </div>
-          )}
         </div>
       </section>
 
@@ -613,11 +545,6 @@ export default function LandingPage() {
             <Link href="/support" className="hover:text-[#101828]">
               Help &amp; Support
             </Link>
-            {process.env.NODE_ENV !== "production" && (
-              <Link href="/design" className="hover:text-[#0F5132] font-semibold text-[#0F5132]">
-                Design System
-              </Link>
-            )}
             <Link href="/login" className="hover:text-[#101828]">
               Owner Portal
             </Link>
@@ -662,11 +589,11 @@ export default function LandingPage() {
           ) : (
             <>
               <div className="p-3 bg-[#ECFDF3] border border-[#A7F3D0] rounded-lg text-xs text-[#0F5132] font-medium">
-                OTP sent to {loginPhone || "98765 43210"}. For demo testing, enter 123456.
+                Enter the 6-digit verification code sent to {loginPhone || "your phone"}.
               </div>
               <Input
                 label="Enter 6-Digit OTP"
-                placeholder="123456"
+                placeholder="6-digit OTP"
                 isMono
                 maxLength={6}
               />
@@ -705,7 +632,7 @@ export default function LandingPage() {
           )}
           <Input
             label="Mess / Tiffin Name"
-            placeholder="e.g. Annapurna Tiffin Service"
+            placeholder="e.g. Sai Krupa Tiffin & Mess"
             value={regMessName}
             onChange={(e) => {
               setRegMessName(e.target.value);
@@ -715,7 +642,7 @@ export default function LandingPage() {
           />
           <Input
             label="Owner Name"
-            placeholder="e.g. Ramesh Patil"
+            placeholder="e.g. Rajesh Kumar"
             value={regOwnerName}
             onChange={(e) => setRegOwnerName(e.target.value)}
           />

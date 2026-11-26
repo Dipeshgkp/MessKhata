@@ -61,20 +61,20 @@ export function AppShell({
   activeTab: controlledActiveTab,
   onTabChange,
   messName: customMessName,
-  messCode = "ANNAP1",
+  messCode = "",
   userName: customUserName,
   children,
 }: AppShellProps) {
   const router = useRouter();
-  const [role, setRole] = useState<UserRole>(initialRole);
+  const role = initialRole;
   const [internalTab, setInternalTab] = useState(
     initialRole === "customer" ? "today" : "kitchen"
   );
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(2);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const messName = customMessName || (role === "owner" ? "Annapurna Tiffin & Mess" : "Annapurna Tiffin & Mess");
-  const userName = customUserName || (role === "owner" ? "Ramesh Patil" : "Rahul Sharma");
+  const messName = customMessName || (role === "owner" ? "My Mess" : "My Mess");
+  const userName = customUserName || (role === "owner" ? "Mess Owner" : "Student");
 
   const activeTab = controlledActiveTab || internalTab;
 
@@ -196,32 +196,12 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Role Toggle Switch & User Footer */}
-        <div className="p-3 border-t border-[#F2F4F7] space-y-2 bg-[#FAFAFA]/80">
-          <button
-            onClick={() => {
-              const newRole = role === "customer" ? "owner" : "customer";
-              setRole(newRole);
-              setInternalTab(newRole === "customer" ? "today" : "kitchen");
-            }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] hover:bg-[#F2F4F7] transition-colors"
-          >
-            <span className="flex items-center gap-2 whitespace-nowrap">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#0F5132]" />
-              Switch to {role === "customer" ? "Owner Mode" : "Student Mode"}
-            </span>
-            <Badge
-              variant={role === "customer" ? "emerald" : "amber"}
-              size="sm"
-            >
-              {role === "customer" ? "Student" : "Owner"}
-            </Badge>
-          </button>
-
+        {/* User Profile Footer */}
+        <div className="p-3 border-t border-[#F2F4F7] bg-[#FAFAFA]/80">
           <div className="flex items-center justify-between px-2 py-1.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-xs font-bold text-[#0F5132] shrink-0">
-                {userName.charAt(0)}
+                {userName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#101828] truncate">
@@ -232,6 +212,12 @@ export function AppShell({
                 </p>
               </div>
             </div>
+            <Badge
+              variant={role === "customer" ? "emerald" : "amber"}
+              size="sm"
+            >
+              {role === "customer" ? "Student" : "Owner"}
+            </Badge>
           </div>
         </div>
       </aside>
@@ -270,12 +256,7 @@ export function AppShell({
             variant={role === "customer" ? "emerald" : "amber"}
             size="sm"
             dot
-            onClick={() => {
-              const newRole = role === "customer" ? "owner" : "customer";
-              setRole(newRole);
-              setInternalTab(newRole === "customer" ? "today" : "kitchen");
-            }}
-            className="cursor-pointer text-[10px] px-2 py-0.5"
+            className="text-[10px] px-2 py-0.5"
           >
             {role === "customer" ? "Student" : "Owner"}
           </Badge>

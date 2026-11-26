@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   CalendarOff,
   Plus,
@@ -23,7 +25,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { addMessHolidayAction } from "@/app/actions/ownerActions";
-import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 
 interface HolidayItem {
   id: string;
@@ -33,42 +34,29 @@ interface HolidayItem {
 }
 
 export default function OwnerHolidaysPage() {
-  const [holidays, setHolidays] = useState<HolidayItem[]>([
-    {
-      id: "h-1",
-      date: "2026-11-01",
-      slot: "ALL",
-      reason: "Diwali Laxmi Pujan (All Slots Closed)",
-    },
-    {
-      id: "h-2",
-      date: "2026-11-02",
-      slot: "ALL",
-      reason: "Diwali Padwa & Govardhan Puja",
-    },
-    {
-      id: "h-3",
-      date: "2026-11-15",
-      slot: "LUNCH",
-      reason: "Kitchen Exhaust & Water Tank Deep Cleaning",
-    },
-  ]);
+  const router = useRouter();
+  const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
+  const [holidays, setHolidays] = useState<HolidayItem[]>([]);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newDate, setNewDate] = useState("2026-12-25");
   const [newSlot, setNewSlot] = useState<"ALL" | "LUNCH" | "DINNER">("ALL");
   const [newReason, setNewReason] = useState("");
   const [successAlert, setSuccessAlert] = useState("");
-  const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
+  const [activeMessId, setActiveMessId] = useState<string>("");
 
   useEffect(() => {
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((resolvedId) => {
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      setAuthCtx(ctx);
+      const resolvedId = ctx.activeMess.id;
       setActiveMessId(resolvedId);
       supabase
         .from("holidays")
         .select("id, date, reason, slot_id")
         .eq("mess_id", resolvedId)
+        .order("date", { ascending: true })
         .then(({ data }) => {
           if (data && data.length > 0) {
             const mapped: HolidayItem[] = (data as any[]).map((h) => ({
@@ -78,14 +66,22 @@ export default function OwnerHolidaysPage() {
               reason: h.reason,
             }));
             setHolidays(mapped);
+          } else {
+            setHolidays([]);
           }
         });
     });
-  }, []);
+  }, [router]);
 
   const handleAddHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDate || !newReason.trim()) return;
+
+    const res = await addMessHolidayAction({
+      messId: activeMessId,
+      date: newDate,
+      reason: newReason.trim(),
+    });
 
     const newItem: HolidayItem = {
       id: `h-${Date.now()}`,
@@ -97,15 +93,8 @@ export default function OwnerHolidaysPage() {
     setHolidays((prev) => [newItem, ...prev]);
     setIsAddModalOpen(false);
     setNewReason("");
-    setSuccessAlert(`Holiday added for ${newDate}. Auto-skip applied for all students.`);
+    setSuccessAlert(res.message || `Holiday added for ${newDate}. Auto-skip applied for all students.`);
     setTimeout(() => setSuccessAlert(""), 4000);
-
-    // Persist to Supabase and auto-skip meals
-    await addMessHolidayAction({
-      messId: activeMessId,
-      date: newDate,
-      reason: newReason.trim(),
-    });
   };
 
   const handleDeleteHoliday = async (id: string) => {

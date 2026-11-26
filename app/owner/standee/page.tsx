@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Printer,
   ArrowLeft,
@@ -14,17 +15,18 @@ import {
 import { MessKhataLogo, MessKhataMark } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
-import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+import { resolveOwnerMess } from "@/lib/domain/authGuards";
 import QRCode from "qrcode";
 
 export default function StandeePrintPage() {
+  const router = useRouter();
   const printRef = useRef<HTMLDivElement>(null);
 
   const [messData, setMessData] = useState({
-    name: "Annapurna Tiffin & Mess",
-    joinCode: "ANNAP1",
-    address: "Lane 4, Near MIT World Peace University, Kothrud, Pune",
-    slug: "annapurna-tiffin",
+    name: "My Mess",
+    joinCode: "",
+    address: "",
+    slug: "",
   });
   const [origin, setOrigin] = useState("https://messkhata.in");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -34,25 +36,17 @@ export default function StandeePrintPage() {
       setOrigin(window.location.origin);
     }
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((activeMessId) => {
-      supabase
-        .from("messes")
-        .select("name, join_code, slug, address")
-        .eq("id", activeMessId)
-        .maybeSingle()
-        .then(({ data: mess }) => {
-          if (mess) {
-            const m = mess as any;
-            setMessData({
-              name: m.name || "My Mess",
-              joinCode: m.join_code || "MESS01",
-              address: m.address || "Counter Standee",
-              slug: m.slug || m.join_code?.toLowerCase() || "join",
-            });
-          }
-        });
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      const m = ctx.activeMess as any;
+      setMessData({
+        name: m.name || "My Mess",
+        joinCode: m.join_code || m.joinCode || "MESS01",
+        address: m.address || "Counter Standee",
+        slug: m.slug || (m.join_code || m.joinCode || "").toLowerCase() || "join",
+      });
     });
-  }, []);
+  }, [router]);
 
   const messName = messData.name;
   const joinCode = messData.joinCode;

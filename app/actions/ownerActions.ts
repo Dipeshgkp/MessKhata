@@ -143,8 +143,40 @@ export async function recordWalkInMealAction(input: {
 
   try {
     const admin = createAdminClient();
-    const targetMessId = messId || "a1111111-1111-1111-1111-111111111111";
-    const targetSlotId = slotId || "a1000000-0000-0000-0000-000000000002"; // default dinner slot
+    let targetMessId = messId;
+
+    if (!targetMessId) {
+      const supabase = await createServerSupabaseClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: ownerMess } = await admin
+          .from("messes")
+          .select("id")
+          .eq("owner_id", user.id)
+          .limit(1)
+          .maybeSingle();
+        if (ownerMess?.id) targetMessId = ownerMess.id;
+      }
+    }
+
+    if (!targetMessId) {
+      return { success: false, message: "No active mess found to record walk-in meal." };
+    }
+
+    let targetSlotId = slotId;
+    if (!targetSlotId) {
+      const { data: defaultSlot } = await admin
+        .from("meal_slots")
+        .select("id")
+        .eq("mess_id", targetMessId)
+        .limit(1)
+        .maybeSingle();
+      if (defaultSlot?.id) targetSlotId = defaultSlot.id;
+    }
+
+    if (!targetSlotId) {
+      return { success: false, message: "No active meal slot found to record meal." };
+    }
 
     await admin.from("meal_entries").insert({
       mess_id: targetMessId,
@@ -191,13 +223,10 @@ export async function recordPaymentAction(input: {
   const { membershipId, amountPaise, method, date, note } = parsed.data;
   const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
-  let targetMembershipId = membershipId;
+  const targetMembershipId = membershipId;
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
   if (!isUuid) {
-    if (membershipId === "mem-1") targetMembershipId = "a4000000-0000-0000-0000-000000000001";
-    else if (membershipId === "mem-2") targetMembershipId = "a4000000-0000-0000-0000-000000000002";
-    else if (membershipId === "mem-3") targetMembershipId = "a4000000-0000-0000-0000-000000000003";
-    else targetMembershipId = "a4000000-0000-0000-0000-000000000001";
+    return { success: false, message: "Valid membership ID required to record payment." };
   }
 
   try {
@@ -501,9 +530,8 @@ export async function createOrPublishMessAction(input: {
   }
 
   return {
-    success: true,
-    message: "Mess configuration saved.",
-    data: { messId: "a1111111-1111-1111-1111-111111111111" },
+    success: false,
+    message: "Unable to save mess configuration. Please try again.",
   };
 }
 

@@ -42,8 +42,10 @@ import {
   KitchenHeadcountKPIs,
 } from "@/lib/domain/kitchen";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
   recordKitchenOverrideAction,
   recordWalkInMealAction,
@@ -51,133 +53,60 @@ import {
   bulkUpdateMealStatusAction,
 } from "@/app/actions/ownerActions";
 
-// Sample initial kitchen attendance records
-const SEED_KITCHEN_MEALS: KitchenMealRecord[] = [
-  {
-    id: "km-1",
-    name: "Rahul Sharma",
-    phone: "+91 98765 43210",
-    portion: "CUSTOM",
-    customPortionName: "Chicken Thali",
-    isSpecial: true,
-    status: "expected",
-    pricePaise: 12000, // ₹120 Chicken special
-  },
-  {
-    id: "km-2",
-    name: "Amit Verma",
-    phone: "+91 97654 32109",
-    portion: "HALF",
-    isSpecial: false,
-    status: "expected",
-    pricePaise: 6000,
-  },
-  {
-    id: "km-3",
-    name: "Vikram Joshi",
-    phone: "+91 98234 56789",
-    portion: "FULL",
-    isSpecial: true,
-    status: "eaten",
-    pricePaise: 12000,
-  },
-  {
-    id: "km-4",
-    name: "Sneha Kulkarni",
-    phone: "+91 99887 65432",
-    portion: "HALF",
-    isSpecial: false,
-    status: "skipped",
-    pricePaise: 0,
-    overrideNote: "Skipped before 5:30 PM cutoff",
-  },
-  {
-    id: "km-5",
-    name: "Pratik Deshpande",
-    phone: "+91 98112 23344",
-    portion: "FULL",
-    isSpecial: false,
-    status: "expected",
-    pricePaise: 8000,
-  },
-  {
-    id: "km-6",
-    name: "Aditya Nair",
-    phone: "+91 98334 45566",
-    portion: "FULL",
-    isSpecial: false,
-    status: "expected",
-    pricePaise: 8000,
-  },
-  {
-    id: "km-7",
-    name: "Pooja Patil",
-    phone: "+91 98445 56677",
-    portion: "HALF",
-    isSpecial: false,
-    status: "eaten",
-    pricePaise: 6000,
-  },
-  {
-    id: "km-8",
-    name: "Walk-in Guest (Cash)",
-    phone: "Walk-in",
-    portion: "FULL",
-    isSpecial: false,
-    status: "eaten",
-    pricePaise: 8000,
-    isWalkIn: true,
-  },
-];
-
 function KitchenDashboardContent() {
+  const router = useRouter();
+  const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
+
   // Date & Slot state
-  const [selectedDate, setSelectedDate] = useState("Today, 26 Nov 2026");
+  const [selectedDate, setSelectedDate] = useState("Today");
   const [selectedSlot, setSelectedSlot] = useState<"Morning" | "Lunch" | "Dinner">("Dinner");
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
 
-    // Supabase Realtime channel subscription for meal_entries
     const supabase = createClient();
-    const channel = supabase
-      .channel("realtime-kitchen-meal-entries")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "meal_entries",
-        },
-        (payload: any) => {
-          if (payload.eventType === "UPDATE" && payload.new) {
-            const updated = payload.new as {
-              id: string;
-              status: "expected" | "eaten" | "skipped" | "no_show";
-              override_note?: string;
-            };
-            setMeals((prev) =>
-              prev.map((m) =>
-                m.id === updated.id
-                  ? {
-                      ...m,
-                      status: updated.status,
-                      overrideNote: updated.override_note || m.overrideNote,
-                    }
-                  : m
-              )
-            );
+    let channel: any = null;
+
+    resolveOwnerMess(supabase, router).then(async (ctx) => {
+      if (!ctx) return;
+      setOwnerCtx(ctx);
+      const activeMessId = ctx.activeMess.id;
+
+      // Supabase Realtime channel subscription for meal_entries
+      channel = supabase
+        .channel(`realtime-kitchen-${activeMessId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "meal_entries",
+            filter: `mess_id=eq.${activeMessId}`,
+          },
+          (payload: any) => {
+            if (payload.eventType === "UPDATE" && payload.new) {
+              const updated = payload.new as {
+                id: string;
+                status: "expected" | "eaten" | "skipped" | "no_show";
+                override_note?: string;
+              };
+              setMeals((prev) =>
+                prev.map((m) =>
+                  m.id === updated.id
+                    ? {
+                        ...m,
+                        status: updated.status,
+                        overrideNote: updated.override_note || m.overrideNote,
+                      }
+                    : m
+                )
+              );
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
 
-    // Fetch live kitchen attendance records from Supabase
-    getActiveOwnerMessId(supabase).then(async (activeMessId) => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        const isOwnerLoggedIn = Boolean(user);
-
         const { data } = await supabase
           .from("meal_entries")
           .select("id, status, price_paise_snapshot, override_note, memberships(status, customer_id, profiles:customer_id(full_name, phone))")
@@ -193,7 +122,7 @@ function KitchenDashboardContent() {
             .map((entry, idx) => ({
               id: entry.id,
               name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
-              phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
+              phone: entry.memberships?.profiles?.phone || "",
               portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
               isSpecial: entry.price_paise_snapshot > 8000,
               status: entry.status || "expected",
@@ -201,8 +130,7 @@ function KitchenDashboardContent() {
               overrideNote: entry.override_note || undefined,
             }));
           setMeals(liveMeals);
-        } else if (isOwnerLoggedIn) {
-          // Clean empty state for logged-in mess owner when no meals recorded
+        } else {
           setMeals([]);
         }
       } catch (err) {
@@ -211,9 +139,11 @@ function KitchenDashboardContent() {
     });
 
     return () => {
-      supabase.removeChannel(channel);
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
     };
-  }, []);
+  }, [router]);
 
   const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "19:30";
   const cutoffStatus = getMealCutoffStatus(
@@ -226,7 +156,7 @@ function KitchenDashboardContent() {
   const [activeFilter, setActiveFilter] = useState<"all" | "eating" | "skipped" | "pending">("all");
 
   // Attendance Records state
-  const [meals, setMeals] = useState<KitchenMealRecord[]>(SEED_KITCHEN_MEALS);
+  const [meals, setMeals] = useState<KitchenMealRecord[]>([]);
 
   // Bulk Action Undo state
   const [undoToastVisible, setUndoToastVisible] = useState(false);
@@ -385,9 +315,9 @@ function KitchenDashboardContent() {
     <AppShell
       role="owner"
       activeTab="kitchen"
-      messName="Annapurna Tiffin & Mess"
-      messCode="ANNAP1"
-      userName="Ramesh Patil"
+      messName={ownerCtx?.activeMess.name}
+      messCode={ownerCtx?.activeMess.joinCode}
+      userName={ownerCtx?.profile.fullName}
     >
       <div className="space-y-4 max-w-lg mx-auto w-full pb-24">
         {/* ======================================================= */}
@@ -791,7 +721,7 @@ function KitchenDashboardContent() {
       <CookSlipModal
         isOpen={isCookSlipModalOpen}
         onClose={() => setIsCookSlipModalOpen(false)}
-        messName="Annapurna Tiffin & Mess"
+        messName={ownerCtx?.activeMess.name || "My Mess"}
         dateStr={selectedDate}
         slotName={selectedSlot}
         servingTime={selectedSlot === "Dinner" ? "07:30 - 09:30 PM" : "12:30 - 02:30 PM"}

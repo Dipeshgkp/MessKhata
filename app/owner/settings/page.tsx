@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { resolveOwnerMess } from "@/lib/domain/authGuards";
 import {
   Building2,
   CalendarDays,
@@ -34,7 +36,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { updateMessSettingsAction, saveMessPortionsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
-import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+
 import { Upload, Image as ImageIcon } from "lucide-react";
 
 interface SettingsPortion {
@@ -54,38 +56,30 @@ export default function OwnerSettingsPage() {
   const [saveAlert, setSaveAlert] = useState(false);
 
   // Settings State
-  const [messName, setMessName] = useState("Annapurna Tiffin & Mess");
-  const [address, setAddress] = useState(
-    "Lane 4, Near MIT World Peace University, Kothrud, Pune"
-  );
-  const [phone, setPhone] = useState("+91 98220 12345");
-  const [joinCode, setJoinCode] = useState("ANNAP1");
-  const [upiId, setUpiId] = useState("ramesh.patil@okaxis");
+  const [messName, setMessName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [upiId, setUpiId] = useState("");
   const [upiQrUrl, setUpiQrUrl] = useState<string>("");
   const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [walkInMode, setWalkInMode] = useState(true);
   const [allowPause, setAllowPause] = useState(true);
   const [isPublic, setIsPublic] = useState(false);
-  const [areaLandmark, setAreaLandmark] = useState("Lane 4, Near MIT World Peace University, Kothrud, Pune");
+  const [areaLandmark, setAreaLandmark] = useState("");
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
-  const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
+  const [activeMessId, setActiveMessId] = useState<string>("");
 
-  const [lunchPortions, setLunchPortions] = useState<SettingsPortion[]>([
-    { id: "p-lunch-half", slotName: "Lunch", name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
-    { id: "p-lunch-full", slotName: "Lunch", name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
-    { id: "p-lunch-chicken", slotName: "Lunch", name: "Chicken Thali", priceRupees: "120", pricePaise: 12000, isDefault: false, isCustom: true, note: "Special Chicken Thali" },
-  ]);
+  const [lunchPortions, setLunchPortions] = useState<SettingsPortion[]>([]);
+  const [dinnerPortions, setDinnerPortions] = useState<SettingsPortion[]>([]);
 
-  const [dinnerPortions, setDinnerPortions] = useState<SettingsPortion[]>([
-    { id: "p-dinner-half", slotName: "Dinner", name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
-    { id: "p-dinner-full", slotName: "Dinner", name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
-    { id: "p-dinner-chicken", slotName: "Dinner", name: "Chicken Thali", priceRupees: "120", pricePaise: 12000, isDefault: false, isCustom: true, note: "Special Chicken Thali" },
-  ]);
-
+  const router = useRouter();
   useEffect(() => {
     const supabase = createClient();
-    getActiveOwnerMessId(supabase).then((resolvedId) => {
+    resolveOwnerMess(supabase, router).then((ctx) => {
+      if (!ctx) return;
+      const resolvedId = ctx.activeMess.id;
       setActiveMessId(resolvedId);
       supabase
         .from("messes")
@@ -139,7 +133,9 @@ export default function OwnerSettingsPage() {
     });
   }, []);
 
-  const joinUrl = `https://messkhata.in/join/annapurna-tiffin`;
+  const joinUrl = typeof window !== "undefined" && joinCode
+    ? `${window.location.origin}/join?code=${joinCode}`
+    : "https://messkhata.in/join";
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(joinUrl);
@@ -988,8 +984,8 @@ export default function OwnerSettingsPage() {
       <QrStandeeModal
         isOpen={isQrModalOpen}
         onClose={() => setIsQrModalOpen(false)}
-        messName={messName}
-        slug="annapurna-tiffin"
+        messName={messName || "My Mess"}
+        slug=""
         joinCode={joinCode}
         address={address}
         phone={phone}

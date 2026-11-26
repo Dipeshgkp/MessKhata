@@ -249,7 +249,7 @@ export default function SupportPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <Input
                   label="Full Name *"
-                  placeholder="e.g. Rahul Sharma"
+                  placeholder="e.g. Aarav Sharma"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   leftIcon={<User className="w-4 h-4 text-[#667085]" />}
@@ -259,7 +259,7 @@ export default function SupportPage() {
                 <Input
                   label="Email for Reply *"
                   type="email"
-                  placeholder="e.g. rahul@college.edu"
+                  placeholder="e.g. aarav@college.edu"
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   leftIcon={<Mail className="w-4 h-4 text-[#667085]" />}
@@ -279,7 +279,7 @@ export default function SupportPage() {
 
                 <Input
                   label="Mess Code (Optional)"
-                  placeholder="e.g. ANNAP1 or SHIV09"
+                  placeholder="e.g. 6-character mess code"
                   value={messCode}
                   onChange={(e) => setMessCode(e.target.value.toUpperCase())}
                   hint="Leave empty if not enrolled yet"

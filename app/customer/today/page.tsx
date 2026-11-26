@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Clock,
   CheckCircle2,
@@ -27,7 +28,13 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Input } from "@/components/ui/Input";
 import { formatPaise } from "@/lib/domain/currency";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
-import { getMonthDateRange } from "@/lib/domain/date";
+import {
+  getMonthDateRange,
+  getTodayIST,
+  getWeekdayNameIST,
+  addDaysToDateStr,
+} from "@/lib/domain/date";
+import { calculateKhataBalance, LedgerItem } from "@/lib/domain/billing";
 import {
   toggleMealSkipAction,
   changeMealPortionAction,
@@ -38,23 +45,24 @@ import {
 } from "@/app/actions/customerActions";
 import { createClient } from "@/lib/supabase/client";
 import { enqueueOfflineSkip, syncPendingSkips } from "@/lib/offline/skipQueue";
+import { resolveCustomerMembership } from "@/lib/domain/authGuards";
 import { cn } from "@/lib/utils";
 
 // 7-day pill generator around today
 const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function generateCustomerDateStrip() {
+  const todayIST = getTodayIST();
   const list = [];
-  const today = new Date("2026-11-26T00:00:00Z");
   // Start from yesterday (-1) to +5 days
   for (let i = -1; i <= 5; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = addDaysToDateStr(todayIST, i);
+    const dayName = getWeekdayNameIST(dateStr, "short");
+    const dayNum = parseInt(dateStr.split("-")[2], 10);
     list.push({
       dateStr,
-      dayName: DAYS_OF_WEEK[d.getDay()],
-      dayNum: d.getDate(),
+      dayName,
+      dayNum,
       isToday: i === 0,
       isYesterday: i === -1,
       isTomorrow: i === 1,
@@ -65,10 +73,15 @@ function generateCustomerDateStrip() {
 }
 
 function CustomerTodayContent() {
+  const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
-  const [monthDuePaise, setMonthDuePaise] = useState(142000); // default ₹1,420
-  const [mealsEatenCount, setMealsEatenCount] = useState(19);
-  const [activeMembershipId, setActiveMembershipId] = useState<string>("a4000000-0000-0000-0000-000000000001");
+  const [monthDuePaise, setMonthDuePaise] = useState(0);
+  const [mealsEatenCount, setMealsEatenCount] = useState(0);
+  const [skipsSavedCount, setSkipsSavedCount] = useState(0);
+  const [activeMembershipId, setActiveMembershipId] = useState<string>("");
+  const [activeMessName, setActiveMessName] = useState<string>("");
+  const [activeMessCode, setActiveMessCode] = useState<string>("");
+  const [activeUserName, setActiveUserName] = useState<string>("");
 
   useEffect(() => {
     setIsMounted(true);
@@ -87,23 +100,14 @@ function CustomerTodayContent() {
     const supabase = createClient();
     async function loadCustomerData() {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        let targetMemId = "a4000000-0000-0000-0000-000000000001";
+        const authCtx = await resolveCustomerMembership(supabase, router);
+        if (!authCtx) return;
 
-        if (user) {
-          const { data: mem } = await supabase
-            .from("memberships")
-            .select("id, mess_id, status")
-            .eq("customer_id", user.id)
-            .eq("status", "approved")
-            .limit(1)
-            .maybeSingle();
-
-          if (mem && (mem as any).id) {
-            targetMemId = (mem as any).id;
-            setActiveMembershipId((mem as any).id);
-          }
-        }
+        const targetMemId = authCtx.activeMembership.id;
+        setActiveMembershipId(targetMemId);
+        setActiveMessName(authCtx.activeMembership.messName);
+        setActiveMessCode(authCtx.activeMembership.messCode);
+        setActiveUserName(authCtx.profile.fullName);
 
         const { startOfMonth, endOfMonth } = getMonthDateRange();
 
@@ -120,19 +124,40 @@ function CustomerTodayContent() {
           setMealsEatenCount(eaten.length);
         }
 
-        // Live khata dues
+        // Live skips count
+        const { data: skips } = await supabase
+          .from("meal_entries")
+          .select("id")
+          .eq("membership_id", targetMemId)
+          .gte("date", startOfMonth)
+          .lte("date", endOfMonth)
+          .eq("status", "skipped");
+
+        if (skips) {
+          setSkipsSavedCount(skips.length);
+        }
+
+        // Live khata dues - strictly matches /customer/passbook
         const { data: ledger } = await supabase
           .from("ledger_entries")
-          .select("type, amount_paise")
+          .select("*")
           .eq("membership_id", targetMemId);
 
         if (ledger && ledger.length > 0) {
-          let due = 0;
-          for (const tx of (ledger as any[])) {
-            if (tx.type === "charge") due += tx.amount_paise;
-            else if (tx.type === "payment" || tx.type === "credit") due -= tx.amount_paise;
-          }
-          setMonthDuePaise(Math.max(0, due));
+          const ledgerItems: LedgerItem[] = (ledger as any[]).map((tx) => ({
+            id: tx.id,
+            membershipId: tx.membership_id,
+            type: tx.type,
+            amountPaise: tx.amount_paise,
+            date: tx.date,
+            note: tx.note || "",
+            method: tx.method,
+            createdAt: tx.created_at,
+          }));
+          const khata = calculateKhataBalance(ledgerItems);
+          setMonthDuePaise(Math.max(0, khata.balancePaise));
+        } else {
+          setMonthDuePaise(0);
         }
       } catch (err) {
         console.warn("Failed to load customer today initial data:", err);
@@ -285,7 +310,7 @@ function CustomerTodayContent() {
       customPricePaise: undefined as number | undefined,
       halfPricePaise: 6000,
       fullPricePaise: 8000,
-      menuItems: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Boondi Raita"],
+      menuItems: [] as string[],
       isSpecial: false,
       specialLabel: "",
       specialPricePaise: 0,
@@ -304,15 +329,12 @@ function CustomerTodayContent() {
       customPricePaise: undefined as number | undefined,
       halfPricePaise: 6000,
       fullPricePaise: 8000,
-      menuItems: ["Shahi Paneer", "Dal Makhani", "3 Butter Phulkas", "Jeera Rice", "Gulab Jamun"],
-      isSpecial: true,
-      specialLabel: "Wednesday Chicken / Paneer Feast",
-      specialPricePaise: 4000, // +₹40 special addon
+      menuItems: [] as string[],
+      isSpecial: false,
+      specialLabel: "",
+      specialPricePaise: 0,
       specialOptedIn: false,
-      enabledCustomOptions: [
-        { id: "custom-chicken-opt", name: "Chicken Thali", pricePaise: 12000 },
-        { id: "custom-paneer-opt", name: "Paneer Special Thali", pricePaise: 11000 },
-      ] as Array<{ id: string; name: string; pricePaise: number }>,
+      enabledCustomOptions: [] as Array<{ id: string; name: string; pricePaise: number }>,
     },
   ]);
 
@@ -543,9 +565,9 @@ function CustomerTodayContent() {
     <AppShell
       role="customer"
       activeTab="today"
-      messName="Annapurna Tiffin & Mess"
-      messCode="ANNAP1"
-      userName="Rahul Sharma"
+      messName={activeMessName || undefined}
+      messCode={activeMessCode || undefined}
+      userName={activeUserName || undefined}
     >
       <div className="space-y-4 max-w-lg mx-auto w-full">
         {feedbackNotice && (
@@ -586,7 +608,7 @@ function CustomerTodayContent() {
                 {mealsEatenCount} Plates
               </p>
               <span className="text-[10px] text-[#475467] font-medium flex items-center gap-1 mt-0.5">
-                <span>6 Skips Saved</span>
+                <span>{skipsSavedCount} Skips Saved</span>
                 <ChevronRight className="w-3 h-3" />
               </span>
             </Card>
@@ -669,7 +691,7 @@ function CustomerTodayContent() {
                       {meal.slotName} Slot
                     </span>
                     <h3 className="text-base font-bold text-white">
-                      Annapurna Kitchen
+                      {activeMessName || "Kitchen"}
                     </h3>
                   </div>
 

@@ -83,7 +83,7 @@ export default function PrivacyPolicyPage() {
               <li>Providing mess owners with accurate daily headcounts to prepare the right quantity of food and minimize food waste.</li>
               <li>Maintaining a transparent, double-entry passbook ledger between students and their enrolled mess.</li>
               <li>
-                <strong>Strict Tenant Isolation:</strong> Every mess is cryptographically and logically isolated using PostgreSQL Row-Level Security (RLS). Owner A can never view students, menus, or financial balances belonging to Owner B. Student 1 can never access Student 2&apos;s passbook.
+                <strong>Private Per-Mess Account Isolation:</strong> Every mess account is strictly isolated. Owner A can never view students, menus, or financial balances belonging to Owner B. Student 1 can never access Student 2&apos;s passbook.
               </li>
               <li>
                 <strong>Zero Commercial Selling:</strong> We never sell, rent, monetize, or trade user data to third-party data brokers, telemarketers, or advertising networks.

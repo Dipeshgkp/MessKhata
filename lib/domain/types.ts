@@ -21,7 +21,7 @@ export interface MealSlotConfig {
 export interface MessConfig {
   id: string;
   name: string;
-  code: string; // 6-char unique join code e.g. "ANNAP1"
+  code: string; // 6-char unique join code e.g. "MK7821"
   ownerId: string;
   phone: string;
   address: string;
