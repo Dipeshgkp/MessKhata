@@ -52,6 +52,29 @@ import { cn } from "@/lib/utils";
 // 7-day pill generator around today
 const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+function computeSlotCutoffTime24h(slot?: {
+  cutoff_time?: string | null;
+  cutoff_hours?: number | null;
+  start_time?: string | null;
+  name?: string | null;
+}): string {
+  if (slot?.cutoff_time) {
+    return slot.cutoff_time.substring(0, 5);
+  }
+  const startTime = slot?.start_time ? slot.start_time.substring(0, 5) : "";
+  const cutoffHours = typeof slot?.cutoff_hours === "number" ? slot.cutoff_hours : 2;
+  if (startTime) {
+    const [h, m] = startTime.split(":").map(Number);
+    let cutoffH = (h || 0) - cutoffHours;
+    if (cutoffH < 0) cutoffH += 24;
+    return `${cutoffH.toString().padStart(2, "0")}:${(m || 0).toString().padStart(2, "0")}`;
+  }
+  const name = slot?.name?.toLowerCase() || "";
+  if (name.includes("dinner") || name.includes("night")) return "17:30";
+  if (name.includes("morning") || name.includes("breakfast")) return "07:00";
+  return "10:30";
+}
+
 function generateCustomerDateStrip() {
   const todayIST = getTodayIST();
   const list = [];
@@ -80,6 +103,7 @@ function CustomerTodayContent() {
   const [mealsEatenCount, setMealsEatenCount] = useState(0);
   const [skipsSavedCount, setSkipsSavedCount] = useState(0);
   const [activeMembershipId, setActiveMembershipId] = useState<string>("");
+  const [activeMessId, setActiveMessId] = useState<string>("");
   const [activeMessName, setActiveMessName] = useState<string>("");
   const [activeMessCode, setActiveMessCode] = useState<string>("");
   const [activeUserName, setActiveUserName] = useState<string>("");
@@ -105,7 +129,9 @@ function CustomerTodayContent() {
         if (!authCtx) return;
 
         const targetMemId = authCtx.activeMembership.id;
+        const targetMessId = authCtx.activeMembership.messId;
         setActiveMembershipId(targetMemId);
+        setActiveMessId(targetMessId);
         setActiveMessName(authCtx.activeMembership.messName);
         setActiveMessCode(authCtx.activeMembership.messCode);
         setActiveUserName(authCtx.profile.fullName);
@@ -176,23 +202,45 @@ function CustomerTodayContent() {
   const [feedbackNotice, setFeedbackNotice] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Live query to fetch live meal entries and enabled custom portions for the selected day/menu
+  // Live query to fetch live meal entries, slots, and published menus for the selected day
   useEffect(() => {
     if (!activeMembershipId) return;
     const supabase = createClient();
     async function loadDayData() {
       try {
-        const { data: customPortions } = await supabase
-          .from("portion_types")
-          .select("id, name, price_paise, slot_id, is_custom")
-          .eq("is_custom", true);
+        // 1. Fetch active slots for this mess
+        let slotsQuery = supabase
+          .from("meal_slots")
+          .select("id, name, start_time, end_time, cutoff_type, cutoff_time, cutoff_hours, sort_order, is_active")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true });
+        if (activeMessId) {
+          slotsQuery = slotsQuery.eq("mess_id", activeMessId);
+        }
+        const { data: slotsData } = await slotsQuery;
+        const messSlots = slotsData || [];
 
-        const { data: dayMenus } = await supabase
+        // 2. Fetch custom portions for this mess
+        let portionQuery = supabase
+          .from("portion_types")
+          .select("id, name, price_paise, slot_id, is_custom, is_default")
+          .eq("is_custom", true);
+        if (activeMessId) {
+          portionQuery = portionQuery.eq("mess_id", activeMessId);
+        }
+        const { data: customPortions } = await portionQuery;
+
+        // 3. Fetch day menus for this mess and date
+        let menuQuery = supabase
           .from("menus")
           .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price_paise, meal_slots:slot_id(name)")
           .eq("date", selectedDate);
+        if (activeMessId) {
+          menuQuery = menuQuery.eq("mess_id", activeMessId);
+        }
+        const { data: dayMenus } = await menuQuery;
 
-        // Fetch live meal entries for active member
+        // 4. Fetch live meal entries for active member
         const { data: realEntries } = await supabase
           .from("meal_entries")
           .select(`
@@ -208,7 +256,9 @@ function CustomerTodayContent() {
               name,
               start_time,
               end_time,
-              cutoff_time
+              cutoff_type,
+              cutoff_time,
+              cutoff_hours
             ),
             portion_types:portion_type_id (
               id,
@@ -220,13 +270,73 @@ function CustomerTodayContent() {
           .eq("membership_id", activeMembershipId)
           .eq("date", selectedDate);
 
+        // Build unified meals list
+        if (messSlots && (messSlots as any[]).length > 0) {
+          const mapped = (messSlots as any[]).map((slot: any) => {
+            const slotName = slot.name || "Meal";
+            const matchingEntry = (realEntries as any[])?.find(
+              (e) => e.slot_id === slot.id || e.meal_slots?.name?.toLowerCase() === slotName.toLowerCase()
+            );
+            const menu = (dayMenus as any[])?.find(
+              (dm) =>
+                dm.slot_id === slot.id ||
+                dm.meal_slots?.name?.toLowerCase() === slotName.toLowerCase()
+            );
+
+            const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
+            const available = ((customPortions as any[]) || [])
+              .filter((cp) => cp.slot_id === slot.id && (enabledIds.length === 0 || enabledIds.includes(cp.id)))
+              .map((cp) => ({
+                id: cp.id,
+                name: cp.name,
+                pricePaise: cp.price_paise,
+              }));
+
+            const startTime = slot.start_time ? slot.start_time.substring(0, 5) : "12:30";
+            const endTime = slot.end_time ? slot.end_time.substring(0, 5) : "14:30";
+            const cutoff = computeSlotCutoffTime24h(slot);
+
+            const entryStatus = matchingEntry?.status || "expected";
+            const entryPortion = matchingEntry?.portion_types?.is_custom
+              ? "CUSTOM"
+              : matchingEntry?.portion_types?.name?.toLowerCase().includes("half")
+              ? "HALF"
+              : "FULL";
+
+            return {
+              id: matchingEntry?.id || `slot-${slot.id}`,
+              slotId: slot.id,
+              slotName,
+              timing: `${formatTime12h(startTime)} – ${formatTime12h(endTime)}`,
+              cutoffTime24h: cutoff,
+              status: entryStatus as "expected" | "skipped" | "eaten",
+              portion: entryPortion as "HALF" | "FULL" | "CUSTOM",
+              customPortionId: matchingEntry?.portion_types?.is_custom ? matchingEntry.portion_types.id : undefined,
+              customPortionName: matchingEntry?.portion_types?.is_custom ? matchingEntry.portion_types.name : undefined,
+              customPricePaise: matchingEntry?.portion_types?.is_custom ? matchingEntry.price_paise_snapshot : undefined,
+              halfPricePaise: 6000,
+              fullPricePaise: 8000,
+              menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
+              isSpecial: Boolean(menu?.is_special),
+              specialLabel: menu?.special_label || "",
+              specialPricePaise: menu?.special_price_paise || 4000,
+              specialOptedIn: Boolean(matchingEntry?.is_special_opt_in),
+              enabledCustomOptions: available,
+            };
+          });
+
+          setMeals(mapped);
+          return;
+        }
+
+        // Fallback if no messSlots found but realEntries exists
         if (realEntries && realEntries.length > 0) {
           const mapped = (realEntries as any[]).map((entry) => {
             const slotName = entry.meal_slots?.name || "Meal";
             const menu = (dayMenus as any[])?.find(
               (dm) =>
-                dm.meal_slots?.name?.toLowerCase() === slotName.toLowerCase() ||
-                dm.slot_id === entry.slot_id
+                dm.slot_id === entry.slot_id ||
+                dm.meal_slots?.name?.toLowerCase() === slotName.toLowerCase()
             );
             const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
             const available = ((customPortions as any[]) || [])
@@ -239,7 +349,7 @@ function CustomerTodayContent() {
 
             const startTime = entry.meal_slots?.start_time ? entry.meal_slots.start_time.substring(0, 5) : "12:30";
             const endTime = entry.meal_slots?.end_time ? entry.meal_slots.end_time.substring(0, 5) : "14:30";
-            const cutoff = entry.meal_slots?.cutoff_time ? entry.meal_slots.cutoff_time.substring(0, 5) : "10:30";
+            const cutoff = computeSlotCutoffTime24h(entry.meal_slots);
 
             return {
               id: entry.id,
@@ -254,7 +364,7 @@ function CustomerTodayContent() {
               customPricePaise: entry.portion_types?.is_custom ? entry.price_paise_snapshot : undefined,
               halfPricePaise: 6000,
               fullPricePaise: 8000,
-              menuItems: menu?.items || ["Standard Daily Thali", "Dal Tadka", "Phulkas", "Jeera Rice"],
+              menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
               isSpecial: Boolean(menu?.is_special),
               specialLabel: menu?.special_label || "",
               specialPricePaise: menu?.special_price_paise || 4000,
@@ -267,36 +377,13 @@ function CustomerTodayContent() {
           return;
         }
 
-        if (customPortions && customPortions.length > 0 && dayMenus && dayMenus.length > 0) {
-          setMeals((prev) =>
-            prev.map((m) => {
-              const menu = (dayMenus as any[]).find(
-                (dm) =>
-                  dm.meal_slots?.name?.toLowerCase() === m.slotName.toLowerCase() ||
-                  dm.slot_id === m.id
-              );
-              const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
-              const available = (customPortions as any[])
-                .filter((cp) => enabledIds.includes(cp.id))
-                .map((cp) => ({
-                  id: cp.id,
-                  name: cp.name,
-                  pricePaise: cp.price_paise,
-                }));
-
-              return {
-                ...m,
-                enabledCustomOptions: available,
-              };
-            })
-          );
-        }
-      } catch {
-        // Keep initial fallback state
+        setMeals([]);
+      } catch (err) {
+        console.warn("Failed to load customer day data:", err);
       }
     }
     loadDayData();
-  }, [selectedDate, activeMembershipId]);
+  }, [selectedDate, activeMembershipId, activeMessId]);
 
   // Meals for Today
   const [meals, setMeals] = useState<any[]>([]);
@@ -304,6 +391,7 @@ function CustomerTodayContent() {
   // Skip Confirmation Drawer State
   const [skipTargetMeal, setSkipTargetMeal] = useState<(typeof meals)[0] | null>(null);
   const [isSkipDrawerOpen, setIsSkipDrawerOpen] = useState(false);
+  const [isSkipping, setIsSkipping] = useState(false);
   const [isPauseDrawerOpen, setIsPauseDrawerOpen] = useState(false);
 
   // Multi-day pause state
@@ -319,7 +407,7 @@ function CustomerTodayContent() {
   // Confirm Skip Action (Server Enforced)
   const handleConfirmSkip = async () => {
     if (!skipTargetMeal) return;
-    setIsSkipDrawerOpen(false);
+    setIsSkipping(true);
 
     try {
       const res = await toggleMealSkipAction({
@@ -335,56 +423,66 @@ function CustomerTodayContent() {
       if (!res.success) {
         setErrorMessage(res.message);
         setTimeout(() => setErrorMessage(""), 4500);
+        setIsSkipDrawerOpen(false);
         return;
       }
 
       setMeals((prev) =>
         prev.map((m) =>
-          m.id === skipTargetMeal.id
+          m.id === skipTargetMeal.id || (m.slotId && m.slotId === (skipTargetMeal as any).slotId)
             ? { ...m, status: res.newStatus || "skipped" }
             : m
         )
       );
 
+      // Increment skips saved count
+      setSkipsSavedCount((prev) => prev + 1);
+
       setFeedbackNotice(res.message);
       setTimeout(() => setFeedbackNotice(""), 3500);
-    } catch {
-      // Local fallback
-      setMeals((prev) =>
-        prev.map((m) =>
-          m.id === skipTargetMeal.id ? { ...m, status: "skipped" } : m
-        )
-      );
-      setFeedbackNotice("Meal marked as skipped (₹0 charged). Kitchen notified.");
-      setTimeout(() => setFeedbackNotice(""), 3500);
+      setIsSkipDrawerOpen(false);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Failed to skip meal. Please try again.");
+      setTimeout(() => setErrorMessage(""), 4500);
+      setIsSkipDrawerOpen(false);
+    } finally {
+      setIsSkipping(false);
     }
   };
 
   // Undo Skip Action
   const handleUndoSkip = async (meal: (typeof meals)[0]) => {
-    const res = await toggleMealSkipAction({
-      mealEntryId: meal.id,
-      currentStatus: "skipped",
-      cutoffTime24h: meal.cutoffTime24h,
-      dateStr: selectedDate,
-      membershipId: activeMembershipId,
-      slotName: meal.slotName,
-      slotId: (meal as any).slotId,
-    });
+    try {
+      const res = await toggleMealSkipAction({
+        mealEntryId: meal.id,
+        currentStatus: "skipped",
+        cutoffTime24h: meal.cutoffTime24h,
+        dateStr: selectedDate,
+        membershipId: activeMembershipId,
+        slotName: meal.slotName,
+        slotId: (meal as any).slotId,
+      });
 
-    if (!res.success) {
-      setErrorMessage(res.message);
+      if (!res.success) {
+        setErrorMessage(res.message);
+        setTimeout(() => setErrorMessage(""), 4500);
+        return;
+      }
+
+      setMeals((prev) =>
+        prev.map((m) =>
+          m.id === meal.id || (m.slotId && m.slotId === (meal as any).slotId)
+            ? { ...m, status: res.newStatus || "expected" }
+            : m
+        )
+      );
+      setSkipsSavedCount((prev) => Math.max(0, prev - 1));
+      setFeedbackNotice(res.message);
+      setTimeout(() => setFeedbackNotice(""), 3500);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Failed to undo skip.");
       setTimeout(() => setErrorMessage(""), 4500);
-      return;
     }
-
-    setMeals((prev) =>
-      prev.map((m) =>
-        m.id === meal.id ? { ...m, status: res.newStatus || "expected" } : m
-      )
-    );
-    setFeedbackNotice(res.message);
-    setTimeout(() => setFeedbackNotice(""), 3500);
   };
 
   // Change Portion Action (Half vs Full)
@@ -728,8 +826,8 @@ function CustomerTodayContent() {
                         <span className="font-bold block">{meal.specialLabel}</span>
                         <span className="text-[11px] text-[#78350F]">
                           {meal.specialOptedIn
-                            ? "Special feast active (+₹40) • Included tonight"
-                            : "Special feast available tonight (+₹40)"}
+                            ? `Special feast active (+₹40) • Included for ${meal.slotName}`
+                            : `Special feast available for ${meal.slotName} (+₹40)`}
                         </span>
                       </div>
                     </div>
@@ -756,11 +854,17 @@ function CustomerTodayContent() {
                     <span className="text-[10px] font-bold text-[#667085] uppercase tracking-wider block mb-1">
                       Today&apos;s Dishes
                     </span>
-                    {meal.menuItems.map((dish: string, i: number) => (
-                      <p key={i} className="font-medium">
-                        • {dish}
+                    {meal.menuItems && meal.menuItems.length > 0 ? (
+                      meal.menuItems.map((dish: string, i: number) => (
+                        <p key={i} className="font-medium">
+                          • {dish}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="text-[#667085] italic text-[11px]">
+                        Menu not published for this slot yet.
                       </p>
-                    ))}
+                    )}
                   </div>
 
                   {/* Thumb-Friendly Controls: Segmented Portion Toggle (48px Touch Target) */}
@@ -882,7 +986,7 @@ function CustomerTodayContent() {
                         disabled={isCutoffPassed}
                         leftIcon={<RotateCcw className="w-4 h-4" />}
                       >
-                        Undo Skip &amp; Eat Tonight
+                        Undo {meal.slotName} Skip
                       </Button>
                     ) : (
                       <Button
@@ -893,7 +997,7 @@ function CustomerTodayContent() {
                         disabled={isCutoffPassed}
                         leftIcon={<XCircle className="w-4 h-4" />}
                       >
-                        {isCutoffPassed ? "Cutoff Closed (Locked)" : "Skip Tonight's Dinner"}
+                        {isCutoffPassed ? "Cutoff Closed (Locked)" : `Skip ${meal.slotName}`}
                       </Button>
                     )}
                   </div>
@@ -920,7 +1024,9 @@ function CustomerTodayContent() {
       {/* Skip Confirmation BottomSheet */}
       <BottomSheet
         isOpen={isSkipDrawerOpen}
-        onClose={() => setIsSkipDrawerOpen(false)}
+        onClose={() => {
+          if (!isSkipping) setIsSkipDrawerOpen(false);
+        }}
         title="Confirm Meal Skip"
         description={`Skip ${skipTargetMeal?.slotName} on ${selectedDate}`}
       >
@@ -928,7 +1034,7 @@ function CustomerTodayContent() {
           <div className="p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#78350F] space-y-1">
             <p className="font-bold flex items-center gap-1.5 text-[#B45309]">
               <Clock className="w-4 h-4" />
-              <span>Cutoff: {skipTargetMeal?.cutoffTime24h} IST</span>
+              <span>Cutoff: {formatTime12h(skipTargetMeal?.cutoffTime24h || "")} IST</span>
             </p>
             <p>
               ₹0 will be debited for this meal. The kitchen headcount will be decremented immediately.
@@ -939,6 +1045,7 @@ function CustomerTodayContent() {
             <Button
               variant="secondary"
               size="lg"
+              disabled={isSkipping}
               onClick={() => setIsSkipDrawerOpen(false)}
             >
               Cancel
@@ -946,9 +1053,11 @@ function CustomerTodayContent() {
             <Button
               variant="danger"
               size="lg"
+              disabled={isSkipping}
+              isLoading={isSkipping}
               onClick={handleConfirmSkip}
             >
-              Yes, Skip Meal
+              {isSkipping ? "Skipping..." : "Yes, Skip Meal"}
             </Button>
           </div>
         </div>

@@ -85,10 +85,34 @@ export async function toggleMealSkipAction(params: {
     const { data: { user } } = await supabase.auth.getUser();
     const admin = createAdminClient();
 
+    let targetMemId = membershipId;
+    let targetMessId = "";
+
+    if (targetMemId) {
+      const { data: mem } = await admin
+        .from("memberships")
+        .select("id, mess_id")
+        .eq("id", targetMemId)
+        .maybeSingle();
+      if (mem?.mess_id) targetMessId = mem.mess_id;
+    } else if (user) {
+      const { data: mem } = await admin
+        .from("memberships")
+        .select("id, mess_id")
+        .eq("customer_id", user.id)
+        .eq("status", "approved")
+        .limit(1)
+        .maybeSingle();
+      if (mem?.id) {
+        targetMemId = mem.id;
+        targetMessId = mem.mess_id;
+      }
+    }
+
+    let updated = false;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
     if (isUuid) {
-      const client = user ? supabase : admin;
-      const { error } = await client
+      const { data: updatedRows, error } = await admin
         .from("meal_entries")
         .update({
           status: nextStatus,
@@ -96,71 +120,76 @@ export async function toggleMealSkipAction(params: {
           override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", mealEntryId);
+        .eq("id", mealEntryId)
+        .select("id");
 
-      if (error) {
+      if (!error && updatedRows && updatedRows.length > 0) {
+        updated = true;
+      } else if (error) {
         console.warn("Supabase meal skip update warning:", error.message);
       }
-    } else {
-      // Find or upsert entry by membership, date, and slot
-      let targetMemId = membershipId;
-      let targetMessId = "";
-      if (user) {
-        const { data: mem } = await admin
-          .from("memberships")
-          .select("id, mess_id")
-          .eq("customer_id", user.id)
-          .eq("status", "approved")
-          .limit(1)
-          .maybeSingle();
-        if (mem?.id) {
-          targetMemId = mem.id;
-          targetMessId = mem.mess_id;
+    }
+
+    // If not updated by UUID, locate or create by (membership_id, date, slot_id)
+    if (!updated && targetMemId) {
+      // Find slot id if missing
+      let resolvedSlotId = slotId;
+      if (!resolvedSlotId && targetMessId) {
+        let slotQuery = admin
+          .from("meal_slots")
+          .select("id")
+          .eq("mess_id", targetMessId);
+        if (slotName) {
+          slotQuery = slotQuery.ilike("name", slotName);
         }
-      } else if (targetMemId) {
-        const { data: mem } = await admin
-          .from("memberships")
-          .select("id, mess_id")
-          .eq("id", targetMemId)
-          .maybeSingle();
-        if (mem?.mess_id) targetMessId = mem.mess_id;
+        const { data: foundSlot } = await slotQuery.limit(1).maybeSingle();
+        if (foundSlot?.id) resolvedSlotId = foundSlot.id;
       }
 
-      if (targetMemId) {
-        const isLunch = mealEntryId.toLowerCase().includes("lunch") || slotName?.toLowerCase() === "lunch";
-        const resolvedSlotId = slotId;
+      // Check existing entry for this specific slot
+      let entryQuery = admin
+        .from("meal_entries")
+        .select("id")
+        .eq("membership_id", targetMemId)
+        .eq("date", dateStr);
+      if (resolvedSlotId) {
+        entryQuery = entryQuery.eq("slot_id", resolvedSlotId);
+      }
+      const { data: existingRows } = await entryQuery;
+      const existing = existingRows?.[0];
 
-        const { data: existing } = await admin
+      if (existing?.id) {
+        await admin
           .from("meal_entries")
-          .select("id")
-          .eq("membership_id", targetMemId)
-          .eq("date", dateStr)
+          .update({
+            status: nextStatus,
+            source: "customer",
+            override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+      } else if (targetMessId && resolvedSlotId) {
+        // Fetch default portion for this slot
+        const { data: defPortion } = await admin
+          .from("portion_types")
+          .select("id, price_paise")
+          .eq("slot_id", resolvedSlotId)
+          .eq("is_default", true)
           .maybeSingle();
 
-        if (existing?.id) {
-          await admin
-            .from("meal_entries")
-            .update({
-              status: nextStatus,
-              source: "customer",
-              override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", existing.id);
-        } else if (targetMessId && resolvedSlotId) {
-          await admin
-            .from("meal_entries")
-            .insert({
-              mess_id: targetMessId,
-              membership_id: targetMemId,
-              date: dateStr,
-              slot_id: resolvedSlotId,
-              status: nextStatus,
-              price_paise_snapshot: 8000,
-              source: "customer",
-              override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
-            });
-        }
+        await admin
+          .from("meal_entries")
+          .insert({
+            mess_id: targetMessId,
+            membership_id: targetMemId,
+            date: dateStr,
+            slot_id: resolvedSlotId,
+            status: nextStatus,
+            portion_type_id: defPortion?.id || null,
+            price_paise_snapshot: defPortion?.price_paise || 8000,
+            source: "customer",
+            override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
+          });
       }
     }
   } catch (err) {
@@ -321,12 +350,16 @@ export async function changeMealPortionAction(params: {
           }
         }
 
-        const { data: existing } = await admin
+        let entryQuery = admin
           .from("meal_entries")
           .select("id")
           .eq("membership_id", targetMemId)
-          .eq("date", dateStr)
-          .maybeSingle();
+          .eq("date", dateStr);
+        if (resolvedSlotId) {
+          entryQuery = entryQuery.eq("slot_id", resolvedSlotId);
+        }
+        const { data: existingRows } = await entryQuery;
+        const existing = existingRows?.[0];
 
         if (existing?.id) {
           await admin
