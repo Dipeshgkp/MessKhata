@@ -80,6 +80,7 @@ function generateSevenDays() {
 export default function OwnerMenuManagerPage() {
   const router = useRouter();
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
+  const [activeMessId, setActiveMessId] = useState("");
   const dateStrip = generateSevenDays();
   const [selectedDate, setSelectedDate] = useState(dateStrip[0].dateStr);
   const [successAlert, setSuccessAlert] = useState("");
@@ -92,6 +93,7 @@ export default function OwnerMenuManagerPage() {
       if (!ctx) return;
       setOwnerCtx(ctx);
       const activeMessId = ctx.activeMess.id;
+      setActiveMessId(activeMessId);
 
       // 1. Fetch live menus
       supabase
@@ -288,14 +290,14 @@ export default function OwnerMenuManagerPage() {
 
     // Persist to Supabase
     try {
-      const supabase = createClient();
-      const activeMessId = await getActiveOwnerMessId(supabase);
+      const targetMessId = ownerCtx?.activeMess.id || activeMessId;
+      if (!targetMessId) return;
       const morningItems = (currentMorning.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
       const lunchItems = (currentLunch.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
       const dinnerItems = (currentDinner.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
 
       await saveDailyMenuAction({
-        messId: activeMessId,
+        messId: targetMessId,
         date: selectedDate,
         slots: [
           {
@@ -362,7 +364,7 @@ export default function OwnerMenuManagerPage() {
               size="sm"
               onClick={handlePublishMenu}
               leftIcon={<Send className="w-3.5 h-3.5" />}
-              className="text-xs font-bold"
+              className="text-xs font-bold whitespace-nowrap"
             >
               Publish Menu
             </Button>

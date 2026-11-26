@@ -70,7 +70,7 @@ function MemberDetailContent() {
 
       const { data } = await supabase
         .from("memberships")
-        .select("id, status, plan_id, join_note, created_at, plans(name), profiles:customer_id(full_name, phone)")
+        .select("id, status, plan_id, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
         .eq("id", memberId)
         .maybeSingle();
 
@@ -81,8 +81,8 @@ function MemberDetailContent() {
         if (m.status) setStatus(m.status === "approved" ? "active" : m.status);
         if (m.plans?.name) setPlanName(m.plans.name);
         if (m.join_note) setNote(m.join_note);
-        if (m.created_at) {
-          setJoinedAt(new Date(m.created_at).toLocaleDateString("en-IN", {
+        if (m.joined_at) {
+          setJoinedAt(new Date(m.joined_at).toLocaleDateString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric",

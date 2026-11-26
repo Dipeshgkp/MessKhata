@@ -109,26 +109,36 @@ function KitchenDashboardContent() {
       try {
         const { data } = await supabase
           .from("meal_entries")
-          .select("id, status, price_paise_snapshot, override_note, memberships(status, customer_id, profiles:customer_id(full_name, phone))")
+          .select("id, status, price_paise_snapshot, override_note, membership_id, memberships(status, customer_id, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
           .limit(50);
 
         if (data && data.length > 0) {
           const liveMeals: KitchenMealRecord[] = (data as any[])
             .filter((entry) => {
+              if (!entry.membership_id) return true;
               const memStatus = entry.memberships?.status;
               return memStatus !== "pending" && memStatus !== "left";
             })
-            .map((entry, idx) => ({
-              id: entry.id,
-              name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
-              phone: entry.memberships?.profiles?.phone || "",
-              portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
-              isSpecial: entry.price_paise_snapshot > 8000,
-              status: entry.status || "expected",
-              pricePaise: entry.price_paise_snapshot || 8000,
-              overrideNote: entry.override_note || undefined,
-            }));
+            .map((entry, idx) => {
+              const isWalkIn = !entry.membership_id;
+              let walkInName = "Walk-in Guest";
+              if (isWalkIn && entry.override_note) {
+                const match = entry.override_note.match(/Walk-in Guest \(([^,]+)/);
+                if (match) walkInName = match[1];
+              }
+              return {
+                id: entry.id,
+                name: isWalkIn ? walkInName : (entry.memberships?.profiles?.full_name || `Member ${idx + 1}`),
+                phone: isWalkIn ? "Walk-in Guest" : (entry.memberships?.profiles?.phone || ""),
+                portion: (entry.override_note && entry.override_note.includes("HALF")) ? "HALF" : (entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF"),
+                isSpecial: entry.price_paise_snapshot > 8000,
+                status: entry.status || "eaten",
+                pricePaise: entry.price_paise_snapshot || 8000,
+                isWalkIn,
+                overrideNote: entry.override_note || undefined,
+              };
+            });
           setMeals(liveMeals);
         } else {
           setMeals([]);
@@ -247,12 +257,14 @@ function KitchenDashboardContent() {
       status: "eaten",
       pricePaise: guest.pricePaise,
       isWalkIn: true,
-      overrideNote: `Paid via ${guest.paymentMode.toUpperCase()}`,
+      overrideNote: `Walk-in Guest (${guest.name}, ${guest.portion} Diet, Paid via ${guest.paymentMode.toUpperCase()})`,
     };
     setMeals((prev) => [newGuest, ...prev]);
 
     // Persist to Supabase
     await recordWalkInMealAction({
+      messId: ownerCtx?.activeMess.id,
+      date: selectedDate,
       guestName: guest.name,
       portion: guest.portion === "HALF" ? "HALF" : "FULL",
       pricePaise: guest.pricePaise,
@@ -506,9 +518,9 @@ function KitchenDashboardContent() {
               size="md"
               onClick={() => setIsWalkInModalOpen(true)}
               leftIcon={<Plus className="w-4 h-4" />}
-              className="shrink-0"
+              className="shrink-0 whitespace-nowrap"
             >
-              + Walk-in
+              Walk-in Guest
             </Button>
           </div>
 

@@ -124,6 +124,70 @@ const WalkInSchema = z.object({
 /**
  * Record a walk-in guest plate directly in kitchen
  */
+async function ensureDefaultMealSlotsAndPlans(admin: any, messId: string): Promise<Map<string, string>> {
+  let { data: slots } = await admin
+    .from("meal_slots")
+    .select("id, name")
+    .eq("mess_id", messId);
+
+  const slotMap = new Map<string, string>();
+  if (slots) {
+    slots.forEach((s: { id: string; name: string }) => slotMap.set(s.name.toLowerCase(), s.id));
+  }
+
+  const standardSlots = [
+    { name: "Morning", startTime: "07:30", endTime: "09:30" },
+    { name: "Lunch", startTime: "12:30", endTime: "14:30" },
+    { name: "Dinner", startTime: "19:30", endTime: "21:30" },
+  ];
+
+  for (const s of standardSlots) {
+    if (!slotMap.has(s.name.toLowerCase())) {
+      const { data: newSlot } = await admin
+        .from("meal_slots")
+        .insert({
+          mess_id: messId,
+          name: s.name,
+          start_time: s.startTime,
+          end_time: s.endTime,
+          cutoff_type: "hours_before",
+          cutoff_hours: 2,
+          is_active: true,
+        })
+        .select("id, name")
+        .single();
+      if (newSlot) slotMap.set(newSlot.name.toLowerCase(), newSlot.id);
+    }
+  }
+
+  const { data: plans } = await admin
+    .from("plans")
+    .select("id, type")
+    .eq("mess_id", messId);
+
+  if (!plans || plans.length === 0) {
+    await admin.from("plans").insert([
+      {
+        mess_id: messId,
+        type: "pay_per_meal",
+        name: "Pay As You Eat (Per Meal)",
+        price_paise: 8000,
+        is_active: true,
+      },
+      {
+        mess_id: messId,
+        type: "monthly",
+        name: "Monthly Flat Package",
+        price_paise: 280000,
+        skip_credit_enabled: true,
+        is_active: true,
+      },
+    ]);
+  }
+
+  return slotMap;
+}
+
 export async function recordWalkInMealAction(input: {
   messId?: string;
   date?: string;
@@ -163,15 +227,10 @@ export async function recordWalkInMealAction(input: {
       return { success: false, message: "No active mess found to record walk-in meal." };
     }
 
+    const slotMap = await ensureDefaultMealSlotsAndPlans(admin, targetMessId);
     let targetSlotId = slotId;
     if (!targetSlotId) {
-      const { data: defaultSlot } = await admin
-        .from("meal_slots")
-        .select("id")
-        .eq("mess_id", targetMessId)
-        .limit(1)
-        .maybeSingle();
-      if (defaultSlot?.id) targetSlotId = defaultSlot.id;
+      targetSlotId = slotMap.get("lunch") || slotMap.get("dinner") || Array.from(slotMap.values())[0];
     }
 
     if (!targetSlotId) {
@@ -400,35 +459,25 @@ export async function saveDailyMenuAction(input: {
 }): Promise<ActionResponse> {
   try {
     const admin = createAdminClient();
-    const { data: slotsData } = await admin
-      .from("meal_slots")
-      .select("id, name")
-      .eq("mess_id", input.messId);
+    const slotMap = await ensureDefaultMealSlotsAndPlans(admin, input.messId);
 
-    const slotMap = new Map<string, string>();
-    if (slotsData) {
-      slotsData.forEach((s: { id: string; name: string }) => slotMap.set(s.name.toLowerCase(), s.id));
-    }
+    const payload = input.slots
+      .map((s) => {
+        const slotId = slotMap.get(s.slotName.toLowerCase());
+        if (!slotId) return null;
 
-    const payload = input.slots.map((s) => {
-      let slotId = slotMap.get(s.slotName.toLowerCase());
-      if (!slotId) {
-        if (s.slotName.toLowerCase() === "morning") slotId = "a1000000-0000-0000-0000-000000000003";
-        else if (s.slotName.toLowerCase() === "lunch") slotId = "a1000000-0000-0000-0000-000000000001";
-        else slotId = "a1000000-0000-0000-0000-000000000002";
-      }
-
-      return {
-        mess_id: input.messId,
-        slot_id: slotId,
-        date: input.date,
-        items: s.items,
-        is_special: Boolean(s.isSpecial),
-        special_label: s.specialLabel || null,
-        is_published: typeof s.isPublished === "boolean" ? s.isPublished : true,
-        enabled_custom_portion_ids: s.enabledCustomPortionIds || [],
-      };
-    });
+        return {
+          mess_id: input.messId,
+          slot_id: slotId,
+          date: input.date,
+          items: s.items,
+          is_special: Boolean(s.isSpecial),
+          special_label: s.specialLabel || null,
+          is_published: typeof s.isPublished === "boolean" ? s.isPublished : true,
+          enabled_custom_portion_ids: s.enabledCustomPortionIds || [],
+        };
+      })
+      .filter(Boolean);
 
     const { error } = await admin
       .from("menus")
@@ -518,6 +567,7 @@ export async function createOrPublishMessAction(input: {
       }
 
       if (data) {
+        await ensureDefaultMealSlotsAndPlans(admin, data.id);
         return {
           success: true,
           message: "Mess published and active!",
@@ -553,18 +603,10 @@ export async function saveMessPortionsAction(input: {
 }): Promise<ActionResponse<void>> {
   try {
     const admin = createAdminClient();
-    const { data: slots } = await admin
-      .from("meal_slots")
-      .select("id, name")
-      .eq("mess_id", input.messId);
+    const slotMap = await ensureDefaultMealSlotsAndPlans(admin, input.messId);
 
-    const slotMap = new Map<string, string>();
-    if (slots) {
-      slots.forEach((s: { id: string; name: string }) => slotMap.set(s.name.toLowerCase(), s.id));
-    }
-
-    const lunchSlotId = slotMap.get("lunch") || "a1000000-0000-0000-0000-000000000001";
-    const dinnerSlotId = slotMap.get("dinner") || "a1000000-0000-0000-0000-000000000002";
+    const lunchSlotId = slotMap.get("lunch") || Array.from(slotMap.values())[0];
+    const dinnerSlotId = slotMap.get("dinner") || Array.from(slotMap.values())[0];
 
     for (const p of input.portions) {
       const slotId = p.slotName.toLowerCase() === "lunch" ? lunchSlotId : dinnerSlotId;

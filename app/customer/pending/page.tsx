@@ -59,10 +59,10 @@ export default function CustomerPendingPage() {
       if (user) {
         supabase
           .from("memberships")
-          .select("id, mess_id, status, join_note, created_at, messes(name, phone)")
+          .select("id, mess_id, status, join_note, joined_at, messes(name, phone)")
           .eq("customer_id", user.id)
           .eq("status", "pending")
-          .order("created_at", { ascending: false })
+          .order("joined_at", { ascending: false })
           .limit(1)
           .maybeSingle()
           .then(({ data: mem }) => {

@@ -52,15 +52,41 @@ function JoinMessContent() {
       }
     });
 
-    if (slugParam || codeParam) {
+    const targetIdentifier = codeParam || slugParam;
+    if (targetIdentifier) {
       supabase
         .from("messes")
         .select("id, name, slug, join_code, address, area_landmark, diet_type")
-        .or(`slug.eq.${slugParam},join_code.eq.${codeParam}`)
+        .or(`slug.eq.${targetIdentifier},join_code.eq.${targetIdentifier.toUpperCase()}`)
         .maybeSingle()
-        .then(({ data: m }) => {
+        .then(async ({ data: m }) => {
           const messData = m as any;
           if (messData) {
+            // Load real plans from public.plans
+            const { data: dbPlans } = await supabase
+              .from("plans")
+              .select("id, type, name, price_paise")
+              .eq("mess_id", messData.id)
+              .eq("is_active", true);
+
+            const plans = dbPlans && dbPlans.length > 0 ? dbPlans.map((p: any) => ({
+              id: p.id,
+              type: p.type,
+              name: p.name,
+              priceText: p.type === "monthly" ? `₹${p.price_paise / 100}/month` : "₹60 Half / ₹80 Full",
+              desc: p.type === "monthly" ? "Full monthly meal coverage." : "₹0 debited when you skip before cutoff.",
+              badge: p.type === "monthly" ? "Best Value" : "Most Popular",
+            })) : [
+              {
+                id: "plan-ppm",
+                type: "pay_per_meal",
+                name: "Pay As You Eat (Per Meal)",
+                priceText: "₹60 Half / ₹80 Full",
+                desc: "₹0 debited when you skip before cutoff.",
+                badge: "Most Popular",
+              },
+            ];
+
             setLiveMess({
               id: messData.id,
               name: messData.name,
@@ -85,17 +111,11 @@ function JoinMessContent() {
                   fullPricePaise: 8000,
                 },
               ],
-              plans: [
-                {
-                  id: "plan-ppm",
-                  type: "pay_per_meal",
-                  name: "Pay As You Eat (Per Meal)",
-                  priceText: "₹60 Half / ₹80 Full",
-                  desc: "₹0 debited when you skip before cutoff.",
-                  badge: "Most Popular",
-                },
-              ],
+              plans,
             });
+            if (plans[0]) {
+              setSelectedPlanId(plans[0].id);
+            }
           }
         });
     }
@@ -201,14 +221,22 @@ function JoinMessContent() {
 
     try {
       // Persist to Supabase
-      await submitJoinRequestAction({
+      const res = await submitJoinRequestAction({
         messId: mess.id,
         planId: selectedPlanId,
         defaultPortions: portionChoices,
         joinNote: hostelNote,
       });
-    } catch (err) {
-      console.warn("Join submission notice:", err);
+
+      if (!res.success) {
+        setErrorNotice(res.message);
+        setIsSubmitting(false);
+        return;
+      }
+    } catch (err: any) {
+      setErrorNotice(err?.message || "Failed to submit join request. Please try again.");
+      setIsSubmitting(false);
+      return;
     }
 
     // Store pending membership locally for client state persistence

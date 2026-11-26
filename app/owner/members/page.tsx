@@ -270,7 +270,7 @@ export default function OwnerMembersPage() {
             size="sm"
             onClick={handleExportMembersCsv}
             leftIcon={<Download className="w-4 h-4 text-[#0F5132]" />}
-            className="self-start sm:self-auto border-[#D0D5DD] text-[#344054] font-bold hover:bg-[#F2F4F7]"
+            className="self-start sm:self-auto border-[#D0D5DD] text-[#344054] font-bold hover:bg-[#F2F4F7] whitespace-nowrap shrink-0"
           >
             Export Members CSV
           </Button>

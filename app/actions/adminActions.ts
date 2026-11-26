@@ -391,9 +391,9 @@ export async function getAdminMessDeepDiveAction(messId: string): Promise<Action
     // Memberships
     const { data: memberships } = await admin
       .from("memberships")
-      .select("id, status, join_note, created_at, customer_id, profiles:customer_id(full_name, phone)")
+      .select("id, status, join_note, joined_at, customer_id, profiles:customer_id(full_name, phone)")
       .eq("mess_id", messId)
-      .order("created_at", { ascending: false });
+      .order("joined_at", { ascending: false });
 
     const membersCount = { approved: 0, pending: 0, paused: 0, left: 0 };
     (memberships || []).forEach((m: any) => {

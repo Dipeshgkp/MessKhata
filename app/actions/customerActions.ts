@@ -352,6 +352,16 @@ export async function submitJoinRequestAction(input: {
         };
       }
 
+      let validPlanId: string | null = null;
+      if (planId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) {
+        const { data: planRow } = await admin.from("plans").select("id").eq("id", planId).maybeSingle();
+        if (planRow) validPlanId = planRow.id;
+      }
+      if (!validPlanId) {
+        const { data: firstPlan } = await admin.from("plans").select("id").eq("mess_id", messId).limit(1).maybeSingle();
+        if (firstPlan) validPlanId = firstPlan.id;
+      }
+
       const { data, error } = await admin
         .from("memberships")
         .upsert(
@@ -359,9 +369,10 @@ export async function submitJoinRequestAction(input: {
             mess_id: messId,
             customer_id: user.id,
             status: "pending",
-            plan_id: planId || null,
+            plan_id: validPlanId,
             default_portions: defaultPortions || {},
             join_note: joinNote || null,
+            joined_at: new Date().toISOString(),
           },
           { onConflict: "mess_id,customer_id" }
         )
@@ -370,6 +381,7 @@ export async function submitJoinRequestAction(input: {
 
       if (error) {
         console.warn("DB membership insert notice:", error.message);
+        return { success: false, message: error.message };
       } else if (data) {
         return {
           success: true,

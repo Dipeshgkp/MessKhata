@@ -54,14 +54,14 @@ export async function resolveCustomerMembership(
     // Load profile row from public.profiles
     const { data: profileRow }: any = await supabase
       .from("profiles")
-      .select("full_name, phone, email")
+      .select("full_name, phone, active_role")
       .eq("id", user.id)
       .maybeSingle();
 
     const profile = {
       fullName: profileRow?.full_name || user.email?.split("@")[0] || "Student",
       phone: profileRow?.phone || "",
-      email: profileRow?.email || user.email || "",
+      email: user.email || "",
     };
 
     // Query memberships
@@ -124,14 +124,14 @@ export async function resolveOwnerMess(
     // Load profile row from public.profiles
     const { data: profileRow }: any = await supabase
       .from("profiles")
-      .select("full_name, phone, email")
+      .select("full_name, phone, active_role")
       .eq("id", user.id)
       .maybeSingle();
 
     const profile = {
       fullName: profileRow?.full_name || user.email?.split("@")[0] || "Mess Owner",
       phone: profileRow?.phone || "",
-      email: profileRow?.email || user.email || "",
+      email: user.email || "",
     };
 
     // Query messes owned by authenticated owner
