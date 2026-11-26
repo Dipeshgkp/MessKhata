@@ -483,7 +483,7 @@ export default function OwnerMenuManagerPage() {
                 <div>
                   <h3 className="text-base font-bold text-[#101828]">Morning Breakfast Menu</h3>
                   <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 07:30 AM - 09:30 AM • Cutoff: 06:00 AM IST
+                    Serving: 7:30 AM – 9:30 AM • Cutoff: 6:00 AM IST
                   </p>
                 </div>
               </div>
@@ -526,7 +526,7 @@ export default function OwnerMenuManagerPage() {
                 <div>
                   <h3 className="text-base font-bold text-[#101828]">Lunch Menu</h3>
                   <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 12:30 PM - 02:30 PM • Cutoff: 10:30 AM IST
+                    Serving: 12:30 PM – 2:30 PM • Cutoff: 10:30 AM IST
                   </p>
                 </div>
               </div>
@@ -684,7 +684,7 @@ export default function OwnerMenuManagerPage() {
                 <div>
                   <h3 className="text-base font-bold text-[#101828]">Dinner Menu</h3>
                   <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 07:30 PM - 09:30 PM • Cutoff: 05:30 PM IST
+                    Serving: 7:30 PM – 9:30 PM • Cutoff: 5:30 PM IST
                   </p>
                 </div>
               </div>

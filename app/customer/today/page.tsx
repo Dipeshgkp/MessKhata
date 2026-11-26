@@ -27,6 +27,7 @@ import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Input } from "@/components/ui/Input";
 import { formatPaise } from "@/lib/domain/currency";
+import { formatTime12h } from "@/lib/utils/timeFormat";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
 import {
   getMonthDateRange,
@@ -244,7 +245,7 @@ function CustomerTodayContent() {
               id: entry.id,
               slotId: entry.slot_id,
               slotName,
-              timing: `${startTime} - ${endTime}`,
+              timing: `${formatTime12h(startTime)} – ${formatTime12h(endTime)}`,
               cutoffTime24h: cutoff,
               status: (entry.status || "expected") as "expected" | "skipped" | "eaten",
               portion: (entry.portion_types?.is_custom ? "CUSTOM" : (entry.portion_types?.name?.toLowerCase().includes("half") ? "HALF" : "FULL")) as "HALF" | "FULL" | "CUSTOM",

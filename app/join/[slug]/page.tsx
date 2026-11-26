@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { formatPaise } from "@/lib/domain/currency";
+import { formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { submitJoinRequestAction } from "@/app/actions/customerActions";
@@ -64,11 +65,21 @@ function JoinMessContent() {
           const messData = m as any;
           if (messData) {
             // Load real plans from public.plans
-            const { data: dbPlans } = await supabase
-              .from("plans")
-              .select("id, type, name, price_paise")
-              .eq("mess_id", messData.id)
-              .eq("is_active", true);
+            const [plansRes, slotsRes] = await Promise.all([
+              supabase
+                .from("plans")
+                .select("id, type, name, price_paise")
+                .eq("mess_id", messData.id)
+                .eq("is_active", true),
+              supabase
+                .from("meal_slots")
+                .select("id, name, start_time, end_time")
+                .eq("mess_id", messData.id)
+                .eq("is_active", true),
+            ]);
+
+            const dbPlans = plansRes.data;
+            const dbSlots = slotsRes.data;
 
             const plans = dbPlans && dbPlans.length > 0 ? dbPlans.map((p: any) => ({
               id: p.id,
@@ -88,6 +99,31 @@ function JoinMessContent() {
               },
             ];
 
+            const slots = dbSlots && dbSlots.length > 0
+              ? dbSlots.map((s: any) => ({
+                  id: s.id,
+                  name: s.name,
+                  timing: formatTimeRange12h(s.start_time, s.end_time) || "12:30 PM – 2:30 PM",
+                  halfPricePaise: 6000,
+                  fullPricePaise: 8000,
+                }))
+              : [
+                  {
+                    id: "slot-lunch",
+                    name: "Lunch",
+                    timing: "12:30 PM – 2:30 PM",
+                    halfPricePaise: 6000,
+                    fullPricePaise: 8000,
+                  },
+                  {
+                    id: "slot-dinner",
+                    name: "Dinner",
+                    timing: "7:30 PM – 9:30 PM",
+                    halfPricePaise: 6000,
+                    fullPricePaise: 8000,
+                  },
+                ];
+
             setLiveMess({
               id: messData.id,
               name: messData.name,
@@ -97,22 +133,7 @@ function JoinMessContent() {
               isVerified: messData.is_verified === true,
               phone: "Shared upon approval",
               openDaysText: "Open all 7 days (Mon - Sun)",
-              slots: [
-                {
-                  id: "slot-lunch",
-                  name: "Lunch",
-                  timing: "12:30 PM - 02:30 PM",
-                  halfPricePaise: 6000,
-                  fullPricePaise: 8000,
-                },
-                {
-                  id: "slot-dinner",
-                  name: "Dinner",
-                  timing: "07:30 PM - 09:30 PM",
-                  halfPricePaise: 6000,
-                  fullPricePaise: 8000,
-                },
-              ],
+              slots,
               plans,
             });
             if (plans[0]) {

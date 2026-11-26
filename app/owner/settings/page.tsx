@@ -573,7 +573,7 @@ export default function OwnerSettingsPage() {
                 </Badge>
               </div>
               <p className="font-numeric text-[#475467]">
-                Serving: <span className="font-bold text-[#101828]">12:30 PM - 02:30 PM</span>
+                Serving: <span className="font-bold text-[#101828]">12:30 PM – 2:30 PM</span>
               </p>
               <p className="font-numeric text-[#B45309] font-semibold">
                 Skip Cutoff: 10:30 AM IST (2 hrs before)
@@ -590,10 +590,10 @@ export default function OwnerSettingsPage() {
                 </Badge>
               </div>
               <p className="font-numeric text-[#475467]">
-                Serving: <span className="font-bold text-[#101828]">07:30 PM - 09:30 PM</span>
+                Serving: <span className="font-bold text-[#101828]">7:30 PM – 9:30 PM</span>
               </p>
               <p className="font-numeric text-[#B45309] font-semibold">
-                Skip Cutoff: 05:30 PM IST (2 hrs before)
+                Skip Cutoff: 5:30 PM IST (2 hrs before)
               </p>
               <p className="text-[#667085]">Days: Monday – Sunday (All 7 Days)</p>
             </div>

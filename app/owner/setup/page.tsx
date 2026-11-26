@@ -31,6 +31,8 @@ import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { TimePicker12h } from "@/components/ui/TimePicker12h";
+import { formatTime12h } from "@/lib/utils/timeFormat";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { validateNoSlotOverlaps, validatePortionPrices, MealSlotInput } from "@/lib/domain/schedule";
@@ -681,25 +683,23 @@ export default function OwnerSetupWizard() {
                         )}
                       </div>
 
-                      {/* Start / End Time pickers */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <Input
+                      {/* Start / End Time pickers (12-hour AM/PM format) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <TimePicker12h
                           label="Serving Start Time"
-                          type="time"
                           value={slot.startTime}
-                          onChange={(e) => {
+                          onChange={(newTime24) => {
                             const newSlots = [...slots];
-                            newSlots[index].startTime = e.target.value;
+                            newSlots[index].startTime = newTime24;
                             setSlots(newSlots);
                           }}
                         />
-                        <Input
+                        <TimePicker12h
                           label="Serving End Time"
-                          type="time"
                           value={slot.endTime}
-                          onChange={(e) => {
+                          onChange={(newTime24) => {
                             const newSlots = [...slots];
-                            newSlots[index].endTime = e.target.value;
+                            newSlots[index].endTime = newTime24;
                             setSlots(newSlots);
                           }}
                         />
@@ -1234,7 +1234,7 @@ export default function OwnerSetupWizard() {
                   {/* Lunch Cutoff Rule */}
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
                     <label className="text-xs font-bold text-[#101828] block">
-                      Lunch Slot Skip Cutoff Rule (Serving: 12:30 PM)
+                      Lunch Slot Skip Cutoff Rule (Serving: {formatTime12h(slots.find((s) => s.name.toLowerCase() === "lunch")?.startTime || "12:30")})
                     </label>
                     <Select
                       value={lunchCutoffOption}
@@ -1252,13 +1252,13 @@ export default function OwnerSetupWizard() {
                   {/* Dinner Cutoff Rule */}
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
                     <label className="text-xs font-bold text-[#101828] block">
-                      Dinner Slot Skip Cutoff Rule (Serving: 07:30 PM)
+                      Dinner Slot Skip Cutoff Rule (Serving: {formatTime12h(slots.find((s) => s.name.toLowerCase() === "dinner")?.startTime || "19:30")})
                     </label>
                     <Select
                       value={dinnerCutoffOption}
                       onChange={(e) => setDinnerCutoffOption(e.target.value as any)}
                       options={[
-                        { value: "2_hours", label: "2 Hours before slot starts (05:30 PM IST)" },
+                        { value: "2_hours", label: "2 Hours before slot starts (5:30 PM IST)" },
                         { value: "previous_day", label: "Previous day at 9:00 PM IST" },
                       ]}
                     />

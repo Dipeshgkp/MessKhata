@@ -184,7 +184,7 @@ function KitchenDashboardContent() {
     };
   }, [router, selectedDate, selectedSlot]);
 
-  const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "19:30";
+  const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "17:30";
   const cutoffStatus = getMealCutoffStatus(
     cutoffTime24h,
     isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")
@@ -772,7 +772,7 @@ function KitchenDashboardContent() {
         messName={ownerCtx?.activeMess.name || "My Mess"}
         dateStr={selectedDate}
         slotName={selectedSlot}
-        servingTime={selectedSlot === "Dinner" ? "07:30 - 09:30 PM" : "12:30 - 02:30 PM"}
+        servingTime={selectedSlot === "Morning" ? "7:30 AM – 9:30 AM" : selectedSlot === "Dinner" ? "7:30 PM – 9:30 PM" : "12:30 PM – 2:30 PM"}
         cutoffTime={cutoffStatus.formattedCutoffTime}
         kpis={kpis}
         menuSummary={menuSummary}
