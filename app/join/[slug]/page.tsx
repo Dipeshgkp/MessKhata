@@ -144,11 +144,14 @@ function JoinMessContent() {
   const slugParam = (params?.slug as string) || "";
   const codeParam = searchParams.get("code")?.toUpperCase() || "";
 
-  const mess =
-    MESS_DATABASE[slugParam] ||
-    (codeParam === "SHIV09"
-      ? MESS_DATABASE["shiv-shakti-bhojanalay"]
-      : MESS_DATABASE["annapurna-tiffin"]);
+  let mess = MESS_DATABASE[slugParam];
+  if (!mess && codeParam) {
+    if (codeParam === "SHIV09") mess = MESS_DATABASE["shiv-shakti-bhojanalay"];
+    else if (codeParam === "ANNAP1") mess = MESS_DATABASE["annapurna-tiffin"];
+  }
+  if (!mess && !slugParam && !codeParam) {
+    mess = MESS_DATABASE["annapurna-tiffin"];
+  }
 
   // User Auth State
   const [isSignedIn, setIsSignedIn] = useState(false);
@@ -158,7 +161,7 @@ function JoinMessContent() {
   const [authError, setAuthError] = useState("");
 
   // Join Form State
-  const [selectedPlanId, setSelectedPlanId] = useState(mess.plans[0]?.id || "");
+  const [selectedPlanId, setSelectedPlanId] = useState(mess?.plans?.[0]?.id || "");
   const [portionChoices, setPortionChoices] = useState<Record<string, "HALF" | "FULL">>({
     "slot-lunch": "FULL",
     "slot-dinner": "FULL",
@@ -166,6 +169,25 @@ function JoinMessContent() {
   const [hostelNote, setHostelNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorNotice, setErrorNotice] = useState("");
+
+  if (!mess) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F9] flex flex-col justify-center items-center p-4">
+        <Card elevated className="p-8 max-w-md w-full text-center space-y-4">
+          <Badge variant="neutral" size="sm">404 • Not Found</Badge>
+          <h2 className="text-xl font-bold text-[#101828]">Mess Not Found</h2>
+          <p className="text-xs text-[#667085]">
+            We could not find any registered mess matching this link. Please check your join link or ask your mess owner for their 6-character join code.
+          </p>
+          <Link href="/">
+            <Button variant="primary" size="md" className="w-full">
+              Back to Home
+            </Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   const handleInlineSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -335,7 +357,7 @@ function JoinMessContent() {
                 <Button variant="primary" size="md" className="w-full">
                   Send 6-Digit Login Code
                 </Button>
-                {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && (
+                {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
                   <div className="text-center pt-1">
                     <button
                       type="button"

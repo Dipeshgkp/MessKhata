@@ -36,10 +36,12 @@ const SAMPLE_MESSES: Record<
     dinnerPricePaise: number;
     openSlots: string;
     membersCount: number;
+    slug?: string;
   }
 > = {
   ANNAP1: {
     name: "Annapurna Tiffin & Mess",
+    slug: "annapurna-tiffin",
     city: "Pune (Kothrud)",
     address: "Lane 4, Near MIT World Peace University",
     lunchPricePaise: 8000,
@@ -49,6 +51,7 @@ const SAMPLE_MESSES: Record<
   },
   SHIV09: {
     name: "Shiv Shakti Bhojanalay",
+    slug: "shiv-shakti-bhojanalay",
     city: "Kota (Landmark City)",
     address: "Opposite Allen Samyak, Kunhari",
     lunchPricePaise: 7000,
@@ -58,6 +61,7 @@ const SAMPLE_MESSES: Record<
   },
   TASTY7: {
     name: "Taste of Home Tiffin",
+    slug: "taste-of-home",
     city: "Bengaluru (Koramangala)",
     address: "5th Block, Behind Jyoti Nivas College",
     lunchPricePaise: 9000,
@@ -113,24 +117,28 @@ export default function LandingPage() {
             <a href="#features" className="hover:text-[#101828] transition-colors">
               Features
             </a>
-            <Link
-              href="/design"
-              className="hover:text-[#0F5132] font-semibold text-[#0F5132] flex items-center gap-1.5 bg-[#ECFDF3] px-2.5 py-1 rounded-md border border-[#A7F3D0]"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Design System Showcase
-            </Link>
             <a href="#how-it-works" className="hover:text-[#101828] transition-colors">
               How It Works
             </a>
+            {process.env.NODE_ENV !== "production" && (
+              <Link
+                href="/design"
+                className="hover:text-[#0F5132] font-semibold text-[#0F5132] flex items-center gap-1.5 bg-[#ECFDF3] px-2.5 py-1 rounded-md border border-[#A7F3D0]"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Design System Showcase
+              </Link>
+            )}
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Link href="/design" className="hidden md:inline-flex">
-              <Button variant="ghost" size="sm" className="text-xs px-2 text-[#0F5132]">
-                UI System
-              </Button>
-            </Link>
+            {process.env.NODE_ENV !== "production" && (
+              <Link href="/design" className="hidden md:inline-flex">
+                <Button variant="ghost" size="sm" className="text-xs px-2 text-[#0F5132]">
+                  UI System
+                </Button>
+              </Link>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -219,30 +227,32 @@ export default function LandingPage() {
                 </Button>
               </div>
 
-              {/* Sample Code Pills */}
-              <div className="flex flex-wrap items-center gap-1.5 mt-3 text-xs text-[#667085]">
-                <span className="font-medium text-[11px]">Quick try demo codes:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMessCode("ANNAP1");
-                    handleSearchMess("ANNAP1");
-                  }}
-                  className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
-                >
-                  ANNAP1 (Pune)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMessCode("SHIV09");
-                    handleSearchMess("SHIV09");
-                  }}
-                  className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
-                >
-                  SHIV09 (Kota)
-                </button>
-              </div>
+              {/* Sample Code Pills - Only in development / demo mode */}
+              {process.env.NODE_ENV !== "production" && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-3 text-xs text-[#667085]">
+                  <span className="font-medium text-[11px]">Quick try demo codes:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessCode("ANNAP1");
+                      handleSearchMess("ANNAP1");
+                    }}
+                    className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
+                  >
+                    ANNAP1 (Pune)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessCode("SHIV09");
+                      handleSearchMess("SHIV09");
+                    }}
+                    className="px-2 py-0.5 rounded bg-white border border-[#D0D5DD] hover:border-[#0F5132] hover:text-[#0F5132] font-numeric text-[11px] font-semibold transition-colors"
+                  >
+                    SHIV09 (Kota)
+                  </button>
+                </div>
+              )}
 
               {/* Search Result Preview */}
               {searchedMess && (
@@ -271,7 +281,7 @@ export default function LandingPage() {
                         </span>
                       </p>
                     </div>
-                    <Link href="/design">
+                    <Link href={searchedMess.slug ? `/join/${searchedMess.slug}` : `/join?code=${messCode}`}>
                       <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3 h-3" />}>
                         Enter Mess
                       </Button>
@@ -306,7 +316,7 @@ export default function LandingPage() {
               <div className="hidden sm:block absolute -top-4 -right-4 z-10">
                 <span className="px-3 py-1 rounded-full bg-[#0F5132] text-white text-[11px] font-bold shadow-md uppercase tracking-wider flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#A7F3D0] animate-ping" />
-                  Live Interactive Demo
+                  {process.env.NODE_ENV === "production" ? "Sample Student View" : "Live Interactive Demo"}
                 </span>
               </div>
               <LiveMealCard />
@@ -419,28 +429,66 @@ export default function LandingPage() {
       </section>
 
       {/* ========================================================= */}
-      {/* DESIGN SYSTEM SHOWCASE BANNER                             */}
+      {/* HOW IT WORKS / VALUE PROPOSITION                          */}
       {/* ========================================================= */}
-      <section className="py-10 bg-[#0F5132] text-white px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="space-y-1 text-center sm:text-left">
-            <h3 className="text-xl sm:text-2xl font-bold">
-              Explore the MessKhata UI Design System
-            </h3>
+      <section id="how-it-works" className="py-12 bg-[#0F5132] text-white px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
+            <span className="px-3 py-1 rounded-full bg-[#1A6342] text-[#A7F3D0] text-xs font-bold uppercase tracking-wider">
+              Simple 3-Step Flow
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              How MessKhata Works For Mess Owners &amp; Students
+            </h2>
             <p className="text-xs sm:text-sm text-[#A7F3D0]">
-              Browse all buttons, inputs, cards, dialogs, badges, and skeletons in mobile (375px) &amp; desktop (1280px) viewports.
+              Say goodbye to disputes, ghost cooking, and paper ledger headaches.
             </p>
           </div>
-          <Link href="/design">
-            <Button
-              variant="secondary"
-              size="lg"
-              className="bg-white text-[#0F5132] font-bold hover:bg-[#F2F4F7]"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-            >
-              Open /design Showcase
-            </Button>
-          </Link>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-2xl bg-[#145A38] border border-[#27794E] space-y-3">
+              <span className="w-8 h-8 rounded-full bg-[#A7F3D0] text-[#0F5132] font-black flex items-center justify-center text-sm font-numeric">
+                1
+              </span>
+              <h4 className="text-base font-bold text-white">Owner Publishes Schedule</h4>
+              <p className="text-xs text-[#D1FAE5] leading-relaxed">
+                Set lunch &amp; dinner timings, half/full thali prices in paise, and daily cutoff hours in under 5 minutes.
+              </p>
+            </div>
+            <div className="p-6 rounded-2xl bg-[#145A38] border border-[#27794E] space-y-3">
+              <span className="w-8 h-8 rounded-full bg-[#A7F3D0] text-[#0F5132] font-black flex items-center justify-center text-sm font-numeric">
+                2
+              </span>
+              <h4 className="text-base font-bold text-white">Students Join via 6-Char Code</h4>
+              <p className="text-xs text-[#D1FAE5] leading-relaxed">
+                Share your unique code or dining table standee QR. Students pick their preferred plan and submit join requests.
+              </p>
+            </div>
+            <div className="p-6 rounded-2xl bg-[#145A38] border border-[#27794E] space-y-3">
+              <span className="w-8 h-8 rounded-full bg-[#A7F3D0] text-[#0F5132] font-black flex items-center justify-center text-sm font-numeric">
+                3
+              </span>
+              <h4 className="text-base font-bold text-white">Automated Headcount &amp; Billing</h4>
+              <p className="text-xs text-[#D1FAE5] leading-relaxed">
+                Students skip meals before cutoff. Kitchen counts update in real-time. Monthly WhatsApp ledgers balance automatically.
+              </p>
+            </div>
+          </div>
+
+          {process.env.NODE_ENV !== "production" && (
+            <div className="pt-4 text-center">
+              <Link href="/design">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="bg-white text-[#0F5132] font-bold hover:bg-[#F2F4F7]"
+                  rightIcon={<ArrowRight className="w-4 h-4" />}
+                >
+                  Developer: Open /design Showcase
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 

@@ -219,11 +219,11 @@ export function AppShell({
             <MessKhataLogo size="sm" withBadge />
           </Link>
           <div className="h-4 w-[1px] bg-[#E4E7EC] mx-1" />
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-[#101828] truncate max-w-[115px]">
+          <div className="min-w-0 flex flex-col justify-center">
+            <p className="text-xs font-bold text-[#101828] truncate max-w-[115px] leading-snug">
               {messName}
             </p>
-            <p className="text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap">
+            <p className="text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
               Code: {messCode}
             </p>
           </div>

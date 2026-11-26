@@ -128,7 +128,7 @@ export default function OwnerMembersPage() {
     const supabase = createClient();
     supabase
       .from("memberships")
-      .select("id, status, plan_id, default_portions, join_note, created_at, plans(name), profiles(full_name, phone)")
+      .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles(full_name, phone)")
       .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
       .then(({ data }) => {
         if (data && data.length > 0) {

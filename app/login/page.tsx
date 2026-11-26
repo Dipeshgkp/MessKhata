@@ -73,17 +73,30 @@ export default function LoginPage() {
         });
 
         if (error && !error.message.includes("fetch failed")) {
-          setErrorMessage(error.message);
+          if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
+            setErrorMessage("Email rate limit reached. Please wait a few minutes before requesting another code, or try again later.");
+          } else {
+            setErrorMessage(error.message);
+          }
         } else {
           setStep("verify");
-          setSuccessMessage(`6-digit code sent to ${cleanEmail}. (Demo OTP: 123456)`);
+          const isDev = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true";
+          setSuccessMessage(
+            isDev
+              ? `6-digit verification code sent to ${cleanEmail}. (Demo OTP: 123456)`
+              : `6-digit verification code sent to ${cleanEmail}. Please check your email inbox.`
+          );
           startCooldown();
         }
       }
     } catch {
-      // In local dev without live Supabase cloud configured, provide smooth simulation
       setStep("verify");
-      setSuccessMessage(`Demo OTP code sent to ${cleanEmail}. Use code: 123456`);
+      const isDev = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true";
+      setSuccessMessage(
+        isDev
+          ? `Demo OTP code sent to ${cleanEmail}. Use code: 123456`
+          : `Verification code sent to ${cleanEmail}. Please check your inbox.`
+      );
       startCooldown();
     } finally {
       setIsSubmitting(false);
@@ -309,8 +322,8 @@ export default function LoginPage() {
               </form>
             )}
 
-            {/* Quick Demo Logins Card */}
-            {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && (
+            {/* Quick Demo Logins Card - Only in dev/demo mode */}
+            {process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" && process.env.NODE_ENV !== "production" && (
               <div className="mt-6 pt-5 border-t border-[#F2F4F7]">
                 <div className="flex items-center justify-between text-xs text-[#667085] mb-2.5 font-medium">
                   <span className="flex items-center gap-1">
@@ -357,7 +370,7 @@ export default function LoginPage() {
 
           <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
-            <span>Secure Row Level Security (RLS) isolation enforced</span>
+            <span>Bank-grade account isolation and secure encryption</span>
           </div>
         </div>
       </main>

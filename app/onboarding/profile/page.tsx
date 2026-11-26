@@ -268,7 +268,7 @@ export default function ProfileOnboardingPage() {
 
           <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
-            <span>Profile stored securely with Supabase Row Level Security</span>
+            <span>Profile stored securely with private account encryption</span>
           </div>
         </div>
       </main>

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   Smartphone,
   Monitor,
@@ -38,6 +39,10 @@ import { getMealCutoffStatus } from "@/lib/domain/cutoff";
 import { cn } from "@/lib/utils";
 
 export default function DesignShowcasePage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
+
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [buttonLoading, setButtonLoading] = useState(false);

@@ -524,7 +524,7 @@ function CustomerTodayContent() {
                         isCutoffPassed && "opacity-50 cursor-not-allowed"
                       )}
                     >
-                      {meal.specialOptedIn ? "Opted In ✓" : "Opt In +₹40"}
+                      {meal.specialOptedIn ? "Opted In" : "Opt In +₹40"}
                     </button>
                   </div>
                 )}

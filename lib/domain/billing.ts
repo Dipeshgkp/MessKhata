@@ -317,7 +317,7 @@ export function formatWhatsAppReminderMessage(params: {
   waLink: string;
 } {
   const formattedAmount = formatPaise(params.balancePaise);
-  const upiLine = params.upiId ? `\n💳 UPI ID: *${params.upiId}*` : "";
+  const upiLine = params.upiId ? `\nUPI ID: *${params.upiId}*` : "";
   const period = params.cycleMonth || "current cycle";
 
   const rawMessage =
@@ -325,7 +325,7 @@ export function formatWhatsAppReminderMessage(params: {
 
 This is a gentle payment reminder from *${params.messName}* for ${period}.
 
-💰 Outstanding Balance: *${formattedAmount}*${upiLine}
+Outstanding Balance: *${formattedAmount}*${upiLine}
 
 You can view your detailed meal entries, skip credits, and passbook on MessKhata.
 

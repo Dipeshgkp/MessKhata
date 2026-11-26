@@ -260,19 +260,19 @@ export default function OwnerSetupWizard() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Button
               variant="secondary"
               size="sm"
               onClick={() => setIsQrModalOpen(true)}
               leftIcon={<QrCode className="w-3.5 h-3.5 text-[#0F5132]" />}
-              className="whitespace-nowrap text-xs"
+              className="whitespace-nowrap text-xs px-2.5 sm:px-3"
             >
-              <span className="hidden sm:inline">Print </span>QR Standee
+              <span className="hidden sm:inline">Print </span>QR
             </Button>
             <Link href="/owner/settings">
-              <Button variant="ghost" size="sm" leftIcon={<Sliders className="w-3.5 h-3.5" />}>
-                Settings
+              <Button variant="ghost" size="sm" leftIcon={<Sliders className="w-3.5 h-3.5" />} className="px-2 sm:px-3">
+                <span className="hidden xs:inline">Settings</span>
               </Button>
             </Link>
           </div>
