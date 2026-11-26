@@ -16,6 +16,7 @@ import {
   Store,
   CheckCircle2,
   Sparkles,
+  Compass,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +25,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LiveMealCard } from "@/components/preview/LiveMealCard";
+import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
 import { formatPaise } from "@/lib/domain/currency";
 import { createClient } from "@/lib/supabase/client";
 
@@ -298,7 +300,7 @@ export default function LandingPage() {
               </div>
 
               {/* Returning Student Sign-In Link */}
-              <div className="mt-3 pt-2.5 border-t border-[#F2F4F7] flex items-center justify-between text-xs">
+              <div className="mt-3 pt-2.5 border-t border-[#F2F4F7] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <Link
                   href="/login?role=student"
                   className="text-[#0F5132] font-semibold hover:underline flex items-center gap-1.5 group text-xs sm:text-[13px]"
@@ -306,6 +308,13 @@ export default function LandingPage() {
                   <span>Already joined a mess? Sign in to your Khata</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[#0F5132] group-hover:translate-x-0.5 transition-transform" />
                 </Link>
+                <a
+                  href="#discovery"
+                  className="text-[12px] text-[#475467] hover:text-[#0F5132] font-semibold flex items-center gap-1 transition-colors"
+                >
+                  <Compass className="w-3.5 h-3.5 text-[#0F5132]" />
+                  <span>Browse Open Messes &darr;</span>
+                </a>
               </div>
 
               {/* Sample Code Pills - Only in development / demo mode */}
@@ -404,6 +413,17 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* PUBLIC MESS DISCOVERY SECTION                             */}
+      {/* ========================================================= */}
+      <section id="discovery" className="py-8 sm:py-12 px-4 sm:px-6 max-w-6xl mx-auto w-full">
+        <PublicMessDiscovery
+          title="Browse Open Messes Near Your Campus"
+          subtitle="Explore verified kitchens accepting new student memberships. Phone &amp; UPI remain private until owner approves."
+          defaultExpanded={true}
+        />
       </section>
 
       {/* ========================================================= */}

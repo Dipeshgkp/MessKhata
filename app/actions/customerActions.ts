@@ -338,6 +338,25 @@ export async function submitJoinRequestAction(input: {
       recentJoinTimestamps.set(user.id, nowMs);
 
       const admin = createAdminClient();
+
+      // Anti-spam guardrail: hard cap of at most 3 concurrent pending/active memberships per student
+      const { data: existingMemberships } = await admin
+        .from("memberships")
+        .select("id, mess_id, status")
+        .eq("customer_id", user.id)
+        .in("status", ["pending", "approved"]);
+
+      const isExistingForThisMess = (existingMemberships || []).some(
+        (m: any) => m.mess_id === messId
+      );
+
+      if (!isExistingForThisMess && (existingMemberships || []).length >= 3) {
+        return {
+          success: false,
+          message: "You already have 3 active or pending mess requests. Cancel a pending request before applying to another mess.",
+        };
+      }
+
       const { data, error } = await admin
         .from("memberships")
         .upsert(
@@ -611,3 +630,68 @@ export async function cancelJoinRequestAction(input?: {
     };
   }
 }
+
+export interface PublicMessCardData {
+  id: string;
+  name: string;
+  slug: string;
+  areaLandmark: string;
+  dietType: "pure_veg" | "veg_nonveg";
+  startingPricePaise: number;
+}
+
+/**
+ * Privacy-safe public mess discovery query.
+ * Selects ONLY non-sensitive summary fields: id, name, slug, area_landmark, diet_type, and starting portion price.
+ * Never exposes phone numbers, UPI IDs, QR standee images, or daily menus.
+ */
+export async function getPublicDiscoveryMessesAction(): Promise<ActionResponse<PublicMessCardData[]>> {
+  try {
+    const admin = createAdminClient();
+    const { data: messes, error } = await admin
+      .from("messes")
+      .select("id, name, slug, area_landmark, diet_type")
+      .eq("is_public", true)
+      .eq("is_published", true);
+
+    if (error) {
+      console.warn("Public discovery query error:", error.message);
+      return { success: false, message: error.message, data: [] };
+    }
+
+    if (!messes || messes.length === 0) {
+      return { success: true, message: "No public messes found.", data: [] };
+    }
+
+    const messIds = messes.map((m: any) => m.id);
+    const { data: portions } = await admin
+      .from("portion_types")
+      .select("mess_id, price_paise")
+      .in("mess_id", messIds);
+
+    const priceMap = new Map<string, number>();
+    if (portions) {
+      for (const p of (portions as any[])) {
+        const currentMin = priceMap.get(p.mess_id) ?? Infinity;
+        if (p.price_paise < currentMin) {
+          priceMap.set(p.mess_id, p.price_paise);
+        }
+      }
+    }
+
+    const cards: PublicMessCardData[] = messes.map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      slug: m.slug,
+      areaLandmark: m.area_landmark || "Campus Area",
+      dietType: m.diet_type || "pure_veg",
+      startingPricePaise: priceMap.get(m.id) || 6000,
+    }));
+
+    return { success: true, message: "Discovery messes loaded.", data: cards };
+  } catch (err: any) {
+    console.warn("getPublicDiscoveryMessesAction exception:", err);
+    return { success: false, message: err?.message || "Failed to load discovery messes.", data: [] };
+  }
+}
+

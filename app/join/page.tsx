@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
 import { createClient } from "@/lib/supabase/client";
 
 function JoinFinderContent() {
@@ -99,8 +100,8 @@ function JoinFinderContent() {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-6">
-        <div className="w-full max-w-md space-y-4">
+      <main className="flex-1 flex flex-col items-center justify-start p-4 sm:p-6 my-6 max-w-5xl mx-auto w-full space-y-6">
+        <div className="w-full max-w-md space-y-4 mx-auto">
           <Card elevated className="p-6 sm:p-8 space-y-5">
             <div className="text-center space-y-1.5">
               <Badge variant="emerald" size="sm" dot className="mb-1">
@@ -189,6 +190,15 @@ function JoinFinderContent() {
               </Link>
             </div>
           </Card>
+        </div>
+
+        {/* Public Mess Discovery Section */}
+        <div className="w-full pt-2">
+          <PublicMessDiscovery
+            title="Browse Open Messes"
+            subtitle="Find verified mess kitchens in your campus area and send a join request"
+            defaultExpanded={true}
+          />
         </div>
       </main>
 

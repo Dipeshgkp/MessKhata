@@ -84,6 +84,9 @@ export default function OwnerSetupWizard() {
         upiId: upiId,
         walkInMode: walkInMode,
         allowPause: allowPause,
+        isPublic: isPublic,
+        areaLandmark: areaLandmark || address,
+        dietType: dietType,
       });
       if (res.data?.messId) {
         localStorage.setItem("messkhata_active_owner_mess_id", res.data.messId);
@@ -122,6 +125,9 @@ export default function OwnerSetupWizard() {
   const [phone, setPhone] = useState("9822012345");
   const [joinCode, setJoinCode] = useState("ANNAP1");
   const [slug, setSlug] = useState("annapurna-tiffin");
+  const [isPublic, setIsPublic] = useState(false);
+  const [areaLandmark, setAreaLandmark] = useState("");
+  const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
   // STEP 2: Schedule (Slots)
   const [slots, setSlots] = useState<MealSlotInput[]>([
@@ -535,6 +541,77 @@ export default function OwnerSetupWizard() {
                     >
                       View QR Standee
                     </Button>
+                  </div>
+
+                  {/* Public Discovery Toggle Card */}
+                  <div className="p-4 bg-white border border-[#E4E7EC] rounded-xl space-y-3">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#101828]">List my mess in student discovery</span>
+                          <Badge variant={isPublic ? "emerald" : "neutral"} size="sm">
+                            {isPublic ? "Public" : "Invite-Only"}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-[#475467] mt-1 leading-relaxed">
+                          When ON, students can find your mess name, landmark, and veg/non-veg tag. Your phone number and UPI ID stay private until you approve them.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isPublic}
+                        onClick={() => setIsPublic(!isPublic)}
+                        className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer shrink-0 mt-0.5 ${
+                          isPublic ? "bg-[#0F5132]" : "bg-[#D0D5DD]"
+                        }`}
+                      >
+                        <div
+                          className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
+                            isPublic ? "translate-x-5" : "translate-x-0"
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isPublic && (
+                      <div className="pt-2 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in">
+                        <Input
+                          label="Area / Campus Landmark"
+                          placeholder="e.g. Near MIT ADT Gate 2, Pune"
+                          value={areaLandmark}
+                          onChange={(e) => setAreaLandmark(e.target.value)}
+                        />
+                        <div>
+                          <label className="block text-xs font-bold text-[#344054] mb-1">Diet Type</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setDietType("pure_veg")}
+                              className={`py-2 text-xs font-bold rounded-lg border ${
+                                dietType === "pure_veg"
+                                  ? "bg-[#0F5132] text-white border-[#0F5132]"
+                                  : "bg-white text-[#344054] border-[#D0D5DD]"
+                              }`}
+                            >
+                              🌱 Pure Veg
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDietType("veg_nonveg")}
+                              className={`py-2 text-xs font-bold rounded-lg border ${
+                                dietType === "veg_nonveg"
+                                  ? "bg-[#0F5132] text-white border-[#0F5132]"
+                                  : "bg-white text-[#344054] border-[#D0D5DD]"
+                              }`}
+                            >
+                              🍗 Veg / Non-Veg
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </Card>

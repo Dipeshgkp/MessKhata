@@ -22,6 +22,7 @@ import {
   Plus,
   Trash2,
   HelpCircle,
+  Compass,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -64,6 +65,9 @@ export default function OwnerSettingsPage() {
   const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [walkInMode, setWalkInMode] = useState(true);
   const [allowPause, setAllowPause] = useState(true);
+  const [isPublic, setIsPublic] = useState(false);
+  const [areaLandmark, setAreaLandmark] = useState("Lane 4, Near MIT World Peace University, Kothrud, Pune");
+  const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
   const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
 
@@ -85,7 +89,7 @@ export default function OwnerSettingsPage() {
       setActiveMessId(resolvedId);
       supabase
         .from("messes")
-        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause")
+        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause, is_public, area_landmark, diet_type")
         .eq("id", resolvedId)
         .single()
         .then(({ data }) => {
@@ -99,6 +103,9 @@ export default function OwnerSettingsPage() {
             if (m.upi_qr_url) setUpiQrUrl(m.upi_qr_url);
             if (typeof m.walk_in_mode === "boolean") setWalkInMode(m.walk_in_mode);
             if (typeof m.allow_pause === "boolean") setAllowPause(m.allow_pause);
+            if (typeof m.is_public === "boolean") setIsPublic(m.is_public);
+            if (m.area_landmark) setAreaLandmark(m.area_landmark);
+            if (m.diet_type === "pure_veg" || m.diet_type === "veg_nonveg") setDietType(m.diet_type);
           }
         });
 
@@ -224,6 +231,9 @@ export default function OwnerSettingsPage() {
       upiQrUrl,
       walkInMode,
       allowPause,
+      isPublic,
+      areaLandmark,
+      dietType,
     });
 
     const allPortions = [
@@ -396,6 +406,102 @@ export default function OwnerSettingsPage() {
               </Button>
             </div>
           </div>
+        </Card>
+
+        {/* Public Mess Discovery Toggle Card */}
+        <Card elevated className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] shrink-0 mt-0.5">
+                <Compass className="w-4 h-4" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-[#101828]">
+                    List my mess in student discovery
+                  </h2>
+                  <Badge variant={isPublic ? "emerald" : "neutral"} size="sm">
+                    {isPublic ? "Discovery Active" : "Invite-Only (Private)"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-[#475467] leading-relaxed max-w-xl">
+                  When ON, students can find your mess name, landmark, veg/non-veg tag, and starting price to send a join request. Your phone number, UPI ID, and daily menu stay private until you approve them.
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isPublic}
+              onClick={() => setIsPublic(!isPublic)}
+              className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer shrink-0 mt-1 ${
+                isPublic ? "bg-[#0F5132]" : "bg-[#D0D5DD]"
+              }`}
+            >
+              <div
+                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
+                  isPublic ? "translate-x-6" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+
+          {isPublic && (
+            <div className="p-4 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in">
+              <div className="sm:col-span-2">
+                <Input
+                  label="Area / Campus Landmark"
+                  placeholder="e.g. Loni Kalbhor, Near MIT ADT Campus"
+                  value={areaLandmark}
+                  onChange={(e) => setAreaLandmark(e.target.value)}
+                  hint="Students search by nearby hostels, colleges, and landmarks"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1.5">
+                  Food / Diet Type
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDietType("pure_veg")}
+                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all ${
+                      dietType === "pure_veg"
+                        ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                        : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                    }`}
+                  >
+                    🌱 Pure Veg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDietType("veg_nonveg")}
+                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all ${
+                      dietType === "veg_nonveg"
+                        ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                        : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                    }`}
+                  >
+                    🍗 Veg &amp; Non-Veg
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-end">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleSaveSettings}
+                  className="w-full sm:w-auto"
+                >
+                  Save Discovery Profile
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
 
         {/* 2. Meal Slots & Cutoffs */}

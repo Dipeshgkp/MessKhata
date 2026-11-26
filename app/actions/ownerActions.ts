@@ -233,6 +233,9 @@ const MessSettingsSchema = z.object({
   upiQrUrl: z.string().optional(),
   walkInMode: z.boolean().default(true),
   allowPause: z.boolean().default(true),
+  isPublic: z.boolean().default(false),
+  areaLandmark: z.string().optional(),
+  dietType: z.enum(["pure_veg", "veg_nonveg"]).default("pure_veg"),
 });
 
 /**
@@ -247,13 +250,16 @@ export async function updateMessSettingsAction(input: {
   upiQrUrl?: string;
   walkInMode?: boolean;
   allowPause?: boolean;
+  isPublic?: boolean;
+  areaLandmark?: string;
+  dietType?: "pure_veg" | "veg_nonveg";
 }): Promise<ActionResponse> {
   const parsed = MessSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, message: parsed.error.issues[0]?.message || "Invalid configuration values." };
   }
 
-  const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause } = parsed.data;
+  const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause, isPublic, areaLandmark, dietType } = parsed.data;
 
   try {
     const admin = createAdminClient();
@@ -267,6 +273,9 @@ export async function updateMessSettingsAction(input: {
         upi_qr_url: upiQrUrl || null,
         walk_in_mode: walkInMode,
         allow_pause: allowPause,
+        is_public: isPublic,
+        area_landmark: areaLandmark || null,
+        diet_type: dietType,
       })
       .eq("id", messId);
 
@@ -420,6 +429,9 @@ const CreateMessSchema = z.object({
   upiId: z.string().optional(),
   walkInMode: z.boolean().default(false),
   allowPause: z.boolean().default(true),
+  isPublic: z.boolean().default(false),
+  areaLandmark: z.string().optional(),
+  dietType: z.enum(["pure_veg", "veg_nonveg"]).default("pure_veg"),
 });
 
 /**
@@ -434,6 +446,9 @@ export async function createOrPublishMessAction(input: {
   upiId?: string;
   walkInMode?: boolean;
   allowPause?: boolean;
+  isPublic?: boolean;
+  areaLandmark?: string;
+  dietType?: "pure_veg" | "veg_nonveg";
 }): Promise<ActionResponse<{ messId: string }>> {
   const parsed = CreateMessSchema.safeParse(input);
   if (!parsed.success) {
@@ -459,6 +474,9 @@ export async function createOrPublishMessAction(input: {
             upi_id: parsed.data.upiId || null,
             walk_in_mode: parsed.data.walkInMode,
             allow_pause: parsed.data.allowPause,
+            is_public: parsed.data.isPublic,
+            area_landmark: parsed.data.areaLandmark || null,
+            diet_type: parsed.data.dietType,
             is_published: true,
           },
           { onConflict: "slug" }
