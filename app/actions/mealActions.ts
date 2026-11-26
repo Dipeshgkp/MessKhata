@@ -21,6 +21,9 @@ const ToggleSkipSchema = z.object({
   currentStatus: z.enum(["expected", "skipped"]),
   cutoffTime24h: z.string().min(3),
   dateStr: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  membershipId: z.string().optional(),
+  slotId: z.string().optional(),
+  slotName: z.string().optional(),
 });
 
 /**
@@ -32,6 +35,9 @@ export async function toggleMealSkipAction(params: {
   currentStatus: "expected" | "skipped";
   cutoffTime24h: string; // e.g. "17:30" or "10:30"
   dateStr: string; // "YYYY-MM-DD"
+  membershipId?: string;
+  slotId?: string;
+  slotName?: string;
 }): Promise<MealActionResponse> {
   const parsed = ToggleSkipSchema.safeParse(params);
   if (!parsed.success) {
@@ -41,7 +47,7 @@ export async function toggleMealSkipAction(params: {
     };
   }
 
-  const { mealEntryId, currentStatus, cutoffTime24h, dateStr } = parsed.data;
+  const { mealEntryId, currentStatus, cutoffTime24h, dateStr, membershipId, slotId, slotName } = parsed.data;
 
   // Race condition guard: ignore requests within 600ms for the same entry
   const nowMs = Date.now();
@@ -77,11 +83,11 @@ export async function toggleMealSkipAction(params: {
   try {
     const supabase = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
+    const admin = createAdminClient();
 
-    // Use admin client if valid UUID to ensure clean update across RLS policies
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
     if (isUuid) {
-      const client = user ? supabase : createAdminClient();
+      const client = user ? supabase : admin;
       const { error } = await client
         .from("meal_entries")
         .update({
@@ -94,6 +100,56 @@ export async function toggleMealSkipAction(params: {
 
       if (error) {
         console.warn("Supabase meal skip update warning:", error.message);
+      }
+    } else {
+      // Find or upsert entry by membership, date, and slot
+      let targetMemId = membershipId || "a4000000-0000-0000-0000-000000000001";
+      if (user) {
+        const { data: mem } = await admin
+          .from("memberships")
+          .select("id")
+          .eq("customer_id", user.id)
+          .eq("status", "approved")
+          .limit(1)
+          .maybeSingle();
+        if (mem?.id) targetMemId = mem.id;
+      }
+
+      const isLunch = mealEntryId.toLowerCase().includes("lunch") || slotName?.toLowerCase() === "lunch";
+      const resolvedSlotId = slotId || (isLunch ? "a1000000-0000-0000-0000-000000000001" : "a1000000-0000-0000-0000-000000000002");
+
+      const { data: existing } = await admin
+        .from("meal_entries")
+        .select("id")
+        .eq("membership_id", targetMemId)
+        .eq("date", dateStr)
+        .eq("slot_id", resolvedSlotId)
+        .maybeSingle();
+
+      if (existing?.id) {
+        await admin
+          .from("meal_entries")
+          .update({
+            status: nextStatus,
+            source: "customer",
+            override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+      } else {
+        await admin
+          .from("meal_entries")
+          .insert({
+            mess_id: "a1111111-1111-1111-1111-111111111111",
+            membership_id: targetMemId,
+            date: dateStr,
+            slot_id: resolvedSlotId,
+            status: nextStatus,
+            portion_type_id: isLunch ? "a2000000-0000-0000-0000-000000000002" : "a2000000-0000-0000-0000-000000000004",
+            price_paise_snapshot: 8000,
+            source: "customer",
+            override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
+          });
       }
     }
   } catch (err) {
@@ -118,6 +174,9 @@ const ChangePortionSchema = z.object({
   pricePaise: z.number().int().nonnegative().optional(),
   cutoffTime24h: z.string().min(3),
   dateStr: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  membershipId: z.string().optional(),
+  slotId: z.string().optional(),
+  slotName: z.string().optional(),
 });
 
 /**
@@ -132,6 +191,9 @@ export async function changeMealPortionAction(params: {
   pricePaise?: number;
   cutoffTime24h: string;
   dateStr: string;
+  membershipId?: string;
+  slotId?: string;
+  slotName?: string;
 }): Promise<MealActionResponse> {
   const parsed = ChangePortionSchema.safeParse(params);
   if (!parsed.success) {
@@ -149,6 +211,9 @@ export async function changeMealPortionAction(params: {
     pricePaise,
     cutoffTime24h,
     dateStr,
+    membershipId,
+    slotId,
+    slotName,
   } = parsed.data;
 
   const todayIST = new Intl.DateTimeFormat("en-CA", {
@@ -175,10 +240,11 @@ export async function changeMealPortionAction(params: {
   try {
     const supabase = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
+    const admin = createAdminClient();
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
     if (isUuid) {
-      const client = user ? supabase : createAdminClient();
+      const client = user ? supabase : admin;
       const updateData: Record<string, unknown> = {
         source: "customer",
         override_note: `Portion updated to ${label}`,
@@ -199,6 +265,72 @@ export async function changeMealPortionAction(params: {
 
       if (error) {
         console.warn("Supabase meal portion update warning:", error.message);
+      }
+    } else {
+      let targetMemId = membershipId || "a4000000-0000-0000-0000-000000000001";
+      if (user) {
+        const { data: mem } = await admin
+          .from("memberships")
+          .select("id")
+          .eq("customer_id", user.id)
+          .eq("status", "approved")
+          .limit(1)
+          .maybeSingle();
+        if (mem?.id) targetMemId = mem.id;
+      }
+
+      const isLunch = mealEntryId.toLowerCase().includes("lunch") || slotName?.toLowerCase() === "lunch";
+      const resolvedSlotId = slotId || (isLunch ? "a1000000-0000-0000-0000-000000000001" : "a1000000-0000-0000-0000-000000000002");
+
+      let resolvedPortionId = customPortionId;
+      let snapshotPrice = pricePaise || (newPortion === "HALF" ? 6000 : newPortion === "CUSTOM" ? 11000 : 8000);
+
+      if (!resolvedPortionId) {
+        const { data: pt } = await admin
+          .from("portion_types")
+          .select("id, price_paise")
+          .eq("slot_id", resolvedSlotId)
+          .ilike("name", newPortion === "HALF" ? "%half%" : "%full%")
+          .maybeSingle();
+        if (pt) {
+          resolvedPortionId = pt.id;
+          snapshotPrice = pt.price_paise;
+        }
+      }
+
+      const { data: existing } = await admin
+        .from("meal_entries")
+        .select("id")
+        .eq("membership_id", targetMemId)
+        .eq("date", dateStr)
+        .eq("slot_id", resolvedSlotId)
+        .maybeSingle();
+
+      if (existing?.id) {
+        await admin
+          .from("meal_entries")
+          .update({
+            portion_type_id: resolvedPortionId,
+            price_paise_snapshot: snapshotPrice,
+            source: "customer",
+            override_note: `Portion updated to ${label}`,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+      } else {
+        await admin
+          .from("meal_entries")
+          .insert({
+            mess_id: "a1111111-1111-1111-1111-111111111111",
+            membership_id: targetMemId,
+            date: dateStr,
+            slot_id: resolvedSlotId,
+            status: "expected",
+            portion_type_id: resolvedPortionId,
+            price_paise_snapshot: snapshotPrice,
+            source: "customer",
+            override_note: `Portion selected: ${label}`,
+          });
       }
     }
   } catch (err) {

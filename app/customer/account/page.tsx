@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { updateCustomerProfileAction, requestAccountDeletionAction } from "@/app/actions/customerActions";
 
 const JOINED_MESSES = [
@@ -61,13 +62,11 @@ export default function CustomerAccountPage() {
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletionMessage, setDeletionMessage] = useState("");
 
-  const handleRequestAccountDeletion = async () => {
-    if (!window.confirm("Are you sure you want to request data deletion? Under India's DPDP Act, all your personal data will be erased once outstanding dues are verified to be ₹0.")) {
-      return;
-    }
-
+  const handleConfirmAccountDeletion = async () => {
+    setIsDeleteModalOpen(false);
     setIsDeleting(true);
     setDeletionMessage("");
     const res = await requestAccountDeletionAction();
@@ -303,12 +302,12 @@ export default function CustomerAccountPage() {
 
         {/* 5. Data Privacy & Account Deletion (DPDP Act Compliance) */}
         <Card className="p-4 bg-white border-[#FECDCA] space-y-3">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
               <span className="text-xs font-bold text-[#B42318] block">
                 Data Privacy &amp; Account Deletion
               </span>
-              <p className="text-[11px] text-[#667085] mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-[#667085] mt-1 leading-relaxed">
                 In compliance with India&apos;s Digital Personal Data Protection (DPDP) Act, you have the right to request erasure of your profile and data. Any outstanding dues must be settled with the mess owner before deletion.
               </p>
             </div>
@@ -316,8 +315,8 @@ export default function CustomerAccountPage() {
               variant="secondary"
               size="sm"
               disabled={isDeleting}
-              onClick={handleRequestAccountDeletion}
-              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0"
+              onClick={() => setIsDeleteModalOpen(true)}
+              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0 self-start sm:self-auto"
             >
               {isDeleting ? "Checking..." : "Request Deletion"}
             </Button>
@@ -329,6 +328,36 @@ export default function CustomerAccountPage() {
             </p>
           )}
         </Card>
+
+        {/* Confirmation Modal */}
+        <BottomSheet
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          title="Confirm Account Deletion"
+          description="Under India's DPDP Act, your profile and personal data will be scheduled for permanent erasure once any outstanding dues are verified to be settled."
+        >
+          <div className="space-y-4 pt-2">
+            <div className="p-3 bg-[#FEF3F2] border border-[#FECDCA] rounded-xl text-xs text-[#B42318]">
+              <strong>Important:</strong> If you currently owe dues to any mess, account erasure cannot proceed until dues are settled with the mess manager.
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setIsDeleteModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="md"
+                onClick={handleConfirmAccountDeletion}
+              >
+                Confirm Deletion Request
+              </Button>
+            </div>
+          </div>
+        </BottomSheet>
 
         {/* 6. Help & Support */}
         <Card className="p-4 bg-white border-[#E4E7EC] flex items-center justify-between">

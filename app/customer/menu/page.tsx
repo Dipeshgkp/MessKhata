@@ -15,6 +15,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { getWeekdayNameIST } from "@/lib/domain/date";
 import { cn } from "@/lib/utils";
 
 interface DayMenuPlan {
@@ -31,91 +32,44 @@ interface DayMenuPlan {
   };
 }
 
-const WEEKLY_MENU: DayMenuPlan[] = [
-  {
-    dayName: "Monday",
-    dateStr: "24 Nov",
-    lunch: {
-      items: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Cucumber Salad"],
-    },
-    dinner: {
-      items: ["Aloo Gobhi Adraki", "Moong Dal", "3 Phulkas", "Jeera Rice", "Semolina Kheer"],
-    },
-  },
-  {
-    dayName: "Tuesday",
-    dateStr: "25 Nov",
-    lunch: {
-      items: ["Rajma Masala (Punjabi)", "Boondi Raita", "3 Rotis", "Steamed Basmati Rice"],
-    },
-    dinner: {
-      items: ["Baingan Bharta (Desi Style)", "Toor Dal", "3 Phulkas", "Rice", "Papad"],
-    },
-  },
-  {
-    dayName: "Wednesday",
-    dateStr: "26 Nov",
-    isToday: true,
-    lunch: {
-      items: ["Mix Veg Curry", "Dal Fry", "3 Butter Rotis", "Jeera Rice", "Green Salad"],
-    },
-    dinner: {
-      items: [
-        "Kolhapuri Chicken Curry / Shahi Paneer",
-        "Dal Makhani",
-        "3 Butter Phulkas",
-        "Biryani Rice",
-        "Gulab Jamun",
-      ],
-      special: "Wednesday Chicken Feast (₹120) / Shahi Paneer",
-    },
-  },
-  {
-    dayName: "Thursday",
-    dateStr: "27 Nov",
-    lunch: {
-      items: ["Chole Bhature / 3 Rotis", "Pulao Rice", "Pickle & Onion", "Masala Buttermilk"],
-    },
-    dinner: {
-      items: ["Lauki Kofta Curry", "Panchratna Dal", "3 Phulkas", "Steamed Rice"],
-    },
-  },
-  {
-    dayName: "Friday",
-    dateStr: "28 Nov",
-    lunch: {
-      items: ["Matar Mushroom / Soya Chaap", "Dal Tadka", "3 Butter Rotis", "Rice"],
-    },
-    dinner: {
-      items: ["Sev Tamatar (Kathiyawadi)", "Kadhi Pakoda", "Khichdi & 3 Rotis"],
-    },
-  },
-  {
-    dayName: "Saturday",
-    dateStr: "29 Nov",
-    lunch: {
-      items: ["Kadhai Paneer", "Yellow Dal", "3 Phulkas", "Jeera Rice", "Boondi Raita"],
-    },
-    dinner: {
-      items: ["Pav Bhaji (Butter Toasted) / Dal Khichdi", "Gulab Jamun"],
-    },
-  },
-  {
-    dayName: "Sunday",
-    dateStr: "30 Nov",
-    lunch: {
-      items: ["Special Veg Biryani with Raita", "Paneer Tikka Masala", "3 Naan / Roti"],
-      special: "Sunday Grand Feast",
-    },
-    dinner: {
-      items: ["Light Khichdi & Moong Dal", "Roasted Papad", "Fruit Custard"],
-    },
-  },
-];
+function generateDynamicWeeklyMenu(): DayMenuPlan[] {
+  const baseDate = new Date("2026-11-26T00:00:00+05:30");
+  const plans: DayMenuPlan[] = [];
+
+  const sampleMeals = [
+    { lunch: ["Paneer Bhurji", "Dal Tadka", "3 Butter Rotis", "Steamed Rice", "Cucumber Salad"], dinner: ["Aloo Gobhi Adraki", "Moong Dal", "3 Phulkas", "Jeera Rice", "Semolina Kheer"], special: undefined },
+    { lunch: ["Rajma Masala (Punjabi)", "Boondi Raita", "3 Rotis", "Steamed Basmati Rice"], dinner: ["Baingan Bharta (Desi Style)", "Toor Dal", "3 Phulkas", "Rice", "Papad"], special: undefined },
+    { lunch: ["Mix Veg Curry", "Dal Fry", "3 Butter Rotis", "Jeera Rice", "Green Salad"], dinner: ["Kolhapuri Chicken Curry / Shahi Paneer", "Dal Makhani", "3 Butter Phulkas", "Biryani Rice", "Gulab Jamun"], special: "Thursday Special Feast (₹120)" },
+    { lunch: ["Chole Bhature / 3 Rotis", "Pulao Rice", "Pickle & Onion", "Masala Buttermilk"], dinner: ["Lauki Kofta Curry", "Panchratna Dal", "3 Phulkas", "Steamed Rice"], special: undefined },
+    { lunch: ["Matar Mushroom / Soya Chaap", "Dal Tadka", "3 Butter Rotis", "Rice"], dinner: ["Sev Tamatar (Kathiyawadi)", "Kadhi Pakoda", "Khichdi & 3 Rotis"], special: undefined },
+    { lunch: ["Kadhai Paneer", "Yellow Dal", "3 Phulkas", "Jeera Rice", "Boondi Raita"], dinner: ["Pav Bhaji (Butter Toasted) / Dal Khichdi", "Gulab Jamun"], special: undefined },
+    { lunch: ["Special Veg Biryani with Raita", "Paneer Tikka Masala", "3 Naan / Roti"], dinner: ["Light Khichdi & Moong Dal", "Roasted Papad", "Fruit Custard"], special: "Sunday Grand Feast" },
+  ];
+
+  for (let offset = -2; offset <= 4; offset++) {
+    const cur = new Date(baseDate.getTime() + offset * 86400000);
+    const isoDate = cur.toISOString().split("T")[0];
+    const dayName = getWeekdayNameIST(isoDate, "long");
+    const dateFormatted = cur.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+    const isToday = offset === 0;
+    const mealIdx = ((offset + 2) % sampleMeals.length + sampleMeals.length) % sampleMeals.length;
+    const sample = sampleMeals[mealIdx];
+
+    plans.push({
+      dayName,
+      dateStr: dateFormatted,
+      isToday,
+      lunch: { items: sample.lunch },
+      dinner: { items: sample.dinner, special: sample.special },
+    });
+  }
+
+  return plans;
+}
 
 export default function CustomerMenuPage() {
-  const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>(WEEKLY_MENU);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(2); // Wednesday (today)
+  const [menuPlans, setMenuPlans] = useState<DayMenuPlan[]>(generateDynamicWeeklyMenu);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(2); // Today (offset 0)
 
   useEffect(() => {
     const supabase = createClient();
@@ -144,7 +98,7 @@ export default function CustomerMenuPage() {
       });
   }, []);
 
-  const currentPlan = menuPlans[selectedDayIndex] || WEEKLY_MENU[0];
+  const currentPlan = menuPlans[selectedDayIndex] || menuPlans[0];
 
   return (
     <AppShell
@@ -173,7 +127,7 @@ export default function CustomerMenuPage() {
         {/* 7-Day Day Selector Bar */}
         <div className="overflow-x-auto pb-1 scrollbar-none">
           <div className="flex items-center gap-1.5 min-w-max">
-            {WEEKLY_MENU.map((day, idx) => {
+            {menuPlans.map((day, idx) => {
               const isSelected = selectedDayIndex === idx;
               return (
                 <button

@@ -21,6 +21,7 @@ import {
   Share2,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
@@ -29,6 +30,7 @@ import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+import { saveDailyMenuAction } from "@/app/actions/ownerActions";
 import { cn } from "@/lib/utils";
 
 interface SlotMenu {
@@ -144,6 +146,18 @@ export default function OwnerMenuManagerPage() {
   // Menu data per date
   const [menusByDate, setMenusByDate] = useState<Record<string, Record<string, SlotMenu>>>({
     [dateStrip[0].dateStr]: {
+      "slot-morning": {
+        slotId: "slot-morning",
+        slotName: "Morning Breakfast",
+        timing: "07:30 AM - 09:30 AM",
+        itemsText: "Poha, Sev, Masala Chai, Boiled Sprouts, Banana",
+        isSpecial: false,
+        specialLabel: "",
+        specialPriceRupees: "",
+        note: "Hot breakfast & ginger tea",
+        isPublished: true,
+        enabledCustomPortionIds: [],
+      },
       "slot-lunch": {
         slotId: "slot-lunch",
         slotName: "Lunch",
@@ -175,10 +189,22 @@ export default function OwnerMenuManagerPage() {
     return (
       menusByDate[date]?.[slotId] || {
         slotId,
-        slotName: slotId === "slot-lunch" ? "Lunch" : "Dinner",
-        timing: slotId === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
+        slotName:
+          slotId === "slot-morning"
+            ? "Morning Breakfast"
+            : slotId === "slot-lunch"
+            ? "Lunch"
+            : "Dinner",
+        timing:
+          slotId === "slot-morning"
+            ? "07:30 AM - 09:30 AM"
+            : slotId === "slot-lunch"
+            ? "12:30 PM - 02:30 PM"
+            : "07:30 PM - 09:30 PM",
         itemsText:
-          slotId === "slot-lunch"
+          slotId === "slot-morning"
+            ? "Poha, Masala Chai, Upma, Sprouts"
+            : slotId === "slot-lunch"
             ? "Mix Veg Sabzi, Dal Fry, 3 Phulkas, Steamed Rice, Salad"
             : "Aloo Gobhi Masala, Moong Dal, 3 Rotis, Rice, Kheer",
         isSpecial: false,
@@ -251,45 +277,56 @@ export default function OwnerMenuManagerPage() {
 
   // Productivity Action: Publish Menu
   const handlePublishMenu = async () => {
+    updateSlotMenu(selectedDate, "slot-morning", { isPublished: true });
     updateSlotMenu(selectedDate, "slot-lunch", { isPublished: true });
     updateSlotMenu(selectedDate, "slot-dinner", { isPublished: true });
-    setSuccessAlert("Menu published! Live in student app and WhatsApp notification sent to 84 diners.");
+    setSuccessAlert("Menu published! Live in student app and WhatsApp notification sent to diners.");
     setTimeout(() => setSuccessAlert(""), 4500);
 
     // Persist to Supabase
     try {
       const supabase = createClient();
       const activeMessId = await getActiveOwnerMessId(supabase);
+      const morningItems = (currentMorning.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
       const lunchItems = (currentLunch.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
       const dinnerItems = (currentDinner.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
 
-      await (supabase as any).from("menus").upsert([
-        {
-          mess_id: activeMessId,
-          slot_id: "a1000000-0000-0000-0000-000000000001",
-          date: selectedDate,
-          items: lunchItems,
-          is_special: currentLunch.isSpecial,
-          special_label: currentLunch.specialLabel || null,
-          is_published: true,
-          enabled_custom_portion_ids: currentLunch.enabledCustomPortionIds || [],
-        },
-        {
-          mess_id: activeMessId,
-          slot_id: "a1000000-0000-0000-0000-000000000002",
-          date: selectedDate,
-          items: dinnerItems,
-          is_special: currentDinner.isSpecial,
-          special_label: currentDinner.specialLabel || null,
-          is_published: true,
-          enabled_custom_portion_ids: currentDinner.enabledCustomPortionIds || [],
-        },
-      ]);
+      await saveDailyMenuAction({
+        messId: activeMessId,
+        date: selectedDate,
+        slots: [
+          {
+            slotName: "Morning",
+            items: morningItems.length > 0 ? morningItems : ["Poha", "Masala Chai"],
+            isSpecial: currentMorning.isSpecial,
+            specialLabel: currentMorning.specialLabel || undefined,
+            isPublished: true,
+            enabledCustomPortionIds: currentMorning.enabledCustomPortionIds || [],
+          },
+          {
+            slotName: "Lunch",
+            items: lunchItems.length > 0 ? lunchItems : ["Paneer Bhurji", "Dal Tadka", "3 Rotis", "Rice"],
+            isSpecial: currentLunch.isSpecial,
+            specialLabel: currentLunch.specialLabel || undefined,
+            isPublished: true,
+            enabledCustomPortionIds: currentLunch.enabledCustomPortionIds || [],
+          },
+          {
+            slotName: "Dinner",
+            items: dinnerItems.length > 0 ? dinnerItems : ["Chicken Curry", "Dal Makhani", "3 Rotis", "Rice"],
+            isSpecial: currentDinner.isSpecial,
+            specialLabel: currentDinner.specialLabel || undefined,
+            isPublished: true,
+            enabledCustomPortionIds: currentDinner.enabledCustomPortionIds || [],
+          },
+        ],
+      });
     } catch (err) {
       console.warn("Menu publish notice:", err);
     }
   };
 
+  const currentMorning = getMenuForSlot(selectedDate, "slot-morning");
   const currentLunch = getMenuForSlot(selectedDate, "slot-lunch");
   const currentDinner = getMenuForSlot(selectedDate, "slot-dinner");
 
@@ -297,35 +334,8 @@ export default function OwnerMenuManagerPage() {
   const dinnerCustomOptions = availableCustomPortions.filter((p) => p.slotName === "Dinner");
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="hover:opacity-90">
-              <MessKhataLogo size="sm" withBadge />
-            </Link>
-            <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
-            <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-              Daily Menu Manager
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handlePublishMenu}
-              leftIcon={<Send className="w-3.5 h-3.5" />}
-            >
-              Publish Menu
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-24 space-y-5">
+    <AppShell role="owner" activeTab="menu">
+      <div className="space-y-5 pb-24 max-w-5xl mx-auto w-full">
         {successAlert && (
           <Alert variant="success" onDismiss={() => setSuccessAlert("")}>
             {successAlert}
@@ -343,33 +353,45 @@ export default function OwnerMenuManagerPage() {
             </p>
           </div>
 
-          {/* Productivity Tools Bar */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Button
-              variant="secondary"
+              variant="primary"
               size="sm"
-              onClick={handleCopyYesterday}
-              leftIcon={<Copy className="w-3.5 h-3.5" />}
+              onClick={handlePublishMenu}
+              leftIcon={<Send className="w-3.5 h-3.5" />}
+              className="text-xs font-bold"
             >
-              Copy Yesterday
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleSaveWeekTemplate}
-              leftIcon={<Save className="w-3.5 h-3.5" />}
-            >
-              Save Template
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleApplyTemplate}
-              leftIcon={<Layers className="w-3.5 h-3.5" />}
-            >
-              Apply Template
+              Publish Menu
             </Button>
           </div>
+        </div>
+
+        {/* Productivity Tools Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleCopyYesterday}
+            leftIcon={<Copy className="w-3.5 h-3.5" />}
+          >
+            Copy Yesterday
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSaveWeekTemplate}
+            leftIcon={<Save className="w-3.5 h-3.5" />}
+          >
+            Save Template
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleApplyTemplate}
+            leftIcon={<Layers className="w-3.5 h-3.5" />}
+          >
+            Apply Template
+          </Button>
         </div>
 
         {/* Horizontal 7-Day Date Pill Strip */}
@@ -416,6 +438,49 @@ export default function OwnerMenuManagerPage() {
 
         {/* Slot Menu Cards */}
         <div className="grid grid-cols-1 gap-6">
+          {/* MORNING BREAKFAST CARD */}
+          <Card elevated className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309]">
+                  <UtensilsCrossed className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#101828]">Morning Breakfast Menu</h3>
+                  <p className="text-xs text-[#667085] font-numeric">
+                    Serving: 07:30 AM - 09:30 AM • Cutoff: 06:00 AM IST
+                  </p>
+                </div>
+              </div>
+
+              <Badge
+                variant={currentMorning.isPublished ? "emerald" : "neutral"}
+                size="sm"
+              >
+                {currentMorning.isPublished ? "Published" : "Draft"}
+              </Badge>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                  Breakfast Items (Comma-separated)
+                </label>
+                <textarea
+                  rows={2}
+                  value={currentMorning.itemsText}
+                  onChange={(e) =>
+                    updateSlotMenu(selectedDate, "slot-morning", {
+                      itemsText: e.target.value,
+                    })
+                  }
+                  placeholder="e.g. Poha, Sev, Masala Chai, Boiled Sprouts, Banana"
+                  className="w-full rounded-lg border border-[#D0D5DD] p-3 text-sm text-[#101828] focus:border-[#0F5132] focus:ring-2 focus:ring-[#ECFDF3] focus:outline-none"
+                />
+              </div>
+            </div>
+          </Card>
+
           {/* LUNCH CARD */}
           <Card elevated className="p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
@@ -732,7 +797,7 @@ export default function OwnerMenuManagerPage() {
             </div>
           </Card>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

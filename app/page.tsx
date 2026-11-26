@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Search,
   ChefHat,
@@ -73,6 +74,7 @@ const SAMPLE_MESSES: Record<
 };
 
 export default function LandingPage() {
+  const router = useRouter();
   const [messCode, setMessCode] = useState("");
   const [searchedMess, setSearchedMess] = useState<typeof SAMPLE_MESSES["ANNAP1"] | null>(null);
   const [searchError, setSearchError] = useState("");
@@ -81,6 +83,34 @@ export default function LandingPage() {
   const [isOwnerRegisterOpen, setIsOwnerRegisterOpen] = useState(false);
   const [loginPhone, setLoginPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+
+  // Register Modal Form State
+  const [regMessName, setRegMessName] = useState("");
+  const [regOwnerName, setRegOwnerName] = useState("");
+  const [regCity, setRegCity] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regError, setRegError] = useState("");
+
+  const handleRegisterOwner = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!regMessName.trim() || regMessName.trim().length < 2) {
+      setRegError("Please enter your Mess / Tiffin name.");
+      return;
+    }
+    if (!regPhone.trim() || regPhone.replace(/\D/g, "").length < 10) {
+      setRegError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    setRegError("");
+    setIsOwnerRegisterOpen(false);
+    const query = new URLSearchParams({
+      name: regMessName.trim(),
+      owner: regOwnerName.trim(),
+      city: regCity.trim(),
+      phone: regPhone.replace(/\D/g, ""),
+    }).toString();
+    router.push(`/owner/setup?${query}`);
+  };
 
   const handleSearchMess = async (codeToSearch?: string) => {
     const code = (codeToSearch || messCode).trim().toUpperCase();
@@ -133,7 +163,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132] overflow-x-hidden w-full max-w-full">
       {/* ========================================================= */}
       {/* STICKY TOP NAVBAR                                         */}
       {/* ========================================================= */}
@@ -243,7 +273,7 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="flex-1">
                   <Input
-                    placeholder="Enter Mess Code (e.g. ANNAP1)"
+                    placeholder="Enter Code (e.g. ANNAP1)"
                     value={messCode}
                     onChange={(e) => {
                       setMessCode(e.target.value.toUpperCase());
@@ -640,28 +670,62 @@ export default function LandingPage() {
       {/* ========================================================= */}
       <BottomSheet
         isOpen={isOwnerRegisterOpen}
-        onClose={() => setIsOwnerRegisterOpen(false)}
+        onClose={() => {
+          setIsOwnerRegisterOpen(false);
+          setRegError("");
+        }}
         title="Register Your Mess"
         description="Get your 6-character mess code in 2 minutes. Start taking headcount tomorrow morning."
       >
-        <div className="space-y-3.5">
-          <Input label="Mess / Tiffin Name" placeholder="e.g. Annapurna Tiffin Service" />
-          <Input label="Owner Name" placeholder="e.g. Ramesh Patil" />
-          <Input label="City / Area" placeholder="e.g. Pune, Kothrud" />
-          <Input label="WhatsApp Phone Number" placeholder="e.g. 98220 12345" />
+        <form onSubmit={handleRegisterOwner} className="space-y-3.5">
+          {regError && (
+            <p className="text-xs text-[#B42318] font-semibold bg-[#FEF3F2] p-2 rounded-lg border border-[#FECDCA]">
+              {regError}
+            </p>
+          )}
+          <Input
+            label="Mess / Tiffin Name"
+            placeholder="e.g. Annapurna Tiffin Service"
+            value={regMessName}
+            onChange={(e) => {
+              setRegMessName(e.target.value);
+              setRegError("");
+            }}
+            required
+          />
+          <Input
+            label="Owner Name"
+            placeholder="e.g. Ramesh Patil"
+            value={regOwnerName}
+            onChange={(e) => setRegOwnerName(e.target.value)}
+          />
+          <Input
+            label="City / Area"
+            placeholder="e.g. Pune, Kothrud"
+            value={regCity}
+            onChange={(e) => setRegCity(e.target.value)}
+          />
+          <Input
+            label="WhatsApp Phone Number"
+            placeholder="e.g. 98220 12345"
+            value={regPhone}
+            onChange={(e) => {
+              setRegPhone(e.target.value);
+              setRegError("");
+            }}
+            required
+          />
           <div className="pt-2">
-            <Link href="/owner/setup">
-              <Button
-                variant="primary"
-                size="lg"
-                className="w-full"
-                onClick={() => setIsOwnerRegisterOpen(false)}
-              >
-                Create Mess &amp; Generate Code
-              </Button>
-            </Link>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+            >
+              Create Mess &amp; Generate Code
+            </Button>
           </div>
-        </div>
+        </form>
       </BottomSheet>
     </div>
   );

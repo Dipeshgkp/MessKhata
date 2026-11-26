@@ -21,6 +21,7 @@ import {
   Download,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
@@ -130,7 +131,7 @@ export default function OwnerMembersPage() {
     getActiveOwnerMessId(supabase).then((activeMessId) => {
       supabase
         .from("memberships")
-        .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles(full_name, phone)")
+        .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
         .eq("mess_id", activeMessId)
         .then(({ data }) => {
           if (data && data.length > 0) {
@@ -299,32 +300,8 @@ export default function OwnerMembersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="hover:opacity-90">
-              <MessKhataLogo size="sm" withBadge />
-            </Link>
-            <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
-            <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-              Member Management
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link href="/owner/settings">
-              <Button variant="ghost" size="sm" className="text-xs">
-                Settings
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-5">
+    <AppShell role="owner" activeTab="members">
+      <div className="space-y-5 pb-16">
         {successAlert && (
           <Alert variant="success" onDismiss={() => setSuccessAlert("")}>
             {successAlert}
@@ -600,7 +577,6 @@ export default function OwnerMembersPage() {
             ))
           )}
         </div>
-      </main>
 
       {/* Edit & Approve Drawer (BottomSheet on Mobile) */}
       <BottomSheet
@@ -697,6 +673,7 @@ export default function OwnerMembersPage() {
           </div>
         </div>
       </BottomSheet>
-    </div>
+      </div>
+    </AppShell>
   );
 }

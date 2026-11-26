@@ -27,6 +27,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Input } from "@/components/ui/Input";
 import { formatPaise } from "@/lib/domain/currency";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
+import { getMonthDateRange } from "@/lib/domain/date";
 import {
   toggleMealSkipAction,
   changeMealPortionAction,
@@ -104,9 +105,7 @@ function CustomerTodayContent() {
           }
         }
 
-        const now = new Date();
-        const startOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-        const endOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-31`;
+        const { startOfMonth, endOfMonth } = getMonthDateRange();
 
         // Live eaten count
         const { data: eaten } = await supabase
@@ -158,12 +157,12 @@ function CustomerTodayContent() {
       try {
         const { data: customPortions } = await supabase
           .from("portion_types")
-          .select("id, name, price_paise, meal_slot_id, is_custom")
+          .select("id, name, price_paise, slot_id, is_custom")
           .eq("is_custom", true);
 
         const { data: dayMenus } = await supabase
           .from("menus")
-          .select("meal_slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price_paise, meal_slots(name)")
+          .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price_paise, meal_slots:slot_id(name)")
           .eq("date", selectedDate);
 
         // Fetch live meal entries for active member
@@ -177,14 +176,14 @@ function CustomerTodayContent() {
             portion_type_id,
             is_special_opt_in,
             price_paise_snapshot,
-            meal_slots (
+            meal_slots:slot_id (
               id,
               name,
               start_time,
               end_time,
               cutoff_time
             ),
-            portion_types (
+            portion_types:portion_type_id (
               id,
               name,
               price_paise,
@@ -200,7 +199,7 @@ function CustomerTodayContent() {
             const menu = (dayMenus as any[])?.find(
               (dm) =>
                 dm.meal_slots?.name?.toLowerCase() === slotName.toLowerCase() ||
-                dm.meal_slot_id === entry.slot_id
+                dm.slot_id === entry.slot_id
             );
             const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
             const available = ((customPortions as any[]) || [])
@@ -217,6 +216,7 @@ function CustomerTodayContent() {
 
             return {
               id: entry.id,
+              slotId: entry.slot_id,
               slotName,
               timing: `${startTime} - ${endTime}`,
               cutoffTime24h: cutoff,
@@ -246,7 +246,7 @@ function CustomerTodayContent() {
               const menu = (dayMenus as any[]).find(
                 (dm) =>
                   dm.meal_slots?.name?.toLowerCase() === m.slotName.toLowerCase() ||
-                  dm.meal_slot_id === m.id
+                  dm.slot_id === m.id
               );
               const enabledIds: string[] = menu?.enabled_custom_portion_ids || [];
               const available = (customPortions as any[])
@@ -342,6 +342,9 @@ function CustomerTodayContent() {
         currentStatus: skipTargetMeal.status === "eaten" ? "expected" : skipTargetMeal.status,
         cutoffTime24h: skipTargetMeal.cutoffTime24h,
         dateStr: selectedDate,
+        membershipId: activeMembershipId,
+        slotName: skipTargetMeal.slotName,
+        slotId: (skipTargetMeal as any).slotId,
       });
 
       if (!res.success) {
@@ -379,6 +382,9 @@ function CustomerTodayContent() {
       currentStatus: "skipped",
       cutoffTime24h: meal.cutoffTime24h,
       dateStr: selectedDate,
+      membershipId: activeMembershipId,
+      slotName: meal.slotName,
+      slotId: (meal as any).slotId,
     });
 
     if (!res.success) {
@@ -406,6 +412,9 @@ function CustomerTodayContent() {
       newPortion: portion,
       cutoffTime24h: target.cutoffTime24h,
       dateStr: selectedDate,
+      membershipId: activeMembershipId,
+      slotName: target.slotName,
+      slotId: (target as any).slotId,
     });
 
     if (!res.success) {
@@ -447,6 +456,9 @@ function CustomerTodayContent() {
       pricePaise: customOption.pricePaise,
       cutoffTime24h: target.cutoffTime24h,
       dateStr: selectedDate,
+      membershipId: activeMembershipId,
+      slotName: target.slotName,
+      slotId: (target as any).slotId,
     });
 
     if (!res.success) {
@@ -550,7 +562,7 @@ function CustomerTodayContent() {
 
         {/* 1. TOP SUMMARY STRIP: Compact 2-Column Metric Bar */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Link href="/customer/calendar" className="block">
+          <Link href="/customer/passbook" className="block">
             <Card className="p-3.5 bg-white hover:border-[#0F5132]/40 transition-colors">
               <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
                 Month Due / Balance
@@ -985,7 +997,12 @@ function CustomerTodayContent() {
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="lg">
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="min-h-[48px] h-auto py-2.5 px-4 text-center whitespace-normal leading-snug"
+            >
               Confirm Vacation Pause
             </Button>
           </div>

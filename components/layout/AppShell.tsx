@@ -59,9 +59,9 @@ export function AppShell({
   role: initialRole = "customer",
   activeTab: controlledActiveTab,
   onTabChange,
-  messName = "Annapurna Tiffin Service",
+  messName: customMessName,
   messCode = "ANNAP1",
-  userName = "Rahul Sharma",
+  userName: customUserName,
   children,
 }: AppShellProps) {
   const router = useRouter();
@@ -71,6 +71,9 @@ export function AppShell({
   );
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(2);
+
+  const messName = customMessName || (role === "owner" ? "Annapurna Tiffin & Mess" : "Annapurna Tiffin & Mess");
+  const userName = customUserName || (role === "owner" ? "Ramesh Patil" : "Rahul Sharma");
 
   const activeTab = controlledActiveTab || internalTab;
 
@@ -109,6 +112,17 @@ export function AppShell({
           <Link href="/" className="hover:opacity-90 transition-opacity">
             <MessKhataLogo size="sm" withBadge />
           </Link>
+          <button
+            onClick={() => setIsNotifDrawerOpen(true)}
+            className="relative p-2 rounded-lg text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828] transition-colors"
+            title="Notifications"
+            aria-label="View notifications"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B42318] ring-2 ring-white" />
+            )}
+          </button>
         </div>
 
         {/* Mess Selector & Switcher */}
@@ -190,7 +204,7 @@ export function AppShell({
             }}
             className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] hover:bg-[#F2F4F7] transition-colors"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 whitespace-nowrap">
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#0F5132]" />
               Switch to {role === "customer" ? "Owner Mode" : "Student Mode"}
             </span>

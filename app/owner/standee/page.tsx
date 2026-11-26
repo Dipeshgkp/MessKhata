@@ -15,6 +15,7 @@ import { MessKhataLogo, MessKhataMark } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+import QRCode from "qrcode";
 
 export default function StandeePrintPage() {
   const printRef = useRef<HTMLDivElement>(null);
@@ -26,6 +27,7 @@ export default function StandeePrintPage() {
     slug: "annapurna-tiffin",
   });
   const [origin, setOrigin] = useState("https://messkhata.in");
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -56,6 +58,21 @@ export default function StandeePrintPage() {
   const joinCode = messData.joinCode;
   const address = messData.address;
   const joinUrl = `${origin}/join/${messData.slug || messData.joinCode}`;
+
+  useEffect(() => {
+    if (joinUrl) {
+      QRCode.toDataURL(joinUrl, {
+        width: 300,
+        margin: 1,
+        color: {
+          dark: "#0F5132",
+          light: "#FFFFFF",
+        },
+      })
+        .then(setQrDataUrl)
+        .catch((err) => console.warn("QR generation error:", err));
+    }
+  }, [joinUrl]);
 
   const handlePrint = () => {
     window.print();
@@ -114,62 +131,18 @@ export default function StandeePrintPage() {
           {/* Scannable High-Contrast QR Code Card */}
           <div className="p-6 bg-gradient-to-b from-[#ECFDF3] to-white rounded-2xl border-2 border-[#A7F3D0] inline-block mx-auto shadow-inner">
             <div className="w-56 h-56 sm:w-64 sm:h-64 bg-white p-3 rounded-xl border border-[#D0D5DD] flex items-center justify-center mx-auto relative shadow-sm">
-              <svg
-                viewBox="0 0 200 200"
-                className="w-full h-full text-[#101828]"
-                fill="currentColor"
-              >
-                {/* 3 Large Corner Position Markers */}
-                <rect x="10" y="10" width="50" height="50" rx="6" fill="#0F5132" />
-                <rect x="18" y="18" width="34" height="34" rx="4" fill="#ffffff" />
-                <rect x="25" y="25" width="20" height="20" rx="2" fill="#0F5132" />
-
-                <rect x="140" y="10" width="50" height="50" rx="6" fill="#0F5132" />
-                <rect x="148" y="18" width="34" height="34" rx="4" fill="#ffffff" />
-                <rect x="155" y="25" width="20" height="20" rx="2" fill="#0F5132" />
-
-                <rect x="10" y="140" width="50" height="50" rx="6" fill="#0F5132" />
-                <rect x="18" y="148" width="34" height="34" rx="4" fill="#ffffff" />
-                <rect x="25" y="155" width="20" height="20" rx="2" fill="#0F5132" />
-
-                {/* Simulated Data Pattern Grid */}
-                <rect x="70" y="15" width="12" height="12" fill="#101828" />
-                <rect x="90" y="15" width="12" height="12" fill="#101828" />
-                <rect x="110" y="15" width="12" height="12" fill="#101828" />
-                <rect x="70" y="35" width="12" height="12" fill="#101828" />
-                <rect x="105" y="35" width="12" height="12" fill="#101828" />
-                <rect x="80" y="55" width="12" height="12" fill="#101828" />
-                <rect x="100" y="55" width="12" height="12" fill="#101828" />
-
-                <rect x="15" y="70" width="12" height="12" fill="#101828" />
-                <rect x="35" y="70" width="12" height="12" fill="#101828" />
-                <rect x="15" y="90" width="12" height="12" fill="#101828" />
-                <rect x="35" y="105" width="12" height="12" fill="#101828" />
-
-                <rect x="150" y="70" width="12" height="12" fill="#101828" />
-                <rect x="170" y="85" width="12" height="12" fill="#101828" />
-                <rect x="145" y="105" width="12" height="12" fill="#101828" />
-                <rect x="165" y="115" width="12" height="12" fill="#101828" />
-
-                <rect x="70" y="75" width="15" height="15" fill="#101828" />
-                <rect x="110" y="75" width="15" height="15" fill="#101828" />
-                <rect x="90" y="95" width="18" height="18" fill="#101828" />
-                <rect x="70" y="120" width="15" height="15" fill="#101828" />
-                <rect x="110" y="120" width="15" height="15" fill="#101828" />
-
-                <rect x="70" y="150" width="12" height="12" fill="#101828" />
-                <rect x="95" y="150" width="12" height="12" fill="#101828" />
-                <rect x="115" y="150" width="12" height="12" fill="#101828" />
-                <rect x="145" y="150" width="12" height="12" fill="#101828" />
-                <rect x="80" y="170" width="12" height="12" fill="#101828" />
-                <rect x="105" y="170" width="12" height="12" fill="#101828" />
-                <rect x="135" y="170" width="12" height="12" fill="#101828" />
-                <rect x="160" y="170" width="12" height="12" fill="#101828" />
-
-                {/* Center Tiffin Dabba Badge */}
-                <rect x="84" y="84" width="32" height="32" rx="8" fill="#ffffff" stroke="#0F5132" strokeWidth="2" />
-                <circle cx="100" cy="100" r="10" fill="#0F5132" />
-              </svg>
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`Scan to join ${messName}`}
+                  className="w-full h-full object-contain rounded-lg"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 text-[#0F5132]">
+                  <div className="w-8 h-8 border-2 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-semibold">Generating QR Code...</span>
+                </div>
+              )}
             </div>
 
             <p className="text-xs font-bold text-[#0F5132] mt-3 uppercase tracking-wider">
@@ -180,14 +153,14 @@ export default function StandeePrintPage() {
           {/* 6-Character Join Code Block */}
           <div className="space-y-1">
             <span className="text-xs font-bold text-[#667085] uppercase tracking-wider block">
-              Or Enter 6-Digit Code on MessKhata.in
+              Or Enter Mess Code on MessKhata.in
             </span>
             <div className="inline-block bg-[#0F5132] text-white px-6 py-2 rounded-2xl shadow-md">
               <span className="text-3xl sm:text-4xl font-black font-numeric tracking-widest">
                 {joinCode}
               </span>
             </div>
-            <p className="text-xs text-[#475467] font-mono pt-1">
+            <p className="text-xs text-[#475467] font-mono pt-1 break-all max-w-sm mx-auto">
               {joinUrl}
             </p>
           </div>

@@ -1,10 +1,215 @@
-import { Suspense } from "react";
-import JoinMessPage from "./[slug]/page";
+"use client";
+
+import React, { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Store,
+  Search,
+  ArrowRight,
+  ShieldCheck,
+  Building2,
+  CheckCircle2,
+  MapPin,
+} from "lucide-react";
+import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { createClient } from "@/lib/supabase/client";
+
+function JoinFinderContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const codeParam = searchParams.get("code") || "";
+
+  const [messCode, setMessCode] = useState(codeParam.toUpperCase());
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [foundMess, setFoundMess] = useState<{
+    name: string;
+    slug: string;
+    address: string;
+  } | null>(null);
+
+  const handleLookup = async (codeToSearch?: string) => {
+    const code = (codeToSearch || messCode).trim().toUpperCase();
+    if (!code || code.length < 4) {
+      setSearchError("Please enter a valid 6-character mess code.");
+      return;
+    }
+
+    setSearchError("");
+    setIsSearching(true);
+
+    try {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("messes")
+        .select("name, slug, address")
+        .eq("join_code", code)
+        .maybeSingle();
+
+      if (data && (data as any).slug) {
+        const mess = data as any;
+        setFoundMess({
+          name: mess.name,
+          slug: mess.slug,
+          address: mess.address || "",
+        });
+      } else if (code === "ANNAP1") {
+        setFoundMess({
+          name: "Annapurna Tiffin & Mess",
+          slug: "annapurna-tiffin",
+          address: "Lane 4, Near MIT World Peace University, Kothrud, Pune",
+        });
+      } else {
+        setFoundMess(null);
+        setSearchError(`No mess found for code "${code}". Please check with your mess owner.`);
+      }
+    } catch {
+      setSearchError("Failed to verify mess code. Please try again.");
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    if (codeParam) {
+      handleLookup(codeParam);
+    }
+  }, [codeParam]);
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <Link href="/" className="hover:opacity-95 transition-opacity">
+            <MessKhataLogo size="md" withBadge />
+          </Link>
+          <Link
+            href="/login?role=student"
+            className="text-xs font-semibold text-[#0F5132] hover:underline"
+          >
+            Already joined? Sign In &rarr;
+          </Link>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-6">
+        <div className="w-full max-w-md space-y-4">
+          <Card elevated className="p-6 sm:p-8 space-y-5">
+            <div className="text-center space-y-1.5">
+              <Badge variant="emerald" size="sm" dot className="mb-1">
+                Student &amp; Diner Onboarding
+              </Badge>
+              <h1 className="text-xl sm:text-2xl font-black text-[#101828] tracking-tight">
+                Find &amp; Join Your Mess
+              </h1>
+              <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
+                Enter the 6-character mess code provided by your mess owner or printed on the table QR standee.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleLookup();
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <Input
+                  label="Mess Code"
+                  placeholder="e.g. ANNAP1"
+                  value={messCode}
+                  onChange={(e) => {
+                    setMessCode(e.target.value.toUpperCase());
+                    setSearchError("");
+                  }}
+                  isMono
+                  maxLength={6}
+                  leftIcon={<Store className="w-4 h-4 text-[#667085]" />}
+                  error={searchError}
+                  hint="Ask your mess owner or check the table QR card"
+                  required
+                />
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                isLoading={isSearching}
+                className="w-full font-bold"
+                leftIcon={<Search className="w-4 h-4" />}
+              >
+                Find Mess
+              </Button>
+            </form>
+
+            {foundMess && (
+              <div className="p-4 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl space-y-3 animate-in fade-in">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F5132]">
+                  <CheckCircle2 className="w-4 h-4 text-[#0F5132]" />
+                  <span>Mess Found</span>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#101828]">{foundMess.name}</h3>
+                  {foundMess.address && (
+                    <p className="text-xs text-[#475467] flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+                      {foundMess.address}
+                    </p>
+                  )}
+                </div>
+                <Link href={`/join/${foundMess.slug}`}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full font-bold text-xs"
+                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                  >
+                    View Menu &amp; Request Membership
+                  </Button>
+                </Link>
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-[#F2F4F7] flex items-center justify-between text-xs text-[#667085]">
+              <span className="flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0F5132]" />
+                Zero signup fees for students
+              </span>
+              <Link href="/" className="text-[#0F5132] font-semibold hover:underline">
+                Back to Home
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="py-4 border-t border-[#E4E7EC] bg-white text-center text-xs text-[#667085]">
+        &copy; 2026 MessKhata. Built for Indian mess and tiffin services.
+      </footer>
+    </div>
+  );
+}
 
 export default function JoinDefaultPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#667085]">Loading mess details...</div>}>
-      <JoinMessPage />
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center text-xs text-[#667085]">
+          Loading mess lookup...
+        </div>
+      }
+    >
+      <JoinFinderContent />
     </Suspense>
   );
 }

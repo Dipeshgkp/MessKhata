@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { updateMessSettingsAction, saveMessPortionsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
@@ -59,7 +60,7 @@ export default function OwnerSettingsPage() {
   const [phone, setPhone] = useState("+91 98220 12345");
   const [joinCode, setJoinCode] = useState("ANNAP1");
   const [upiId, setUpiId] = useState("ramesh.patil@okaxis");
-  const [upiQrUrl, setUpiQrUrl] = useState<string>("/icons/icon-512.png");
+  const [upiQrUrl, setUpiQrUrl] = useState<string>("");
   const [isUploadingQr, setIsUploadingQr] = useState(false);
   const [walkInMode, setWalkInMode] = useState(true);
   const [allowPause, setAllowPause] = useState(true);
@@ -142,6 +143,7 @@ export default function OwnerSettingsPage() {
   const [uploadError, setUploadError] = useState("");
   const [deletionStatus, setDeletionStatus] = useState("");
   const [isDeletingMess, setIsDeletingMess] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -200,14 +202,16 @@ export default function OwnerSettingsPage() {
   };
 
   const handleRequestMessDeletion = async () => {
-    if (!window.confirm("Are you sure you want to request deletion of this mess? All active memberships must be settled first.")) {
-      return;
-    }
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleConfirmMessDeletion = async () => {
     setIsDeletingMess(true);
     setDeletionStatus("");
     const res = await requestMessDeletionAction({ messId: activeMessId });
     setIsDeletingMess(false);
     setDeletionStatus(res.message);
+    setIsDeleteModalOpen(false);
   };
 
   const handleSaveSettings = async () => {
@@ -253,9 +257,9 @@ export default function OwnerSettingsPage() {
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-3 py-2.5 sm:px-6 sm:py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link href="/" className="hover:opacity-90">
               <MessKhataLogo size="sm" withBadge />
             </Link>
@@ -265,12 +269,13 @@ export default function OwnerSettingsPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link href="/owner/holidays">
               <Button
                 variant="secondary"
                 size="sm"
                 leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
+                className="text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 sm:h-9"
               >
                 Holidays
               </Button>
@@ -280,6 +285,7 @@ export default function OwnerSettingsPage() {
               size="sm"
               onClick={() => setIsQrModalOpen(true)}
               leftIcon={<QrCode className="w-3.5 h-3.5" />}
+              className="text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 sm:h-9"
             >
               QR Standee
             </Button>
@@ -366,7 +372,7 @@ export default function OwnerSettingsPage() {
               <span className="text-2xl font-black font-numeric text-[#0F5132] tracking-widest mt-0.5 block">
                 {joinCode}
               </span>
-              <p className="text-xs text-[#065F46] mt-1">
+              <p className="text-xs text-[#065F46] mt-1 break-all">
                 Link: <span className="font-mono">{joinUrl}</span>
               </p>
             </div>
@@ -750,7 +756,10 @@ export default function OwnerSettingsPage() {
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <ImageIcon className="w-6 h-6 text-[#98A2B3]" />
+                  <div className="flex flex-col items-center justify-center text-center p-1">
+                    <ImageIcon className="w-5 h-5 text-[#98A2B3]" />
+                    <span className="text-[9px] text-[#667085] font-medium leading-tight mt-0.5">No QR</span>
+                  </div>
                 )}
               </div>
               <div>
@@ -760,9 +769,13 @@ export default function OwnerSettingsPage() {
                 <span className="text-[11px] text-[#667085] block mt-0.5">
                   Uploaded image appears inside student Passbook &quot;Show QR&quot; popup
                 </span>
-                {upiQrUrl && (
+                {upiQrUrl ? (
                   <span className="text-[10px] text-[#0F5132] font-semibold mt-1 inline-flex items-center gap-1">
                     <Check className="w-3 h-3" /> QR Image active
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[#667085] mt-1 inline-block">
+                    Upload your shop&apos;s GPay/PhonePe QR sticker
                   </span>
                 )}
               </div>
@@ -875,6 +888,36 @@ export default function OwnerSettingsPage() {
         address={address}
         phone={phone}
       />
+
+      {/* DPDP Mess Deletion Confirmation Modal */}
+      <BottomSheet
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        title="Confirm Mess Deletion Request"
+      >
+        <div className="space-y-4 p-4 text-[#101828]">
+          <p className="text-sm text-[#475467] leading-relaxed">
+            Are you sure you want to request deletion of this mess? In accordance with the DPDP Act, all active student memberships and outstanding balances must be settled before permanent data erasure.
+          </p>
+          <div className="flex items-center gap-3 justify-end pt-2">
+            <Button
+              variant="secondary"
+              onClick={() => setIsDeleteModalOpen(false)}
+              className="text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={isDeletingMess}
+              onClick={handleConfirmMessDeletion}
+              className="text-xs font-bold"
+            >
+              {isDeletingMess ? "Verifying memberships..." : "Confirm Deletion Request"}
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

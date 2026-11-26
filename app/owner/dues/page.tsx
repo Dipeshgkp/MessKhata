@@ -246,7 +246,7 @@ function OwnerDuesContent() {
     getActiveOwnerMessId(supabase).then((activeMessId) => {
       supabase
         .from("memberships")
-        .select("id, status, join_note, plans(name, type, price_paise), profiles(full_name, phone)")
+        .select("id, status, join_note, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
         .eq("mess_id", activeMessId)
         .then(async ({ data: mems }) => {
           if (mems && mems.length > 0) {
@@ -798,7 +798,7 @@ function OwnerDuesContent() {
                             : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                         }`}
                       >
-                        {method === "upi" ? "UPI / GPay" : method}
+                        {method === "upi" ? "UPI / GPay" : method === "cash" ? "Cash" : "Other"}
                       </button>
                     );
                   })}

@@ -25,8 +25,8 @@ export function LiveMealCard() {
   const [showSkipAlert, setShowSkipAlert] = useState<boolean>(false);
 
   const sampleCustomOptions = [
-    { id: "c-1", name: "Wednesday Chicken Thali", pricePaise: 12000 },
-    { id: "c-2", name: "Paneer Special Thali", pricePaise: 11000 },
+    { id: "c-1", name: "Paneer Butter Masala Thali", pricePaise: 11000 },
+    { id: "c-2", name: "Kaju Curry Special Thali", pricePaise: 12000 },
   ];
 
   const fullPricePaise = 8000; // ₹80

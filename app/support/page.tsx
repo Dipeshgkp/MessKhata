@@ -24,6 +24,7 @@ import {
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
@@ -321,22 +322,18 @@ export default function SupportPage() {
               </h2>
 
               {/* Category Dropdown */}
-              <div>
-                <label className="text-xs font-semibold text-[#344054] block mb-1.5">
-                  Issue Category *
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#101828] bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5132]/20 focus:border-[#0F5132] transition-all cursor-pointer"
-                >
-                  <option value="login_otp">Login / OTP Verification Issue</option>
-                  <option value="billing_khata">Billing, Due Balance or Passbook Query</option>
-                  <option value="data_deletion">Account / Personal Data Deletion (DPDP Act)</option>
-                  <option value="bug_report">Report a Visual or Functional Bug</option>
-                  <option value="other">General Question / Grievance Redressal</option>
-                </select>
-              </div>
+              <Select
+                label="Issue Category *"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as any)}
+                options={[
+                  { value: "login_otp", label: "Login / OTP Verification Issue" },
+                  { value: "billing_khata", label: "Billing, Due Balance or Passbook Query" },
+                  { value: "data_deletion", label: "Account / Personal Data Deletion (DPDP Act)" },
+                  { value: "bug_report", label: "Report a Visual or Functional Bug" },
+                  { value: "other", label: "General Question / Grievance Redressal" },
+                ]}
+              />
 
               <Input
                 label="Subject *"

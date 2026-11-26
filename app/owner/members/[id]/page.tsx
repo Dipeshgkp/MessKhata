@@ -22,6 +22,7 @@ import {
   Plus,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
+import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -60,7 +61,7 @@ function MemberDetailContent() {
     const supabase = createClient();
     supabase
       .from("memberships")
-      .select("id, status, plan_id, join_note, created_at, plans(name), profiles(full_name, phone)")
+      .select("id, status, plan_id, join_note, created_at, plans(name), profiles:customer_id(full_name, phone)")
       .eq("id", memberId.startsWith("mem-") ? "a4000000-0000-0000-0000-000000000001" : memberId)
       .single()
       .then(({ data }) => {
@@ -202,42 +203,34 @@ function MemberDetailContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/owner/members"
-              className="p-1.5 rounded-lg border border-[#D0D5DD] hover:bg-[#F2F4F7] text-[#344054] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <span className="text-xs font-bold text-[#101828]">
-              Member Details
-            </span>
-          </div>
+    <AppShell role="owner" activeTab="members">
+      <div className="space-y-5 pb-16 max-w-4xl mx-auto w-full">
+        {/* Navigation Breadcrumb / WhatsApp Header */}
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/owner/members"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#475467] hover:text-[#101828] transition-colors p-1 -ml-1 rounded-lg hover:bg-[#F2F4F7]"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Members</span>
+          </Link>
 
-          <div className="flex items-center gap-2">
-            <a
-              href={`https://wa.me/${phone.replace(/\D/g, "")}`}
-              target="_blank"
-              rel="noreferrer"
+          <a
+            href={`https://wa.me/${phone.replace(/\D/g, "")}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[#0F5132]" />}
+              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3]"
             >
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[#0F5132]" />}
-              >
-                WhatsApp
-              </Button>
-            </a>
-          </div>
+              WhatsApp
+            </Button>
+          </a>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-5">
         {feedbackNotice && (
           <Alert variant="success" onDismiss={() => setFeedbackNotice("")}>
             {feedbackNotice}
@@ -361,7 +354,7 @@ function MemberDetailContent() {
               </h3>
             </div>
             <span className="text-xs font-numeric font-medium text-[#667085]">
-              Paise Ledger Audit
+              Transaction Ledger
             </span>
           </div>
 
@@ -427,7 +420,6 @@ function MemberDetailContent() {
             Remove Member / Mark Former
           </Button>
         </div>
-      </main>
 
       {/* Record Payment BottomSheet */}
       <BottomSheet
@@ -586,7 +578,8 @@ function MemberDetailContent() {
           </div>
         </div>
       </BottomSheet>
-    </div>
+      </div>
+    </AppShell>
   );
 }
 

@@ -128,15 +128,46 @@ export async function optInSpecialMealAction(input: {
   try {
     const supabase: any = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
+    const admin = createAdminClient();
+    const client = user ? supabase : admin;
 
-    if (user) {
-      await supabase
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
+    if (isUuid) {
+      await client
         .from("meal_entries")
         .update({
+          is_special_opt_in: optIn,
           price_paise_snapshot: optIn ? specialPricePaise : 8000,
           override_note: optIn ? `Special Opt-in: ${specialLabel || "Feast Thali"}` : null,
+          updated_at: new Date().toISOString(),
         })
         .eq("id", mealEntryId);
+    } else {
+      let targetMemId = "a4000000-0000-0000-0000-000000000001";
+      if (user) {
+        const { data: mem } = await admin
+          .from("memberships")
+          .select("id")
+          .eq("customer_id", user.id)
+          .eq("status", "approved")
+          .limit(1)
+          .maybeSingle();
+        if (mem?.id) targetMemId = mem.id;
+      }
+      const isLunch = mealEntryId.toLowerCase().includes("lunch");
+      const resolvedSlotId = isLunch ? "a1000000-0000-0000-0000-000000000001" : "a1000000-0000-0000-0000-000000000002";
+
+      await admin
+        .from("meal_entries")
+        .update({
+          is_special_opt_in: optIn,
+          price_paise_snapshot: optIn ? specialPricePaise : 8000,
+          override_note: optIn ? `Special Opt-in: ${specialLabel || "Feast Thali"}` : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("membership_id", targetMemId)
+        .eq("date", dateStr)
+        .eq("slot_id", resolvedSlotId);
     }
   } catch (err) {
     console.warn("DB special opt-in update exception:", err);

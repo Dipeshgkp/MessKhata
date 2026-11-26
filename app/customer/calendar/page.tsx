@@ -58,11 +58,17 @@ function generateNovember2026(): CalendarDayRecord[] {
       dinnerStatus = "skipped";
       amountPaise = 8000;
       note = "Dinner skipped before cutoff";
-    } else if (i <= 26) {
+    } else if (i < 26) {
       status = "eaten";
       lunchStatus = "eaten";
       dinnerStatus = "eaten";
       amountPaise = 16000; // 2 meals * ₹80
+    } else if (i === 26) {
+      status = "expected";
+      lunchStatus = "eaten";
+      dinnerStatus = "expected";
+      amountPaise = 8000;
+      note = "Dinner scheduled tonight";
     } else {
       status = "expected";
       lunchStatus = "expected";
@@ -132,7 +138,7 @@ export default function CustomerCalendarPage() {
               Monthly Khata Calendar
             </h1>
             <p className="text-xs text-[#475467]">
-              Every plate recorded with integer paise precision
+              Every plate recorded with exact ₹0.01 precision
             </p>
           </div>
           <Badge variant="emerald" size="sm" className="whitespace-nowrap shrink-0">
@@ -156,7 +162,7 @@ export default function CustomerCalendarPage() {
               Verified Skips
             </span>
             <p className="text-base sm:text-lg font-black font-numeric text-[#0F5132] mt-0.5">
-              -{totalSkips} Meals
+              {totalSkips} Skips
             </p>
           </Card>
 

@@ -180,21 +180,26 @@ function KitchenDashboardContent() {
 
         const { data } = await supabase
           .from("meal_entries")
-          .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
+          .select("id, status, price_paise_snapshot, override_note, memberships(status, customer_id, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
           .limit(50);
 
         if (data && data.length > 0) {
-          const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
-            id: entry.id,
-            name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
-            phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
-            portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
-            isSpecial: entry.price_paise_snapshot > 8000,
-            status: entry.status || "expected",
-            pricePaise: entry.price_paise_snapshot || 8000,
-            overrideNote: entry.override_note || undefined,
-          }));
+          const liveMeals: KitchenMealRecord[] = (data as any[])
+            .filter((entry) => {
+              const memStatus = entry.memberships?.status;
+              return memStatus !== "pending" && memStatus !== "left";
+            })
+            .map((entry, idx) => ({
+              id: entry.id,
+              name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
+              phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
+              portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
+              isSpecial: entry.price_paise_snapshot > 8000,
+              status: entry.status || "expected",
+              pricePaise: entry.price_paise_snapshot || 8000,
+              overrideNote: entry.override_note || undefined,
+            }));
           setMeals(liveMeals);
         } else if (isOwnerLoggedIn) {
           // Clean empty state for logged-in mess owner when no meals recorded
@@ -210,7 +215,7 @@ function KitchenDashboardContent() {
     };
   }, []);
 
-  const cutoffTime24h = selectedSlot === "Lunch" ? "10:30" : "19:30";
+  const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "19:30";
   const cutoffStatus = getMealCutoffStatus(
     cutoffTime24h,
     isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")

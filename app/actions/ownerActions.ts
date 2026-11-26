@@ -191,10 +191,19 @@ export async function recordPaymentAction(input: {
   const { membershipId, amountPaise, method, date, note } = parsed.data;
   const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
+  let targetMembershipId = membershipId;
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
+  if (!isUuid) {
+    if (membershipId === "mem-1") targetMembershipId = "a4000000-0000-0000-0000-000000000001";
+    else if (membershipId === "mem-2") targetMembershipId = "a4000000-0000-0000-0000-000000000002";
+    else if (membershipId === "mem-3") targetMembershipId = "a4000000-0000-0000-0000-000000000003";
+    else targetMembershipId = "a4000000-0000-0000-0000-000000000001";
+  }
+
   try {
     const admin = createAdminClient();
     const { error } = await admin.from("ledger_entries").insert({
-      membership_id: membershipId,
+      membership_id: targetMembershipId,
       type: "payment",
       amount_paise: amountPaise,
       date: date || todayIST,
@@ -332,6 +341,74 @@ export async function addMessHolidayAction(input: {
     success: true,
     message: `Holiday declared for ${date}. Auto-skip applied for all students.`,
   };
+}
+
+export interface DailyMenuSlotInput {
+  slotName: "Morning" | "Lunch" | "Dinner";
+  items: string[];
+  isSpecial?: boolean;
+  specialLabel?: string;
+  isPublished?: boolean;
+  enabledCustomPortionIds?: string[];
+}
+
+/**
+ * Save daily menu for a specific date and slots, persisting to public.menus
+ */
+export async function saveDailyMenuAction(input: {
+  messId: string;
+  date: string;
+  slots: DailyMenuSlotInput[];
+}): Promise<ActionResponse> {
+  try {
+    const admin = createAdminClient();
+    const { data: slotsData } = await admin
+      .from("meal_slots")
+      .select("id, name")
+      .eq("mess_id", input.messId);
+
+    const slotMap = new Map<string, string>();
+    if (slotsData) {
+      slotsData.forEach((s: { id: string; name: string }) => slotMap.set(s.name.toLowerCase(), s.id));
+    }
+
+    const payload = input.slots.map((s) => {
+      let slotId = slotMap.get(s.slotName.toLowerCase());
+      if (!slotId) {
+        if (s.slotName.toLowerCase() === "morning") slotId = "a1000000-0000-0000-0000-000000000003";
+        else if (s.slotName.toLowerCase() === "lunch") slotId = "a1000000-0000-0000-0000-000000000001";
+        else slotId = "a1000000-0000-0000-0000-000000000002";
+      }
+
+      return {
+        mess_id: input.messId,
+        slot_id: slotId,
+        date: input.date,
+        items: s.items,
+        is_special: Boolean(s.isSpecial),
+        special_label: s.specialLabel || null,
+        is_published: typeof s.isPublished === "boolean" ? s.isPublished : true,
+        enabled_custom_portion_ids: s.enabledCustomPortionIds || [],
+      };
+    });
+
+    const { error } = await admin
+      .from("menus")
+      .upsert(payload, { onConflict: "mess_id,date,slot_id" });
+
+    if (error) {
+      console.warn("saveDailyMenuAction error:", error.message);
+      return { success: false, message: error.message };
+    }
+
+    return {
+      success: true,
+      message: "Menu published and synced successfully.",
+    };
+  } catch (err: any) {
+    console.warn("saveDailyMenuAction exception:", err);
+    return { success: false, message: err?.message || "Failed to save menu." };
+  }
 }
 
 const CreateMessSchema = z.object({
