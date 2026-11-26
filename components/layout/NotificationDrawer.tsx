@@ -25,12 +25,14 @@ interface NotificationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onUnreadCountChange?: (count: number) => void;
+  role?: "customer" | "owner";
 }
 
 export function NotificationDrawer({
   isOpen,
   onClose,
   onUnreadCountChange,
+  role = "customer",
 }: NotificationDrawerProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -38,7 +40,7 @@ export function NotificationDrawer({
   useEffect(() => {
     if (isOpen) {
       setLoading(true);
-      fetchNotificationsAction().then((res) => {
+      fetchNotificationsAction(role).then((res) => {
         setLoading(false);
         if (res.success && res.data) {
           setNotifications(res.data);

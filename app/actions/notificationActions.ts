@@ -13,7 +13,7 @@ export interface NotificationItem {
   createdAt: string;
 }
 
-const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
+const STUDENT_DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   {
     id: "notif-1",
     title: "Special Dinner Tonight",
@@ -40,24 +40,68 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
+const OWNER_DEFAULT_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: "notif-owner-1",
+    title: "Kitchen Headcount Active",
+    message: "Today's dinner headcount is updating live. Pre-cutoff skip requests active.",
+    type: "menu",
+    isRead: false,
+    createdAt: "Today at 04:00 PM",
+  },
+  {
+    id: "notif-owner-2",
+    title: "Cutoff Auto-Lock Approaching",
+    message: "Dinner cutoff will lock the final plate count for kitchen prep.",
+    type: "cutoff",
+    isRead: false,
+    createdAt: "Today at 04:48 PM",
+  },
+  {
+    id: "notif-owner-3",
+    title: "Membership Inquiries",
+    message: "Review and approve pending student join requests in the Members directory.",
+    type: "members",
+    isRead: true,
+    createdAt: "Today",
+  },
+];
+
 /**
  * Fetch notifications for current user from Supabase with realistic fallback
  */
-export async function fetchNotificationsAction(): Promise<ActionResponse<NotificationItem[]>> {
+export async function fetchNotificationsAction(
+  role: "customer" | "owner" = "customer"
+): Promise<ActionResponse<NotificationItem[]>> {
   try {
     const supabase: any = await createServerSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (user) {
-      const { data, error } = await supabase
+      let query = supabase
         .from("notifications")
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(20);
 
+      const { data, error } = await query;
+
       if (!error && data && data.length > 0) {
-        const mapped: NotificationItem[] = data.map((n: any) => ({
+        let filtered = data;
+        // Role filter: Never show student payment receipts in Owner notification bell
+        if (role === "owner") {
+          filtered = data.filter(
+            (n: any) =>
+              !(
+                n.type === "payment" &&
+                (n.title?.toLowerCase().includes("acknowledged") ||
+                  n.message?.toLowerCase().includes("owner recorded payment"))
+              )
+          );
+        }
+
+        const mapped: NotificationItem[] = filtered.map((n: any) => ({
           id: n.id,
           title: n.title,
           message: n.body || n.message || "",
@@ -78,7 +122,7 @@ export async function fetchNotificationsAction(): Promise<ActionResponse<Notific
   return {
     success: true,
     message: "Notifications loaded",
-    data: DEFAULT_NOTIFICATIONS,
+    data: role === "owner" ? OWNER_DEFAULT_NOTIFICATIONS : STUDENT_DEFAULT_NOTIFICATIONS,
   };
 }
 

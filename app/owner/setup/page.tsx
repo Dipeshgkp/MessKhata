@@ -21,6 +21,8 @@ import {
   ShieldCheck,
   Check,
   Sliders,
+  Leaf,
+  Utensils,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -589,24 +591,26 @@ export default function OwnerSetupWizard() {
                             <button
                               type="button"
                               onClick={() => setDietType("pure_veg")}
-                              className={`py-2 text-xs font-bold rounded-lg border ${
+                              className={`py-2 text-xs font-bold rounded-lg border inline-flex items-center justify-center gap-1.5 ${
                                 dietType === "pure_veg"
                                   ? "bg-[#0F5132] text-white border-[#0F5132]"
                                   : "bg-white text-[#344054] border-[#D0D5DD]"
                               }`}
                             >
-                              🌱 Pure Veg
+                              <Leaf className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>Pure Veg</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setDietType("veg_nonveg")}
-                              className={`py-2 text-xs font-bold rounded-lg border ${
+                              className={`py-2 text-xs font-bold rounded-lg border inline-flex items-center justify-center gap-1.5 ${
                                 dietType === "veg_nonveg"
                                   ? "bg-[#0F5132] text-white border-[#0F5132]"
                                   : "bg-white text-[#344054] border-[#D0D5DD]"
                               }`}
                             >
-                              🍗 Veg / Non-Veg
+                              <Utensils className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Veg / Non-Veg</span>
                             </button>
                           </div>
                         </div>

@@ -350,6 +350,9 @@ function KitchenDashboardContent() {
       userName={ownerCtx?.profile.fullName}
     >
       <div className="space-y-4 max-w-lg mx-auto w-full pb-24">
+        {/* Semantic H1 for screen readers and SEO */}
+        <h1 className="sr-only">Kitchen Live Headcount &amp; Cook Slip</h1>
+
         {/* ======================================================= */}
         {/* 1. STICKY DATE & SLOT CONTROLS BAR                      */}
         {/* ======================================================= */}
@@ -360,8 +363,9 @@ function KitchenDashboardContent() {
               <button
                 type="button"
                 onClick={() => setSelectedDate("Yesterday, 25 Nov 2026")}
-                className="p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
                 title="Yesterday"
+                aria-label="Previous day"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -371,8 +375,9 @@ function KitchenDashboardContent() {
               <button
                 type="button"
                 onClick={() => setSelectedDate("Tomorrow, 27 Nov 2026")}
-                className="p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
                 title="Tomorrow"
+                aria-label="Next day"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

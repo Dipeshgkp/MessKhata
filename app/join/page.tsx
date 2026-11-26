@@ -161,15 +161,12 @@ function JoinFinderContent() {
                     </p>
                   )}
                 </div>
-                <Link href={`/join/${foundMess.slug}`}>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    className="w-full font-bold text-xs"
-                    rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                  >
-                    View Menu &amp; Request Membership
-                  </Button>
+                <Link
+                  href={`/join/${foundMess.slug}`}
+                  className="w-full inline-flex items-center justify-center font-bold text-xs rounded-lg transition-colors h-11 px-4 gap-2 min-h-[44px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                >
+                  <span>View Menu &amp; Request Membership</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             )}

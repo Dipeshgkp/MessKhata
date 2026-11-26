@@ -139,25 +139,19 @@ export default function LandingPage() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
             {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
-            <Link href="/login">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2 sm:px-3 h-8 sm:h-9"
-              >
-                Sign In
-              </Button>
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2 sm:px-3 h-8 sm:h-9 select-none"
+            >
+              Sign In
             </Link>
 
             {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
-            <Link href="/login?role=owner">
-              <Button
-                variant="primary"
-                size="sm"
-                className="text-xs font-bold px-2.5 sm:px-3.5 h-8 sm:h-9 whitespace-nowrap"
-              >
-                Register Mess
-              </Button>
+            <Link
+              href="/login?role=owner"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-2.5 sm:px-3.5 h-8 sm:h-9 whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+            >
+              Register Mess
             </Link>
           </div>
         </div>
@@ -265,10 +259,12 @@ export default function LandingPage() {
                         {searchedMess.address ? `${searchedMess.address}, ` : ""}{searchedMess.city}
                       </p>
                     </div>
-                    <Link href={searchedMess.slug ? `/join/${searchedMess.slug}` : `/join?code=${messCode}`}>
-                      <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3 h-3" />}>
-                        Enter Mess
-                      </Button>
+                    <Link
+                      href={searchedMess.slug ? `/join/${searchedMess.slug}` : `/join?code=${messCode}`}
+                      className="inline-flex items-center justify-center font-medium rounded-lg transition-colors h-9 px-3 text-xs gap-1.5 min-h-[36px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                    >
+                      <span>Enter Mess</span>
+                      <ArrowRight className="w-3 h-3" />
                     </Link>
                   </div>
                 </div>
@@ -430,13 +426,13 @@ export default function LandingPage() {
                   Cutoff-Enforced Meal Skips
                 </h3>
                 <p className="text-xs sm:text-sm text-[#475467] leading-relaxed mb-4">
-                  Students skip meals in 1-tap before the cutoff timer (e.g. 10:30 AM for lunch, 7:30 PM for dinner). The app locks automatically. No late WhatsApp excuses.
+                  Students skip meals in 1-tap before the cutoff timer (e.g. 10:30 AM for lunch, 05:30 PM for dinner). The app locks automatically. No late WhatsApp excuses.
                 </p>
               </div>
               <div className="p-3 bg-[#FEF3C7]/40 rounded-lg border border-[#FDE68A] text-xs">
                 <div className="flex items-center justify-between text-[#B45309] font-bold mb-1">
                   <span>Auto-Lock Rule</span>
-                  <span className="font-numeric">07:30 PM IST</span>
+                  <span className="font-numeric">Owner Cutoff IST</span>
                 </div>
                 <p className="text-[11px] text-[#78350F]">
                   Once the kitchen lights fire up, skips are strictly locked. No post-cooking refund debates.
@@ -597,15 +593,12 @@ export default function LandingPage() {
                 isMono
                 maxLength={6}
               />
-              <Link href="/owner/kitchen">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  className="w-full"
-                  onClick={() => setIsLoginModalOpen(false)}
-                >
-                  Verify &amp; Enter Dashboard
-                </Button>
+              <Link
+                href="/owner/kitchen"
+                className="w-full inline-flex items-center justify-center font-medium rounded-lg transition-colors h-12 px-6 text-base gap-2.5 min-h-[48px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                onClick={() => setIsLoginModalOpen(false)}
+              >
+                Verify &amp; Enter Dashboard
               </Link>
             </>
           )}

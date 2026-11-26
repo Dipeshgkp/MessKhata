@@ -281,22 +281,28 @@ export default function OwnerMenuManagerPage() {
   };
 
   // Productivity Action: Publish Menu
+  const [isPublishing, setIsPublishing] = useState(false);
   const handlePublishMenu = async () => {
-    updateSlotMenu(selectedDate, "slot-morning", { isPublished: true });
-    updateSlotMenu(selectedDate, "slot-lunch", { isPublished: true });
-    updateSlotMenu(selectedDate, "slot-dinner", { isPublished: true });
-    setSuccessAlert("Menu published! Live in student app and WhatsApp notification sent to diners.");
-    setTimeout(() => setSuccessAlert(""), 4500);
+    const morningItems = (currentMorning.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const lunchItems = (currentLunch.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const dinnerItems = (currentDinner.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
 
+    if (morningItems.length === 0 && lunchItems.length === 0 && dinnerItems.length === 0) {
+      setSuccessAlert("Please enter at least one dish in your daily menu before publishing.");
+      setTimeout(() => setSuccessAlert(""), 4000);
+      return;
+    }
+
+    setIsPublishing(true);
     // Persist to Supabase
     try {
       const targetMessId = ownerCtx?.activeMess.id || activeMessId;
-      if (!targetMessId) return;
-      const morningItems = (currentMorning.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
-      const lunchItems = (currentLunch.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
-      const dinnerItems = (currentDinner.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+      if (!targetMessId) {
+        setIsPublishing(false);
+        return;
+      }
 
-      await saveDailyMenuAction({
+      const res = await saveDailyMenuAction({
         messId: targetMessId,
         date: selectedDate,
         slots: [
@@ -326,8 +332,21 @@ export default function OwnerMenuManagerPage() {
           },
         ],
       });
+
+      if (res.success) {
+        updateSlotMenu(selectedDate, "slot-morning", { isPublished: true });
+        updateSlotMenu(selectedDate, "slot-lunch", { isPublished: true });
+        updateSlotMenu(selectedDate, "slot-dinner", { isPublished: true });
+        setSuccessAlert("Menu published! Live in student app and WhatsApp notification sent to diners.");
+        setTimeout(() => setSuccessAlert(""), 4500);
+      } else {
+        setSuccessAlert(res.message || "Failed to publish menu.");
+      }
     } catch (err) {
       console.warn("Menu publish notice:", err);
+      setSuccessAlert("Failed to publish menu.");
+    } finally {
+      setIsPublishing(false);
     }
   };
 
@@ -369,10 +388,12 @@ export default function OwnerMenuManagerPage() {
               variant="primary"
               size="sm"
               onClick={handlePublishMenu}
+              disabled={isPublishing}
+              isLoading={isPublishing}
               leftIcon={<Send className="w-3.5 h-3.5" />}
               className="text-xs font-bold whitespace-nowrap"
             >
-              Publish Menu
+              {isPublishing ? "Publishing..." : "Publish Menu"}
             </Button>
           </div>
         </div>

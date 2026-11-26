@@ -26,6 +26,8 @@ import {
   HelpCircle,
   Compass,
   LogOut,
+  Leaf,
+  Utensils,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -218,47 +220,56 @@ export default function OwnerSettingsPage() {
     setIsDeleteModalOpen(false);
   };
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSaveSettings = async () => {
-    await updateMessSettingsAction({
-      messId: activeMessId,
-      name: messName,
-      phone: phone.replace(/\D/g, ""),
-      address,
-      upiId,
-      upiQrUrl,
-      walkInMode,
-      allowPause,
-      isPublic,
-      areaLandmark,
-      dietType,
-    });
+    setIsSaving(true);
+    try {
+      await updateMessSettingsAction({
+        messId: activeMessId,
+        name: messName,
+        phone: phone.replace(/\D/g, ""),
+        address,
+        upiId,
+        upiQrUrl,
+        walkInMode,
+        allowPause,
+        isPublic,
+        areaLandmark,
+        dietType,
+      });
 
-    const allPortions = [
-      ...lunchPortions.map((p) => ({
-        id: p.id,
-        slotName: "Lunch" as const,
-        name: p.name,
-        pricePaise: rupeesToPaise(p.priceRupees),
-        isDefault: p.isDefault,
-        isCustom: p.isCustom,
-      })),
-      ...dinnerPortions.map((p) => ({
-        id: p.id,
-        slotName: "Dinner" as const,
-        name: p.name,
-        pricePaise: rupeesToPaise(p.priceRupees),
-        isDefault: p.isDefault,
-        isCustom: p.isCustom,
-      })),
-    ];
+      const allPortions = [
+        ...lunchPortions.map((p) => ({
+          id: p.id,
+          slotName: "Lunch" as const,
+          name: p.name,
+          pricePaise: rupeesToPaise(p.priceRupees),
+          isDefault: p.isDefault,
+          isCustom: p.isCustom,
+        })),
+        ...dinnerPortions.map((p) => ({
+          id: p.id,
+          slotName: "Dinner" as const,
+          name: p.name,
+          pricePaise: rupeesToPaise(p.priceRupees),
+          isDefault: p.isDefault,
+          isCustom: p.isCustom,
+        })),
+      ];
 
-    await saveMessPortionsAction({
-      messId: activeMessId,
-      portions: allPortions,
-    });
+      await saveMessPortionsAction({
+        messId: activeMessId,
+        portions: allPortions,
+      });
 
-    setSaveAlert(true);
-    setTimeout(() => setSaveAlert(false), 3000);
+      setSaveAlert(true);
+      setTimeout(() => setSaveAlert(false), 3000);
+    } catch (err) {
+      console.warn("Failed to save mess settings:", err);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -277,15 +288,12 @@ export default function OwnerSettingsPage() {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <Link href="/owner/holidays">
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
-                className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
-              >
-                Holidays
-              </Button>
+            <Link
+              href="/owner/holidays"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#101828] border border-[#E4E7EC] hover:bg-[#F9FAFB] text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+            >
+              <CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />
+              <span>Holidays</span>
             </Link>
             <Button
               variant="primary"
@@ -320,12 +328,20 @@ export default function OwnerSettingsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href="/owner/setup">
-              <Button variant="secondary" size="md" leftIcon={<Edit2 className="w-4 h-4" />}>
-                Launch Setup Wizard
-              </Button>
+            <Link
+              href="/owner/setup"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#101828] border border-[#E4E7EC] hover:bg-[#F9FAFB] h-11 px-4 text-sm gap-2 min-h-[44px] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+            >
+              <Edit2 className="w-4 h-4" />
+              <span>Launch Setup Wizard</span>
             </Link>
-            <Button variant="primary" size="md" onClick={handleSaveSettings}>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              isLoading={isSaving}
+            >
               Save Changes
             </Button>
           </div>
@@ -467,24 +483,26 @@ export default function OwnerSettingsPage() {
                   <button
                     type="button"
                     onClick={() => setDietType("pure_veg")}
-                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all ${
+                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all inline-flex items-center justify-center gap-1.5 ${
                       dietType === "pure_veg"
                         ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
                         : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                     }`}
                   >
-                    🌱 Pure Veg
+                    <Leaf className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Pure Veg</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setDietType("veg_nonveg")}
-                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all ${
+                    className={`py-2 px-3 text-xs font-bold rounded-lg border text-center transition-all inline-flex items-center justify-center gap-1.5 ${
                       dietType === "veg_nonveg"
                         ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
                         : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                     }`}
                   >
-                    🍗 Veg &amp; Non-Veg
+                    <Utensils className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Veg &amp; Non-Veg</span>
                   </button>
                 </div>
               </div>
@@ -494,6 +512,8 @@ export default function OwnerSettingsPage() {
                   variant="primary"
                   size="sm"
                   onClick={handleSaveSettings}
+                  disabled={isSaving}
+                  isLoading={isSaving}
                   className="w-full sm:w-auto"
                 >
                   Save Discovery Profile
@@ -519,10 +539,11 @@ export default function OwnerSettingsPage() {
                 </p>
               </div>
             </div>
-            <Link href="/owner/setup">
-              <Button variant="ghost" size="sm" className="text-xs text-[#0F5132]">
-                Edit in Wizard
-              </Button>
+            <Link
+              href="/owner/setup"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#0F5132] hover:bg-[#F2F4F7] h-9 px-3 select-none"
+            >
+              Edit in Wizard
             </Link>
           </div>
 
@@ -922,14 +943,12 @@ export default function OwnerSettingsPage() {
             </div>
           </div>
 
-          <Link href="/owner/holidays">
-            <Button
-              variant="amber"
-              size="md"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-            >
-              Manage Holidays
-            </Button>
+          <Link
+            href="/owner/holidays"
+            className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-[#B45309] text-white hover:bg-[#92400E] h-11 px-4 text-sm gap-2 min-h-[44px] shadow-sm select-none"
+          >
+            <span>Manage Holidays</span>
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </Card>
 
@@ -975,10 +994,11 @@ export default function OwnerSettingsPage() {
               <span className="text-[11px] text-[#667085]">Contact the dedicated MessKhata owner support desk</span>
             </div>
           </div>
-          <Link href="/support">
-            <Button variant="secondary" size="sm" className="text-xs font-bold text-[#0F5132] border-[#A7F3D0]">
-              Help &amp; Support
-            </Button>
+          <Link
+            href="/support"
+            className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white border border-[#A7F3D0] hover:bg-[#F9FAFB] text-xs font-bold text-[#0F5132] h-9 px-3 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] select-none"
+          >
+            Help &amp; Support
           </Link>
         </Card>
 

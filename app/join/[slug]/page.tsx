@@ -150,10 +150,11 @@ function JoinMessContent() {
           <p className="text-xs text-[#667085]">
             We could not find any registered mess matching this link. Please check your join link or ask your mess owner for their 6-character join code.
           </p>
-          <Link href="/">
-            <Button variant="primary" size="md" className="w-full">
-              Back to Home
-            </Button>
+          <Link
+            href="/"
+            className="w-full inline-flex items-center justify-center font-medium rounded-lg transition-colors h-11 px-4 text-sm gap-2 min-h-[44px] bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+          >
+            Back to Home
           </Link>
         </Card>
       </div>
@@ -498,7 +499,7 @@ function JoinMessContent() {
                             : "bg-white text-[#475467] border-[#D0D5DD]"
                         )}
                       >
-                        Half ₹{s.halfPricePaise / 100}
+                        Half {formatPaise(s.halfPricePaise)}
                       </button>
                       <button
                         type="button"
@@ -512,7 +513,7 @@ function JoinMessContent() {
                             : "bg-white text-[#475467] border-[#D0D5DD]"
                         )}
                       >
-                        Full ₹{s.fullPricePaise / 100}
+                        Full {formatPaise(s.fullPricePaise)}
                       </button>
                     </div>
                   </div>

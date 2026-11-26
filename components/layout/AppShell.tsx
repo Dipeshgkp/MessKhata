@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -74,8 +74,29 @@ export function AppShell({
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const messName = customMessName || (role === "owner" ? "My Mess" : "My Mess");
-  const userName = customUserName || (role === "owner" ? "Mess Owner" : "Student");
+  const [cachedMessName, setCachedMessName] = useState("");
+  const [cachedMessCode, setCachedMessCode] = useState("");
+  const [cachedUserName, setCachedUserName] = useState("");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const nameKey = role === "owner" ? "messkhata_active_owner_mess_name" : "messkhata_active_customer_mess_name";
+      const codeKey = role === "owner" ? "messkhata_active_owner_mess_code" : "messkhata_active_customer_mess_code";
+      const userKey = role === "owner" ? "messkhata_active_owner_user_name" : "messkhata_active_customer_user_name";
+
+      const storedName = localStorage.getItem(nameKey);
+      const storedCode = localStorage.getItem(codeKey);
+      const storedUser = localStorage.getItem(userKey);
+
+      if (storedName) setCachedMessName(storedName);
+      if (storedCode) setCachedMessCode(storedCode);
+      if (storedUser) setCachedUserName(storedUser);
+    }
+  }, [role]);
+
+  const messName = customMessName || cachedMessName || (role === "owner" ? "MessKhata Operations" : "MessKhata Member");
+  const messCodeToDisplay = messCode || cachedMessCode || "";
+  const userName = customUserName || cachedUserName || (role === "owner" ? "Mess Owner" : "Student");
 
   const activeTab = controlledActiveTab || internalTab;
 
@@ -117,12 +138,12 @@ export function AppShell({
           </Link>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
             aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#B45309]" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B45309]" />
             )}
           </button>
         </div>
@@ -145,9 +166,11 @@ export function AppShell({
                 <Building2 className="w-3 h-3 text-[#0F5132]" />
                 {role === "customer" ? "Active Mess" : "Managed Mess"}
               </span>
-              <span className="text-[10px] font-numeric font-medium text-[#0F5132]">
-                Code: {messCode}
-              </span>
+              {messCodeToDisplay && (
+                <span className="text-[10px] font-numeric font-medium text-[#0F5132]">
+                  Code: {messCodeToDisplay}
+                </span>
+              )}
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-[#101828] truncate">
@@ -272,12 +295,12 @@ export function AppShell({
           </Badge>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
             aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B45309]" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B45309]" />
             )}
           </button>
         </div>
@@ -288,6 +311,7 @@ export function AppShell({
         isOpen={isNotifDrawerOpen}
         onClose={() => setIsNotifDrawerOpen(false)}
         onUnreadCountChange={setUnreadCount}
+        role={role}
       />
 
       {/* ========================================================= */}

@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Building2,
   UtensilsCrossed,
+  Leaf,
+  Utensils,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -121,7 +123,7 @@ export function PublicMessDiscovery({
                 <button
                   type="button"
                   onClick={() => setDietFilter("all")}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                  className={`px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-md transition-colors ${
                     dietFilter === "all"
                       ? "bg-white text-[#101828] shadow-xs"
                       : "text-[#667085] hover:text-[#101828]"
@@ -132,24 +134,26 @@ export function PublicMessDiscovery({
                 <button
                   type="button"
                   onClick={() => setDietFilter("pure_veg")}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                  className={`px-3 py-1.5 min-h-[44px] inline-flex items-center gap-1.5 rounded-md transition-colors ${
                     dietFilter === "pure_veg"
                       ? "bg-white text-[#0F5132] shadow-xs"
                       : "text-[#667085] hover:text-[#0F5132]"
                   }`}
                 >
-                  🌱 Pure Veg
+                  <Leaf className="w-3.5 h-3.5 text-[#0F5132]" />
+                  <span>Pure Veg</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDietFilter("veg_nonveg")}
-                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                  className={`px-3 py-1.5 min-h-[44px] inline-flex items-center gap-1.5 rounded-md transition-colors ${
                     dietFilter === "veg_nonveg"
                       ? "bg-white text-[#101828] shadow-xs"
                       : "text-[#667085] hover:text-[#101828]"
                   }`}
                 >
-                  🍗 Veg &amp; Non-Veg
+                  <Utensils className="w-3.5 h-3.5 text-[#B45309]" />
+                  <span>Veg &amp; Non-Veg</span>
                 </button>
               </div>
             </div>
@@ -205,9 +209,19 @@ export function PublicMessDiscovery({
                         <Badge
                           variant={isVeg ? "emerald" : "amber"}
                           size="sm"
-                          className="font-medium text-[11px]"
+                          className="font-medium text-[11px] inline-flex items-center gap-1"
                         >
-                          {isVeg ? "🌱 Pure Veg" : "🍗 Veg & Non-Veg"}
+                          {isVeg ? (
+                            <>
+                              <Leaf className="w-3 h-3 text-[#0F5132]" />
+                              <span>Pure Veg</span>
+                            </>
+                          ) : (
+                            <>
+                              <Utensils className="w-3 h-3 text-[#B45309]" />
+                              <span>Veg &amp; Non-Veg</span>
+                            </>
+                          )}
                         </Badge>
                         <span className="text-xs font-black font-numeric text-[#0F5132]">
                           From {formatPaise(mess.startingPricePaise)}/thali
