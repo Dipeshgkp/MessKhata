@@ -599,6 +599,12 @@ export default function LandingPage() {
             <Link href="/join" className="hover:text-[#101828] transition-colors">
               Browse Open Messes
             </Link>
+            <Link
+              href="/login?role=owner&redirect=%2Fowner%2Fsetup"
+              className="hover:text-[#101828] font-semibold text-[#0F5132] transition-colors"
+            >
+              {t("registerMess")}
+            </Link>
             <Link href="/privacy" className="hover:text-[#101828] transition-colors">
               {t("privacyLink")}
             </Link>

@@ -36,6 +36,7 @@ import { CookSlipModal } from "@/components/owner/CookSlipModal";
 import { WalkInModal } from "@/components/owner/WalkInModal";
 import { OverrideModal } from "@/components/owner/OverrideModal";
 import { formatPaise } from "@/lib/domain/currency";
+import { formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
 import {
   KitchenMealRecord,

@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
+import { formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { saveDailyMenuAction } from "@/app/actions/ownerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
