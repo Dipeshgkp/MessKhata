@@ -99,13 +99,17 @@ export default function ProfileOnboardingPage() {
 
       // Navigate based on role selection
       if (result.data.activeRole === "owner") {
-        router.push("/design"); // In future phases, routes to /owner/kitchen or /owner/setup
+        router.push("/owner/setup");
       } else {
-        router.push("/design"); // In future phases, routes to /customer/today or /join
+        router.push("/customer/today");
       }
     } catch {
       // Local fallback
-      router.push("/design");
+      if (activeRole === "owner") {
+        router.push("/owner/setup");
+      } else {
+        router.push("/customer/today");
+      }
     } finally {
       setIsSubmitting(false);
     }

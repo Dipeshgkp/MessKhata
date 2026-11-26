@@ -143,7 +143,7 @@ export default function OwnerMembersPage() {
             defaultDinnerPortion: m.default_portions?.dinner || "FULL",
             note: m.join_note || undefined,
             balancePaise: 0,
-            joinedAt: new Date(m.created_at).toLocaleDateString("en-IN", {
+            joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
               year: "numeric",

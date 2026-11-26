@@ -113,7 +113,17 @@ export function AppShell({
 
         {/* Mess Selector & Switcher */}
         <div className="p-3 border-b border-[#F2F4F7]">
-          <div className="p-2.5 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] hover:bg-[#F2F4F7] cursor-pointer transition-colors">
+          <div
+            onClick={() => {
+              if (role === "customer") {
+                router.push("/customer/account");
+              } else {
+                router.push("/owner/settings");
+              }
+            }}
+            className="p-2.5 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] hover:bg-[#F2F4F7] cursor-pointer transition-colors"
+            title={role === "customer" ? "Manage Joined Messes in Account" : "Manage Mess Configuration in Settings"}
+          >
             <div className="flex items-center justify-between text-xs text-[#667085] mb-1 font-medium">
               <span className="flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5 text-[#0F5132]" />
@@ -219,7 +229,17 @@ export function AppShell({
             <MessKhataLogo size="sm" withBadge />
           </Link>
           <div className="h-4 w-[1px] bg-[#E4E7EC] mx-1" />
-          <div className="min-w-0 flex flex-col justify-center">
+          <div
+            onClick={() => {
+              if (role === "customer") {
+                router.push("/customer/account");
+              } else {
+                router.push("/owner/settings");
+              }
+            }}
+            className="min-w-0 flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
+            title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
+          >
             <p className="text-xs font-bold text-[#101828] truncate max-w-[115px] leading-snug">
               {messName}
             </p>

@@ -503,21 +503,23 @@ export default function LandingPage() {
           </div>
 
           <div className="flex items-center gap-6">
-            <Link href="/design" className="hover:text-[#0F5132] font-semibold text-[#0F5132]">
-              Design System (/design)
+            <Link href="/privacy" className="hover:text-[#101828]">
+              Privacy
             </Link>
-            <button
-              onClick={() => setIsLoginModalOpen(true)}
-              className="hover:text-[#101828]"
-            >
+            <Link href="/terms" className="hover:text-[#101828]">
+              Terms
+            </Link>
+            {process.env.NODE_ENV !== "production" && (
+              <Link href="/design" className="hover:text-[#0F5132] font-semibold text-[#0F5132]">
+                Design System
+              </Link>
+            )}
+            <Link href="/login" className="hover:text-[#101828]">
               Owner Portal
-            </button>
-            <button
-              onClick={() => setIsOwnerRegisterOpen(true)}
-              className="hover:text-[#101828]"
-            >
+            </Link>
+            <Link href="/owner/setup" className="hover:text-[#101828]">
               Register Mess
-            </button>
+            </Link>
           </div>
         </div>
       </footer>
@@ -564,7 +566,7 @@ export default function LandingPage() {
                 isMono
                 maxLength={6}
               />
-              <Link href="/design">
+              <Link href="/owner/kitchen">
                 <Button
                   variant="primary"
                   size="lg"
@@ -594,7 +596,7 @@ export default function LandingPage() {
           <Input label="City / Area" placeholder="e.g. Pune, Kothrud" />
           <Input label="WhatsApp Phone Number" placeholder="e.g. 98220 12345" />
           <div className="pt-2">
-            <Link href="/design">
+            <Link href="/owner/setup">
               <Button
                 variant="primary"
                 size="lg"

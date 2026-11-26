@@ -206,9 +206,27 @@ function CustomerPassbookContent() {
   // Submit Self-Reported Payment
   const handleNotifyOwner = (e: React.FormEvent) => {
     e.preventDefault();
+    const paidPaise = Math.round(parseFloat(notifyAmount || "0") * 100);
+    if (paidPaise > 0) {
+      const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      const pendingPaymentItem: LedgerItem = {
+        id: `self-${Date.now()}`,
+        membershipId: "mem-self",
+        type: "payment",
+        amountPaise: paidPaise,
+        date: todayStr,
+        note: `Self-reported payment: ${notifyRef || "Paid via " + notifyMethod.toUpperCase()} (Pending verification)`,
+        method: notifyMethod,
+        createdAt: new Date().toISOString(),
+      };
+      setData((prev) => ({
+        ...prev,
+        ledger: [pendingPaymentItem, ...prev.ledger],
+      }));
+    }
     setIsNotifyPaidOpen(false);
-    setToastMessage("Payment notification sent to mess owner for verification!");
-    setTimeout(() => setToastMessage(null), 4000);
+    setToastMessage(`Payment of ₹${notifyAmount} notified to ${data.messName} for verification.`);
+    setTimeout(() => setToastMessage(null), 4500);
   };
 
   // Download statement
