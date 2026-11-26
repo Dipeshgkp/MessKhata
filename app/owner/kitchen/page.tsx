@@ -389,7 +389,7 @@ function KitchenDashboardContent() {
               size="sm"
               onClick={() => setIsCookSlipModalOpen(true)}
               leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
-              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3]"
+              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] min-h-[44px] px-3 select-none"
             >
               Cook Slip
             </Button>
@@ -450,7 +450,7 @@ function KitchenDashboardContent() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#A7F3D0]">
               Total Plates to Cook
             </span>
-            <div className="text-3xl sm:text-4xl font-black font-numeric mt-1 tracking-tight">
+            <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums mt-1 tracking-tight">
               {kpis.totalPlatesToCook}
             </div>
             <span className="text-[10px] text-white/80 font-numeric mt-1">
@@ -463,7 +463,7 @@ function KitchenDashboardContent() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
               Full Thalis
             </span>
-            <div className="text-3xl sm:text-4xl font-black font-numeric text-[#101828] mt-1 tracking-tight">
+            <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums text-[#101828] mt-1 tracking-tight">
               {kpis.fullPlates}
             </div>
             <span className="text-[10px] text-[#0F5132] font-bold font-numeric mt-1">
@@ -476,7 +476,7 @@ function KitchenDashboardContent() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#475467]">
               Half Thalis
             </span>
-            <div className="text-3xl sm:text-4xl font-black font-numeric text-[#101828] mt-1 tracking-tight">
+            <div className="text-3xl sm:text-4xl font-black font-numeric tabular-nums text-[#101828] mt-1 tracking-tight">
               {kpis.halfPlates}
             </div>
             <span className="text-[10px] text-[#475467] font-medium font-numeric mt-1">
@@ -489,7 +489,7 @@ function KitchenDashboardContent() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
               {kpis.customPlates > 0 ? "Custom & Specials" : "Specials / Skips"}
             </span>
-            <div className="text-2xl sm:text-3xl font-black font-numeric text-[#B45309] mt-1 tracking-tight">
+            <div className="text-2xl sm:text-3xl font-black font-numeric tabular-nums text-[#B45309] mt-1 tracking-tight">
               {kpis.customPlates > 0 ? `${kpis.customPlates} Custom` : `${kpis.specialOptIns} Special`}
             </div>
             <div className="text-[10px] text-[#B45309] font-bold font-numeric mt-1 flex flex-wrap items-center gap-1">

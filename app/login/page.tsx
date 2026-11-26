@@ -338,7 +338,7 @@ function LoginContent() {
                   type="button"
                   onClick={() => setAuthMethod("otp")}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-md transition-all",
+                    "flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] text-xs font-bold rounded-md transition-all cursor-pointer",
                     authMethod === "otp"
                       ? "bg-white text-[#0F5132] shadow-xs"
                       : "text-[#667085] hover:text-[#101828]"
@@ -351,7 +351,7 @@ function LoginContent() {
                   type="button"
                   onClick={() => setAuthMethod("password")}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-md transition-all",
+                    "flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] text-xs font-bold rounded-md transition-all cursor-pointer",
                     authMethod === "password"
                       ? "bg-white text-[#0F5132] shadow-xs"
                       : "text-[#667085] hover:text-[#101828]"
@@ -364,7 +364,7 @@ function LoginContent() {
                   type="button"
                   onClick={() => setAuthMethod("magic_link")}
                   className={cn(
-                    "flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-md transition-all",
+                    "flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] text-xs font-bold rounded-md transition-all cursor-pointer",
                     authMethod === "magic_link"
                       ? "bg-white text-[#0F5132] shadow-xs"
                       : "text-[#667085] hover:text-[#101828]"

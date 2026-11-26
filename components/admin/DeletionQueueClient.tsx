@@ -221,9 +221,12 @@ export function DeletionQueueClient({ initialQueue }: DeletionQueueClientProps) 
             )}
 
             {selectedItem.hasUnsettledBalance && (
-              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 font-medium">
-                ⚠️ Warning: This target has an unsettled balance or active members. Ensure offline
-                settlement has been completed before purging.
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 font-medium flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Warning:</strong> This target has an unsettled balance or active members. Ensure offline
+                  settlement has been completed before purging.
+                </span>
               </div>
             )}
 

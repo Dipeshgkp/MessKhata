@@ -391,7 +391,7 @@ export default function OwnerMenuManagerPage() {
               disabled={isPublishing}
               isLoading={isPublishing}
               leftIcon={<Send className="w-3.5 h-3.5" />}
-              className="text-xs font-bold whitespace-nowrap"
+              className="text-xs font-bold whitespace-nowrap min-h-[44px] px-3.5 select-none"
             >
               {isPublishing ? "Publishing..." : "Publish Menu"}
             </Button>
@@ -405,6 +405,7 @@ export default function OwnerMenuManagerPage() {
             size="sm"
             onClick={handleCopyYesterday}
             leftIcon={<Copy className="w-3.5 h-3.5" />}
+            className="min-h-[44px] select-none"
           >
             Copy Yesterday
           </Button>
@@ -413,6 +414,7 @@ export default function OwnerMenuManagerPage() {
             size="sm"
             onClick={handleSaveWeekTemplate}
             leftIcon={<Save className="w-3.5 h-3.5" />}
+            className="min-h-[44px] select-none"
           >
             Save Template
           </Button>
@@ -421,6 +423,7 @@ export default function OwnerMenuManagerPage() {
             size="sm"
             onClick={handleApplyTemplate}
             leftIcon={<Layers className="w-3.5 h-3.5" />}
+            className="min-h-[44px] select-none"
           >
             Apply Template
           </Button>

@@ -79,7 +79,7 @@ export default function StandeePrintPage() {
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <Link
             href="/owner/kitchen"
-            className="flex items-center gap-2 text-xs font-bold text-[#344054] hover:text-[#101828]"
+            className="inline-flex items-center gap-2 text-xs font-bold text-[#344054] hover:text-[#101828] min-h-[44px] px-2 select-none"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Kitchen
@@ -94,7 +94,7 @@ export default function StandeePrintPage() {
               size="sm"
               onClick={handlePrint}
               leftIcon={<Printer className="w-4 h-4" />}
-              className="text-xs"
+              className="text-xs min-h-[44px] px-3.5 select-none"
             >
               Print Standee Poster
             </Button>

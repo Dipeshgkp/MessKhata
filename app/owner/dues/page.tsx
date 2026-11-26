@@ -30,7 +30,7 @@ import {
   Clock,
   Send,
   PlusCircle,
-  Receipt,
+  ReceiptText,
   FileText,
   Copy,
   ChevronRight,
@@ -349,7 +349,7 @@ function OwnerDuesContent() {
             size="sm"
             onClick={handleExportCsv}
             leftIcon={<Download className="w-4 h-4 text-[#0F5132]" />}
-            className="self-start sm:self-auto border-[#D0D5DD] text-[#344054] font-bold hover:bg-[#F2F4F7] whitespace-nowrap shrink-0"
+            className="self-start sm:self-auto border-[#D0D5DD] text-[#344054] font-bold hover:bg-[#F2F4F7] whitespace-nowrap shrink-0 min-h-[44px] px-3.5 select-none"
           >
             Export Dues CSV
           </Button>
@@ -363,9 +363,9 @@ function OwnerDuesContent() {
               <span className="text-xs font-bold uppercase tracking-wider text-[#475467]">
                 Total Billed (Nov)
               </span>
-              <Receipt className="w-4 h-4 text-[#667085]" />
+              <ReceiptText className="w-4 h-4 text-[#667085]" />
             </div>
-            <div className="mt-2 text-2xl font-black font-numeric text-[#101828]">
+            <div className="mt-2 text-2xl font-black font-numeric tabular-nums text-[#101828]">
               {formatPaise(kpis.totalBilled)}
             </div>
             <div className="text-xs text-[#667085] mt-0.5">
@@ -381,7 +381,7 @@ function OwnerDuesContent() {
               </span>
               <CheckCircle2 className="w-4 h-4 text-[#0F5132]" />
             </div>
-            <div className="mt-2 text-2xl font-black font-numeric text-[#0F5132]">
+            <div className="mt-2 text-2xl font-black font-numeric tabular-nums text-[#0F5132]">
               {formatPaise(kpis.totalCollected)}
             </div>
             <div className="text-xs text-[#065F46] mt-0.5">
@@ -397,7 +397,7 @@ function OwnerDuesContent() {
               </span>
               <AlertCircle className="w-4 h-4 text-[#B45309]" />
             </div>
-            <div className="mt-2 text-2xl font-black font-numeric text-[#B45309]">
+            <div className="mt-2 text-2xl font-black font-numeric tabular-nums text-[#B45309]">
               {formatPaise(kpis.totalPendingDues)}
             </div>
             <div className="text-xs text-[#92400E] mt-0.5">

@@ -299,10 +299,15 @@ export function AppShell({
       {/* ========================================================= */}
       {/* MOBILE STICKY TOP BAR (< 768px)                           */}
       {/* ========================================================= */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-2.5 sm:px-4 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <Link href="/" className="hover:opacity-90 shrink-0">
-            <MessKhataLogo size="sm" withBadge />
+            <div className="sm:hidden">
+              <MessKhataLogo size="sm" withBadge={false} />
+            </div>
+            <div className="hidden sm:block">
+              <MessKhataLogo size="sm" withBadge />
+            </div>
           </Link>
           <div className="h-4 w-[1px] bg-[#E4E7EC] mx-0.5 sm:mx-1 shrink-0" />
           <div
@@ -316,7 +321,7 @@ export function AppShell({
             className="min-w-0 flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
             title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
           >
-            <p className="text-xs font-bold text-[#101828] truncate max-w-[95px] sm:max-w-[120px] leading-snug">
+            <p className="text-xs font-bold text-[#101828] truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px] leading-snug">
               {messName}
             </p>
             <p className="text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
@@ -325,7 +330,7 @@ export function AppShell({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <Badge
             variant={role === "customer" ? "emerald" : "amber"}
             size="sm"

@@ -291,18 +291,20 @@ export default function OwnerSettingsPage() {
             <Link
               href="/owner/holidays"
               className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#101828] border border-[#E4E7EC] hover:bg-[#F9FAFB] text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+              title="Manage Holidays"
             >
-              <CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />
-              <span>Holidays</span>
+              <CalendarOff className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+              <span className="hidden min-[380px]:inline">Holidays</span>
             </Link>
             <Button
               variant="primary"
               size="sm"
               onClick={() => setIsQrModalOpen(true)}
-              leftIcon={<QrCode className="w-3.5 h-3.5" />}
+              leftIcon={<QrCode className="w-3.5 h-3.5 shrink-0" />}
               className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
+              title="QR Standee"
             >
-              Standee
+              <span className="hidden min-[380px]:inline">Standee</span>
             </Button>
           </div>
         </div>
@@ -404,7 +406,7 @@ export default function OwnerSettingsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                className="whitespace-nowrap px-3 text-xs"
+                className="whitespace-nowrap px-3 text-xs min-h-[44px] select-none"
                 onClick={handleCopyLink}
                 leftIcon={copied ? <Check className="w-3.5 h-3.5 text-[#0F5132]" /> : <Copy className="w-3.5 h-3.5" />}
               >
@@ -413,7 +415,7 @@ export default function OwnerSettingsPage() {
               <Button
                 variant="primary"
                 size="sm"
-                className="whitespace-nowrap px-3 text-xs"
+                className="whitespace-nowrap px-3 text-xs min-h-[44px] select-none"
                 onClick={() => setIsQrModalOpen(true)}
                 leftIcon={<QrCode className="w-3.5 h-3.5" />}
               >
@@ -514,7 +516,7 @@ export default function OwnerSettingsPage() {
                   onClick={handleSaveSettings}
                   disabled={isSaving}
                   isLoading={isSaving}
-                  className="w-full sm:w-auto"
+                  className="w-full sm:w-auto min-h-[44px] select-none"
                 >
                   Save Discovery Profile
                 </Button>
@@ -541,7 +543,7 @@ export default function OwnerSettingsPage() {
             </div>
             <Link
               href="/owner/setup"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#0F5132] hover:bg-[#F2F4F7] h-9 px-3 select-none"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#0F5132] hover:bg-[#F2F4F7] h-11 min-h-[44px] px-3.5 select-none"
             >
               Edit in Wizard
             </Link>
@@ -605,7 +607,7 @@ export default function OwnerSettingsPage() {
               variant="primary"
               size="sm"
               onClick={handleSaveSettings}
-              className="text-xs"
+              className="text-xs min-h-[44px] px-3.5 select-none"
             >
               Save Portion Rates
             </Button>
@@ -637,7 +639,7 @@ export default function OwnerSettingsPage() {
                   ]);
                 }}
                 leftIcon={<Plus className="w-3.5 h-3.5" />}
-                className="text-xs"
+                className="text-xs min-h-[44px] px-3 select-none"
               >
                 + Add Custom Option
               </Button>
@@ -750,7 +752,7 @@ export default function OwnerSettingsPage() {
                   ]);
                 }}
                 leftIcon={<Plus className="w-3.5 h-3.5" />}
-                className="text-xs"
+                className="text-xs min-h-[44px] px-3 select-none"
               >
                 + Add Custom Option
               </Button>
@@ -970,7 +972,7 @@ export default function OwnerSettingsPage() {
               size="sm"
               disabled={isDeletingMess}
               onClick={handleRequestMessDeletion}
-              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0"
+              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0 min-h-[44px] px-3.5 select-none"
             >
               {isDeletingMess ? "Checking..." : "Request Mess Deletion"}
             </Button>

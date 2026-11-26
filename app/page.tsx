@@ -141,7 +141,7 @@ export default function LandingPage() {
             {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
             <Link
               href="/login"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2 sm:px-3 h-8 sm:h-9 select-none"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5 sm:px-3.5 h-10 min-h-[44px] select-none"
             >
               Sign In
             </Link>
@@ -149,7 +149,7 @@ export default function LandingPage() {
             {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
             <Link
               href="/login?role=owner"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-2.5 sm:px-3.5 h-8 sm:h-9 whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-3 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
             >
               Register Mess
             </Link>
@@ -200,7 +200,7 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <div className="flex-1">
                   <Input
-                    placeholder="Enter 6-character Mess Code"
+                    placeholder="Enter 6-char Mess Code"
                     value={messCode}
                     onChange={(e) => {
                       setMessCode(e.target.value.toUpperCase());
@@ -278,9 +278,9 @@ export default function LandingPage() {
                 size="lg"
                 onClick={() => setIsOwnerRegisterOpen(true)}
                 leftIcon={<ChefHat className="w-5 h-5 text-[#0F5132]" />}
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto whitespace-nowrap"
               >
-                Register Your Mess (Free for 14 Days)
+                Register Mess (14-Day Free Trial)
               </Button>
               <div className="flex items-center gap-2 text-xs text-[#475467]">
                 <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
