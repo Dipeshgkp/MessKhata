@@ -33,6 +33,7 @@ import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { validateNoSlotOverlaps, validatePortionPrices, MealSlotInput } from "@/lib/domain/schedule";
 import { cn } from "@/lib/utils";
+import { createOrPublishMessAction } from "@/app/actions/ownerActions";
 
 const STEPS = [
   { id: 1, title: "Basics", subtitle: "Name, address & QR standee", icon: Building2 },
@@ -59,6 +60,31 @@ export default function OwnerSetupWizard() {
   const [isPublished, setIsPublished] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  const handlePublishMess = async () => {
+    setIsPublishing(true);
+    try {
+      const res = await createOrPublishMessAction({
+        name: messName,
+        slug: slug,
+        joinCode: joinCode,
+        address: address,
+        phone: phone,
+        upiId: upiId,
+        walkInMode: walkInMode,
+        allowPause: allowPause,
+      });
+      if (res.data?.messId) {
+        localStorage.setItem("messkhata_active_owner_mess_id", res.data.messId);
+      }
+    } catch (err) {
+      console.warn("Mess publish notice:", err);
+    } finally {
+      setIsPublishing(false);
+      router.push("/owner/kitchen");
+    }
+  };
 
   // STEP 1: Basics
   const [messName, setMessName] = useState("Annapurna Tiffin & Mess");
@@ -1062,9 +1088,8 @@ export default function OwnerSetupWizard() {
                       variant="primary"
                       size="lg"
                       className="w-full sm:w-auto"
-                      onClick={() => {
-                        router.push("/owner/settings");
-                      }}
+                      isLoading={isPublishing}
+                      onClick={handlePublishMess}
                       leftIcon={<ShieldCheck className="w-5 h-5" />}
                     >
                       Publish Mess &amp; Activate

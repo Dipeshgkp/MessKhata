@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { cn } from "@/lib/utils";
 
 interface SlotMenu {
@@ -71,33 +72,35 @@ export default function OwnerMenuManagerPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("menus")
-      .select("date, items, is_special, special_label, slot_id, meal_slots(name)")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          setMenusByDate((prev) => {
-            const updated = { ...prev };
-            for (const row of (data as any[])) {
-              if (!updated[row.date]) updated[row.date] = {};
-              const slotKey = row.meal_slots?.name === "Lunch" ? "slot-lunch" : "slot-dinner";
-              updated[row.date][slotKey] = {
-                slotId: slotKey,
-                slotName: row.meal_slots?.name || "Dinner",
-                timing: slotKey === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
-                itemsText: Array.isArray(row.items) ? row.items.join(", ") : row.items || "",
-                isSpecial: Boolean(row.is_special),
-                specialLabel: row.special_label || "",
-                specialPriceRupees: row.is_special ? "120" : "",
-                note: "",
-                isPublished: true,
-              };
-            }
-            return updated;
-          });
-        }
-      });
+    getActiveOwnerMessId(supabase).then((activeMessId) => {
+      supabase
+        .from("menus")
+        .select("date, items, is_special, special_label, slot_id, meal_slots(name)")
+        .eq("mess_id", activeMessId)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setMenusByDate((prev) => {
+              const updated = { ...prev };
+              for (const row of (data as any[])) {
+                if (!updated[row.date]) updated[row.date] = {};
+                const slotKey = row.meal_slots?.name === "Lunch" ? "slot-lunch" : "slot-dinner";
+                updated[row.date][slotKey] = {
+                  slotId: slotKey,
+                  slotName: row.meal_slots?.name || "Dinner",
+                  timing: slotKey === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
+                  itemsText: Array.isArray(row.items) ? row.items.join(", ") : row.items || "",
+                  isSpecial: Boolean(row.is_special),
+                  specialLabel: row.special_label || "",
+                  specialPriceRupees: row.is_special ? "120" : "",
+                  note: "",
+                  isPublished: true,
+                };
+              }
+              return updated;
+            });
+          }
+        });
+    });
   }, []);
 
   // Menu data per date
@@ -215,12 +218,13 @@ export default function OwnerMenuManagerPage() {
     // Persist to Supabase
     try {
       const supabase = createClient();
+      const activeMessId = await getActiveOwnerMessId(supabase);
       const lunchItems = (currentLunch.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
       const dinnerItems = (currentDinner.itemsText || "").split(",").map((s) => s.trim()).filter(Boolean);
 
       await (supabase as any).from("menus").upsert([
         {
-          mess_id: "a1111111-1111-1111-1111-111111111111",
+          mess_id: activeMessId,
           slot_id: "a1000000-0000-0000-0000-000000000001",
           date: selectedDate,
           items: lunchItems,
@@ -229,7 +233,7 @@ export default function OwnerMenuManagerPage() {
           is_published: true,
         },
         {
-          mess_id: "a1111111-1111-1111-1111-111111111111",
+          mess_id: activeMessId,
           slot_id: "a1000000-0000-0000-0000-000000000002",
           date: selectedDate,
           items: dinnerItems,

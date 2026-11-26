@@ -50,6 +50,29 @@ export default function ProfileOnboardingPage() {
 
   const supabase = createClient();
 
+  React.useEffect(() => {
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (user) {
+        const { data: profile } = await (supabase.from("profiles") as any)
+          .select("full_name, phone, active_role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (profile?.full_name && profile?.phone) {
+          if (profile.active_role === "owner") {
+            router.push("/owner/kitchen");
+          } else {
+            router.push("/customer/today");
+          }
+        } else if (profile) {
+          if (profile.full_name) setFullName(profile.full_name);
+          if (profile.phone) setPhone(profile.phone.replace("+91", ""));
+          if (profile.active_role) setActiveRole(profile.active_role as any);
+        }
+      }
+    });
+  }, [router, supabase]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});

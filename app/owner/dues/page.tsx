@@ -35,6 +35,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
+
 interface MemberDuesRecord {
   id: string;
   name: string;
@@ -241,15 +243,16 @@ function OwnerDuesContent() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("memberships")
-      .select("id, status, join_note, plans(name, type, price_paise), profiles(full_name, phone)")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .then(async ({ data: mems }) => {
-        if (mems && mems.length > 0) {
-          const { data: allLedger } = await supabase
-            .from("ledger_entries")
-            .select("*");
+    getActiveOwnerMessId(supabase).then((activeMessId) => {
+      supabase
+        .from("memberships")
+        .select("id, status, join_note, plans(name, type, price_paise), profiles(full_name, phone)")
+        .eq("mess_id", activeMessId)
+        .then(async ({ data: mems }) => {
+          if (mems && mems.length > 0) {
+            const { data: allLedger } = await supabase
+              .from("ledger_entries")
+              .select("*");
 
           const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
             const memberLedger = ((allLedger as any[]) || [])
@@ -285,6 +288,7 @@ function OwnerDuesContent() {
           if (liveDues.length > 0) setMembers(liveDues);
         }
       });
+    });
   }, []);
 
   // Record Payment Modal State

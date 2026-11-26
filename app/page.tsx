@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/Badge";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LiveMealCard } from "@/components/preview/LiveMealCard";
 import { formatPaise } from "@/lib/domain/currency";
+import { createClient } from "@/lib/supabase/client";
 
 // Sample verified messes for instant code lookup demo
 const SAMPLE_MESSES: Record<
@@ -81,7 +82,7 @@ export default function LandingPage() {
   const [loginPhone, setLoginPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
 
-  const handleSearchMess = (codeToSearch?: string) => {
+  const handleSearchMess = async (codeToSearch?: string) => {
     const code = (codeToSearch || messCode).trim().toUpperCase();
     if (!code) {
       setSearchError("Please enter a 6-character mess code");
@@ -90,16 +91,45 @@ export default function LandingPage() {
     setSearchError("");
     setIsSearching(true);
 
-    setTimeout(() => {
-      setIsSearching(false);
-      const found = SAMPLE_MESSES[code];
-      if (found) {
+    const found = SAMPLE_MESSES[code];
+    if (found) {
+      setTimeout(() => {
+        setIsSearching(false);
         setSearchedMess(found);
+      }, 300);
+      return;
+    }
+
+    try {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("messes")
+        .select("name, slug, address, phone")
+        .eq("join_code", code)
+        .maybeSingle();
+
+      const messData = data as any;
+      if (messData) {
+        setSearchedMess({
+          name: messData.name,
+          slug: messData.slug,
+          city: messData.address?.split(",").slice(-1)[0]?.trim() || "India",
+          address: messData.address || "",
+          lunchPricePaise: 8000,
+          dinnerPricePaise: 8000,
+          openSlots: "Lunch & Dinner",
+          membersCount: 1,
+        });
       } else {
         setSearchedMess(null);
         setSearchError(`No mess found with code "${code}". Try sample ANNAP1 or SHIV09.`);
       }
-    }, 400);
+    } catch {
+      setSearchedMess(null);
+      setSearchError(`No mess found with code "${code}".`);
+    } finally {
+      setIsSearching(false);
+    }
   };
 
   return (

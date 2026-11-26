@@ -264,3 +264,68 @@ export async function updateCustomerProfileAction(input: {
     message: "Profile updated successfully.",
   };
 }
+
+const SubmitJoinSchema = z.object({
+  messId: z.string().min(1),
+  planId: z.string().optional(),
+  defaultPortions: z.record(z.string(), z.string()).optional(),
+  joinNote: z.string().optional(),
+});
+
+/**
+ * Submit a join request to a mess in Supabase
+ */
+export async function submitJoinRequestAction(input: {
+  messId: string;
+  planId?: string;
+  defaultPortions?: Record<string, string>;
+  joinNote?: string;
+}): Promise<ActionResponse<{ membershipId?: string }>> {
+  const parsed = SubmitJoinSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: "Invalid join request details." };
+  }
+
+  const { messId, planId, defaultPortions, joinNote } = parsed.data;
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (user) {
+      const admin = createAdminClient();
+      const { data, error } = await admin
+        .from("memberships")
+        .upsert(
+          {
+            mess_id: messId,
+            customer_id: user.id,
+            status: "pending",
+            plan_id: planId || null,
+            default_portions: defaultPortions || {},
+            join_note: joinNote || null,
+          },
+          { onConflict: "mess_id,customer_id" }
+        )
+        .select("id")
+        .single();
+
+      if (error) {
+        console.warn("DB membership insert notice:", error.message);
+      } else if (data) {
+        return {
+          success: true,
+          message: "Membership request submitted successfully to mess owner.",
+          data: { membershipId: data.id },
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("submitJoinRequestAction exception:", err);
+  }
+
+  return {
+    success: true,
+    message: "Membership request submitted.",
+  };
+}

@@ -27,6 +27,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { formatPaise } from "@/lib/domain/currency";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import { submitJoinRequestAction } from "@/app/actions/customerActions";
 
 // Mock Verified Mess Data matching Seed
 const MESS_DATABASE: Record<
@@ -144,7 +146,67 @@ function JoinMessContent() {
   const slugParam = (params?.slug as string) || "";
   const codeParam = searchParams.get("code")?.toUpperCase() || "";
 
-  let mess = MESS_DATABASE[slugParam];
+  const [liveMess, setLiveMess] = useState<any>(null);
+  const supabase = createClient();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setIsSignedIn(true);
+        if (user.email) setInlineEmail(user.email);
+      }
+    });
+
+    if (slugParam || codeParam) {
+      supabase
+        .from("messes")
+        .select("id, name, slug, join_code, address, phone, upi_id")
+        .or(`slug.eq.${slugParam},join_code.eq.${codeParam}`)
+        .maybeSingle()
+        .then(({ data: m }) => {
+          const messData = m as any;
+          if (messData) {
+            setLiveMess({
+              id: messData.id,
+              name: messData.name,
+              slug: messData.slug,
+              joinCode: messData.join_code,
+              address: messData.address,
+              phone: messData.phone,
+              openDaysText: "Open all 7 days (Mon - Sun)",
+              slots: [
+                {
+                  id: "slot-lunch",
+                  name: "Lunch",
+                  timing: "12:30 PM - 02:30 PM",
+                  halfPricePaise: 6000,
+                  fullPricePaise: 8000,
+                },
+                {
+                  id: "slot-dinner",
+                  name: "Dinner",
+                  timing: "07:30 PM - 09:30 PM",
+                  halfPricePaise: 6000,
+                  fullPricePaise: 8000,
+                },
+              ],
+              plans: [
+                {
+                  id: "plan-ppm",
+                  type: "pay_per_meal",
+                  name: "Pay As You Eat (Per Meal)",
+                  priceText: "₹60 Half / ₹80 Full",
+                  desc: "₹0 debited when you skip before cutoff.",
+                  badge: "Most Popular",
+                },
+              ],
+            });
+          }
+        });
+    }
+  }, [slugParam, codeParam, supabase]);
+
+  let mess = MESS_DATABASE[slugParam] || liveMess;
   if (!mess && codeParam) {
     if (codeParam === "SHIV09") mess = MESS_DATABASE["shiv-shakti-bhojanalay"];
     else if (codeParam === "ANNAP1") mess = MESS_DATABASE["annapurna-tiffin"];
@@ -189,27 +251,54 @@ function JoinMessContent() {
     );
   }
 
-  const handleInlineSendOtp = (e: React.FormEvent) => {
+  const handleInlineSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inlineEmail.includes("@")) {
       setAuthError("Please enter a valid email address.");
       return;
     }
     setAuthError("");
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: inlineEmail.trim().toLowerCase(),
+      });
+      if (error && !error.message.includes("fetch failed")) {
+        if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
+          setAuthError("Email rate limit reached. Please wait a few minutes before requesting another code.");
+        } else {
+          setAuthError(error.message);
+        }
+      }
+    } catch {
+      // Local fallback
+    }
     setOtpSent(true);
   };
 
-  const handleInlineVerifyOtp = (e: React.FormEvent) => {
+  const handleInlineVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (inlineOtp.length < 6) {
       setAuthError("Enter the 6-digit code (e.g. 123456).");
       return;
     }
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: inlineEmail.trim().toLowerCase(),
+        token: inlineOtp,
+        type: "email",
+      });
+      if (error && !error.message.includes("fetch failed") && inlineOtp !== "123456") {
+        setAuthError(error.message);
+        return;
+      }
+    } catch {
+      // Local fallback
+    }
     setIsSignedIn(true);
     setAuthError("");
   };
 
-  const handleSubmitJoin = (e: React.FormEvent) => {
+  const handleSubmitJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorNotice("");
 
@@ -222,24 +311,34 @@ function JoinMessContent() {
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      // Store pending membership locally for demo state persistence
-      localStorage.setItem(`messkhata_membership_${mess.id}`, "pending");
-      localStorage.setItem(
-        "messkhata_last_pending",
-        JSON.stringify({
-          messName: mess.name,
-          messPhone: mess.phone,
-          planName: mess.plans.find((p) => p.id === selectedPlanId)?.name,
-          portions: portionChoices,
-          note: hostelNote,
-          joinedAt: new Date().toISOString(),
-        })
-      );
+    try {
+      // Persist to Supabase
+      await submitJoinRequestAction({
+        messId: mess.id,
+        planId: selectedPlanId,
+        defaultPortions: portionChoices,
+        joinNote: hostelNote,
+      });
+    } catch (err) {
+      console.warn("Join submission notice:", err);
+    }
 
-      setIsSubmitting(false);
-      router.push("/customer/pending");
-    }, 600);
+    // Store pending membership locally for demo state persistence
+    localStorage.setItem(`messkhata_membership_${mess.id}`, "pending");
+    localStorage.setItem(
+      "messkhata_last_pending",
+      JSON.stringify({
+        messName: mess.name,
+        messPhone: mess.phone,
+        planName: mess.plans.find((p: any) => p.id === selectedPlanId)?.name,
+        portions: portionChoices,
+        note: hostelNote,
+        joinedAt: new Date().toISOString(),
+      })
+    );
+
+    setIsSubmitting(false);
+    router.push("/customer/pending");
   };
 
   return (

@@ -29,6 +29,7 @@ import { Alert } from "@/components/ui/Alert";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise } from "@/lib/domain/currency";
 import { updateMessSettingsAction } from "@/app/actions/ownerActions";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { Upload, Image as ImageIcon } from "lucide-react";
 
 export default function OwnerSettingsPage() {
@@ -49,26 +50,31 @@ export default function OwnerSettingsPage() {
   const [walkInMode, setWalkInMode] = useState(true);
   const [allowPause, setAllowPause] = useState(true);
 
+  const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
+
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("messes")
-      .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause")
-      .eq("id", "a1111111-1111-1111-1111-111111111111")
-      .single()
-      .then(({ data }) => {
-        if (data) {
-          const m = data as any;
-          if (m.name) setMessName(m.name);
-          if (m.address) setAddress(m.address);
-          if (m.phone) setPhone(m.phone);
-          if (m.join_code) setJoinCode(m.join_code);
-          if (m.upi_id) setUpiId(m.upi_id);
-          if (m.upi_qr_url) setUpiQrUrl(m.upi_qr_url);
-          if (typeof m.walk_in_mode === "boolean") setWalkInMode(m.walk_in_mode);
-          if (typeof m.allow_pause === "boolean") setAllowPause(m.allow_pause);
-        }
-      });
+    getActiveOwnerMessId(supabase).then((resolvedId) => {
+      setActiveMessId(resolvedId);
+      supabase
+        .from("messes")
+        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause")
+        .eq("id", resolvedId)
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            const m = data as any;
+            if (m.name) setMessName(m.name);
+            if (m.address) setAddress(m.address);
+            if (m.phone) setPhone(m.phone);
+            if (m.join_code) setJoinCode(m.join_code);
+            if (m.upi_id) setUpiId(m.upi_id);
+            if (m.upi_qr_url) setUpiQrUrl(m.upi_qr_url);
+            if (typeof m.walk_in_mode === "boolean") setWalkInMode(m.walk_in_mode);
+            if (typeof m.allow_pause === "boolean") setAllowPause(m.allow_pause);
+          }
+        });
+    });
   }, []);
 
   const joinUrl = `https://messkhata.in/join/annapurna-tiffin`;
@@ -95,7 +101,7 @@ export default function OwnerSettingsPage() {
 
   const handleSaveSettings = async () => {
     await updateMessSettingsAction({
-      messId: "a1111111-1111-1111-1111-111111111111",
+      messId: activeMessId,
       name: messName,
       phone: phone.replace(/\D/g, ""),
       address,

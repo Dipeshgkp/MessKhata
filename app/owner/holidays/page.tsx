@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { addMessHolidayAction } from "@/app/actions/ownerActions";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 
 interface HolidayItem {
   id: string;
@@ -58,24 +59,28 @@ export default function OwnerHolidaysPage() {
   const [newSlot, setNewSlot] = useState<"ALL" | "LUNCH" | "DINNER">("ALL");
   const [newReason, setNewReason] = useState("");
   const [successAlert, setSuccessAlert] = useState("");
+  const [activeMessId, setActiveMessId] = useState<string>("a1111111-1111-1111-1111-111111111111");
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("holidays")
-      .select("id, date, reason, slot_id")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const mapped: HolidayItem[] = (data as any[]).map((h) => ({
-            id: h.id,
-            date: h.date,
-            slot: h.slot_id ? "LUNCH" : "ALL",
-            reason: h.reason,
-          }));
-          setHolidays(mapped);
-        }
-      });
+    getActiveOwnerMessId(supabase).then((resolvedId) => {
+      setActiveMessId(resolvedId);
+      supabase
+        .from("holidays")
+        .select("id, date, reason, slot_id")
+        .eq("mess_id", resolvedId)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            const mapped: HolidayItem[] = (data as any[]).map((h) => ({
+              id: h.id,
+              date: h.date,
+              slot: h.slot_id ? "LUNCH" : "ALL",
+              reason: h.reason,
+            }));
+            setHolidays(mapped);
+          }
+        });
+    });
   }, []);
 
   const handleAddHoliday = async (e: React.FormEvent) => {
@@ -97,7 +102,7 @@ export default function OwnerHolidaysPage() {
 
     // Persist to Supabase and auto-skip meals
     await addMessHolidayAction({
-      messId: "a1111111-1111-1111-1111-111111111111",
+      messId: activeMessId,
       date: newDate,
       reason: newReason.trim(),
     });

@@ -43,6 +43,7 @@ import {
 } from "@/lib/domain/kitchen";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import {
   recordKitchenOverrideAction,
   recordWalkInMealAction,
@@ -169,26 +170,28 @@ function KitchenDashboardContent() {
       .subscribe();
 
     // Fetch live kitchen attendance records from Supabase
-    supabase
-      .from("meal_entries")
-      .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .limit(30)
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
-            id: entry.id,
-            name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
-            phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
-            portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
-            isSpecial: entry.price_paise_snapshot > 8000,
-            status: entry.status || "expected",
-            pricePaise: entry.price_paise_snapshot || 8000,
-            overrideNote: entry.override_note || undefined,
-          }));
-          setMeals(liveMeals);
-        }
-      });
+    getActiveOwnerMessId(supabase).then((activeMessId) => {
+      supabase
+        .from("meal_entries")
+        .select("id, status, price_paise_snapshot, override_note, memberships(customer_id, profiles(full_name, phone))")
+        .eq("mess_id", activeMessId)
+        .limit(30)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            const liveMeals: KitchenMealRecord[] = (data as any[]).map((entry, idx) => ({
+              id: entry.id,
+              name: entry.memberships?.profiles?.full_name || `Member ${idx + 1}`,
+              phone: entry.memberships?.profiles?.phone || "+91 98220 12345",
+              portion: entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF",
+              isSpecial: entry.price_paise_snapshot > 8000,
+              status: entry.status || "expected",
+              pricePaise: entry.price_paise_snapshot || 8000,
+              overrideNote: entry.override_note || undefined,
+            }));
+            setMeals(liveMeals);
+          }
+        });
+    });
 
     return () => {
       supabase.removeChannel(channel);

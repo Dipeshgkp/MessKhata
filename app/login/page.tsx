@@ -12,6 +12,7 @@ import {
   Send,
   UserCheck,
   CheckCircle2,
+  Lock,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -22,12 +23,14 @@ import { Alert } from "@/components/ui/Alert";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type AuthMethod = "otp" | "magic_link";
+type AuthMethod = "otp" | "password" | "magic_link";
 
 export default function LoginPage() {
   const router = useRouter();
   const [authMethod, setAuthMethod] = useState<AuthMethod>("otp");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isSignUp, setIsSignUp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"input" | "verify">("input");
@@ -36,6 +39,64 @@ export default function LoginPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   const supabase = createClient();
+
+  const handlePasswordAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage("");
+    setSuccessMessage("");
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setErrorMessage("Please enter a valid email address.");
+      return;
+    }
+    if (!password || password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (isSignUp) {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+        });
+
+        if (error) {
+          if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
+            setErrorMessage("Supabase email rate limit reached. If email confirmations are enabled, configure Custom SMTP in Supabase or sign in directly.");
+          } else {
+            setErrorMessage(error.message);
+          }
+          return;
+        }
+
+        if (data.session) {
+          router.push("/onboarding/profile");
+        } else {
+          setSuccessMessage("Account created successfully! You can now sign in.");
+          setIsSignUp(false);
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+
+        if (error) {
+          setErrorMessage(error.message || "Invalid email or password.");
+          return;
+        }
+
+        router.push("/onboarding/profile");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Authentication failed. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +121,11 @@ export default function LoginPage() {
         });
 
         if (error && !error.message.includes("fetch failed")) {
-          setErrorMessage(error.message);
+          if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
+            setErrorMessage("Supabase free email limit (2 emails/hr) reached. Use the Password tab above for instant login without email limits!");
+          } else {
+            setErrorMessage(error.message);
+          }
         } else {
           setSuccessMessage(
             `Magic Link sent to ${cleanEmail}! Click the link in your email to sign in.`
@@ -74,7 +139,7 @@ export default function LoginPage() {
 
         if (error && !error.message.includes("fetch failed")) {
           if (error.message.toLowerCase().includes("rate limit") || error.message.toLowerCase().includes("over_email_send_rate_limit")) {
-            setErrorMessage("Email rate limit reached. Please wait a few minutes before requesting another code, or try again later.");
+            setErrorMessage("Supabase free email limit (2 emails/hr) reached. Use the Password tab above for instant login without email limits!");
           } else {
             setErrorMessage(error.message);
           }
@@ -194,7 +259,7 @@ export default function LoginPage() {
 
             {/* Method Tabs */}
             {step === "input" && (
-              <div className="grid grid-cols-2 p-1 bg-[#F2F4F7] rounded-lg mb-5 border border-[#E4E7EC]">
+              <div className="grid grid-cols-3 p-1 bg-[#F2F4F7] rounded-lg mb-5 border border-[#E4E7EC]">
                 <button
                   type="button"
                   onClick={() => setAuthMethod("otp")}
@@ -206,7 +271,20 @@ export default function LoginPage() {
                   )}
                 >
                   <KeyRound className="w-3.5 h-3.5" />
-                  <span>Email 6-Digit OTP</span>
+                  <span>Email OTP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMethod("password")}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-md transition-all",
+                    authMethod === "password"
+                      ? "bg-white text-[#0F5132] shadow-xs"
+                      : "text-[#667085] hover:text-[#101828]"
+                  )}
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Password</span>
                 </button>
                 <button
                   type="button"
@@ -236,8 +314,59 @@ export default function LoginPage() {
               </Alert>
             )}
 
-            {/* STEP 1: Enter Email */}
-            {step === "input" ? (
+            {/* PASSWORD FLOW */}
+            {step === "input" && authMethod === "password" ? (
+              <form onSubmit={handlePasswordAuth} className="space-y-4">
+                <Input
+                  label="Email Address"
+                  type="email"
+                  placeholder="e.g. rahul@college.edu or owner@mess.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  leftIcon={<Mail className="w-4 h-4" />}
+                  required
+                  autoFocus
+                />
+
+                <Input
+                  label="Password"
+                  type="password"
+                  placeholder="Enter your password (min 6 chars)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  leftIcon={<Lock className="w-4 h-4" />}
+                  required
+                />
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full"
+                  isLoading={isSubmitting}
+                  rightIcon={<ArrowRight className="w-4 h-4" />}
+                >
+                  {isSignUp ? "Create Account & Sign In" : "Sign In with Password"}
+                </Button>
+
+                <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignUp(!isSignUp);
+                      setErrorMessage("");
+                      setSuccessMessage("");
+                    }}
+                    className="text-xs text-[#0F5132] font-semibold hover:underline"
+                  >
+                    {isSignUp
+                      ? "Already have an account? Sign In with Password"
+                      : "Need a new account? Create one with Password (Zero Email limits)"}
+                  </button>
+                </div>
+              </form>
+            ) : step === "input" ? (
+              /* OTP / MAGIC LINK FLOW */
               <form onSubmit={handleSendCode} className="space-y-4">
                 <Input
                   label="Email Address"

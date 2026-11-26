@@ -30,6 +30,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Select } from "@/components/ui/Select";
 import { formatPaise } from "@/lib/domain/currency";
 import { approveMembershipAction } from "@/app/actions/ownerActions";
+import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { cn } from "@/lib/utils";
 
 type MemberTab = "pending" | "active" | "paused" | "former";
@@ -126,32 +127,34 @@ export default function OwnerMembersPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .from("memberships")
-      .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles(full_name, phone)")
-      .eq("mess_id", "a1111111-1111-1111-1111-111111111111")
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const liveMembers: MemberRecord[] = (data as any[]).map((m) => ({
-            id: m.id,
-            name: m.profiles?.full_name || "Student Member",
-            phone: m.profiles?.phone || "+91 98765 43210",
-            status: m.status === "approved" ? "active" : m.status || "pending",
-            planName: m.plans?.name || "Pay As You Eat (Per Meal)",
-            planId: m.plan_id || "ppm",
-            defaultLunchPortion: m.default_portions?.lunch || "FULL",
-            defaultDinnerPortion: m.default_portions?.dinner || "FULL",
-            note: m.join_note || undefined,
-            balancePaise: 0,
-            joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            }),
-          }));
-          setMembers(liveMembers);
-        }
-      });
+    getActiveOwnerMessId(supabase).then((activeMessId) => {
+      supabase
+        .from("memberships")
+        .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles(full_name, phone)")
+        .eq("mess_id", activeMessId)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            const liveMembers: MemberRecord[] = (data as any[]).map((m) => ({
+              id: m.id,
+              name: m.profiles?.full_name || "Student Member",
+              phone: m.profiles?.phone || "+91 98765 43210",
+              status: m.status === "approved" ? "active" : m.status || "pending",
+              planName: m.plans?.name || "Pay As You Eat (Per Meal)",
+              planId: m.plan_id || "ppm",
+              defaultLunchPortion: m.default_portions?.lunch || "FULL",
+              defaultDinnerPortion: m.default_portions?.dinner || "FULL",
+              note: m.join_note || undefined,
+              balancePaise: 0,
+              joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }),
+            }));
+            setMembers(liveMembers);
+          }
+        });
+    });
   }, []);
 
   // Edit & Approve Drawer State
