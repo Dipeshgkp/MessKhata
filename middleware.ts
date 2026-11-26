@@ -102,9 +102,10 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/admin/:path*",
-    "/owner/:path*",
-    "/customer/:path*",
-    "/onboarding/:path*",
+    /*
+     * Match all request paths except for static files:
+     * - _next/static, _next/image, favicon.ico, and common image extensions
+     */
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

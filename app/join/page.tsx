@@ -34,6 +34,51 @@ function JoinFinderContent() {
     address: string;
   } | null>(null);
 
+  const [userSession, setUserSession] = useState<{
+    email: string;
+    displayName: string;
+    role: "owner" | "customer" | "founder" | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (user) {
+        const userEmail = (user.email || "").trim().toLowerCase();
+        const founderAllowlist = (process.env.NEXT_PUBLIC_FOUNDER_ADMIN_EMAILS || "founder@messkhata.in,admin@messkhata.in,dpyadav4200@gmail.com")
+          .split(",")
+          .map((e) => e.trim().toLowerCase());
+        const isFounder = founderAllowlist.includes(userEmail);
+
+        let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
+
+        if (!isFounder) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("active_role, full_name")
+            .eq("id", user.id)
+            .maybeSingle();
+
+          if ((profile as any)?.active_role === "owner") {
+            role = "owner";
+          }
+        }
+
+        const name =
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "User";
+
+        setUserSession({
+          email: user.email || "",
+          displayName: name,
+          role,
+        });
+      }
+    });
+  }, []);
+
   const handleLookup = async (codeToSearch?: string) => {
     const code = (codeToSearch || messCode).trim().toUpperCase();
     if (!code || code.length < 4) {
@@ -89,12 +134,32 @@ function JoinFinderContent() {
               <MessKhataLogo size="md" withBadge />
             </div>
           </Link>
-          <Link
-            href="/login?role=student"
-            className="text-xs font-semibold text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
-          >
-            <span className="hidden min-[380px]:inline">Already joined? </span>Sign In &rarr;
-          </Link>
+          {userSession ? (
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <span className="hidden sm:inline-flex text-xs font-medium text-[#475467] bg-[#F2F4F7] px-2 py-1 rounded-md border border-[#E4E7EC] max-w-[130px] truncate">
+                {userSession.displayName}
+              </span>
+              <Link
+                href={
+                  userSession.role === "founder"
+                    ? "/admin"
+                    : userSession.role === "owner"
+                    ? "/owner/kitchen"
+                    : "/customer/today"
+                }
+                className="inline-flex items-center gap-1 text-xs font-bold text-white bg-[#0F5132] hover:bg-[#0B3D26] px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none min-h-[36px]"
+              >
+                Go to Dashboard &rarr;
+              </Link>
+            </div>
+          ) : (
+            <Link
+              href="/login?role=student"
+              className="text-xs font-semibold text-[#0F5132] hover:underline whitespace-nowrap shrink-0"
+            >
+              <span className="hidden min-[380px]:inline">Already joined? </span>Sign In &rarr;
+            </Link>
+          )}
         </div>
       </header>
 

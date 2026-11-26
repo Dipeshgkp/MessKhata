@@ -15,8 +15,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/login?error=google_auth_failed`);
   }
 
-  // Buffer cookies set during exchange to apply on final redirect
-  const cookiesToSetLater: Array<{ name: string; value: string; options: any }> = [];
+  // Store cookies set during auth exchange to apply directly on the final redirect
+  const cookieStore = new Map<string, { value: string; options: any }>();
 
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dummy-messkhata.supabase.co";
@@ -29,7 +29,10 @@ export async function GET(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        cookiesToSet.forEach((c) => cookiesToSetLater.push(c));
+        cookiesToSet.forEach(({ name, value, options }) => {
+          request.cookies.set(name, value);
+          cookieStore.set(name, { value, options });
+        });
       },
     },
   });
@@ -114,10 +117,10 @@ export async function GET(request: NextRequest) {
     redirectPath = "/customer/today";
   }
 
-  const finalResponse = NextResponse.redirect(`${origin}${redirectPath}`);
+  const finalResponse = NextResponse.redirect(new URL(redirectPath, origin));
 
-  // Apply all session cookies to the redirect response
-  cookiesToSetLater.forEach(({ name, value, options }) => {
+  // Apply all session cookies directly to the redirect response
+  cookieStore.forEach(({ value, options }, name) => {
     finalResponse.cookies.set(name, value, options);
   });
 

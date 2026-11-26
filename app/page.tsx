@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,6 +45,59 @@ export default function LandingPage() {
   const [isOwnerRegisterOpen, setIsOwnerRegisterOpen] = useState(false);
   const [loginPhone, setLoginPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+
+  // Authenticated user session for dynamic header
+  const [userSession, setUserSession] = useState<{
+    email: string;
+    displayName: string;
+    role: "owner" | "customer" | "founder";
+  } | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (user) {
+        const userEmail = (user.email || "").trim().toLowerCase();
+        const founderAllowlist = (process.env.NEXT_PUBLIC_FOUNDER_ADMIN_EMAILS || "founder@messkhata.in,admin@messkhata.in,dpyadav4200@gmail.com")
+          .split(",")
+          .map((e) => e.trim().toLowerCase());
+        const isFounder = founderAllowlist.includes(userEmail);
+
+        let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
+
+        if (!isFounder) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("active_role")
+            .eq("id", user.id)
+            .maybeSingle();
+
+          if ((profile as any)?.active_role === "owner") {
+            role = "owner";
+          }
+        }
+
+        const name =
+          user.user_metadata?.full_name ||
+          user.user_metadata?.name ||
+          user.email?.split("@")[0] ||
+          "User";
+
+        setUserSession({
+          email: user.email || "",
+          displayName: name,
+          role,
+        });
+      }
+    });
+  }, []);
+
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setUserSession(null);
+    router.refresh();
+  };
 
   // Register Modal Form State
   const [regMessName, setRegMessName] = useState("");
@@ -137,22 +190,61 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {userSession ? (
+              <>
+                <Link
+                  href={
+                    userSession.role === "founder"
+                      ? "/admin"
+                      : userSession.role === "owner"
+                      ? "/owner/kitchen"
+                      : "/customer/today"
+                  }
+                  className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-2.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                >
+                  <span className="hidden sm:inline">
+                    {userSession.role === "founder"
+                      ? "Open Admin Panel →"
+                      : userSession.role === "owner"
+                      ? "Open Kitchen Dashboard →"
+                      : "Open My Khata →"}
+                  </span>
+                  <span className="sm:hidden">
+                    {userSession.role === "founder"
+                      ? "Admin →"
+                      : userSession.role === "owner"
+                      ? "Kitchen →"
+                      : "My Khata →"}
+                  </span>
+                </Link>
 
-            {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
-            <Link
-              href="/login"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5 sm:px-3.5 h-10 min-h-[44px] select-none"
-            >
-              Sign In
-            </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center justify-center font-semibold rounded-lg transition-colors text-xs text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] px-2 sm:px-3 h-10 min-h-[44px] select-none border border-transparent hover:border-[#FECDCA]"
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <>
+                {/* 1. Sign In (ghost / outline button linking to /login for Students & Owners) */}
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-semibold text-[#344054] hover:text-[#0F5132] px-2.5 sm:px-3.5 h-10 min-h-[44px] select-none"
+                >
+                  Sign In
+                </Link>
 
-            {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
-            <Link
-              href="/login?role=owner"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-3 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
-            >
-              Register Mess
-            </Link>
+                {/* 2. Register Mess (primary emerald button linking to /login?role=owner) */}
+                <Link
+                  href="/login?role=owner"
+                  className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs font-bold px-3 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                >
+                  Register Mess
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
