@@ -294,7 +294,8 @@ function CustomerTodayContent() {
 
             const startTime = slot.start_time ? slot.start_time.substring(0, 5) : "12:30";
             const endTime = slot.end_time ? slot.end_time.substring(0, 5) : "14:30";
-            const cutoff = computeSlotCutoffTime24h(slot);
+            const isPreviousDay = slot.cutoff_type === "previous_day_time";
+            const cutoff = slot.cutoff_time ? slot.cutoff_time.substring(0, 5) : computeSlotCutoffTime24h(slot);
 
             const entryStatus = matchingEntry?.status || "expected";
             const entryPortion = matchingEntry?.portion_types?.is_custom
@@ -309,6 +310,8 @@ function CustomerTodayContent() {
               slotName,
               timing: `${formatTime12h(startTime)} – ${formatTime12h(endTime)}`,
               cutoffTime24h: cutoff,
+              isPreviousDay,
+              cutoffType: slot.cutoff_type || "hours_before",
               status: entryStatus as "expected" | "skipped" | "eaten",
               portion: entryPortion as "HALF" | "FULL" | "CUSTOM",
               customPortionId: matchingEntry?.portion_types?.is_custom ? matchingEntry.portion_types.id : undefined,
@@ -349,7 +352,8 @@ function CustomerTodayContent() {
 
             const startTime = entry.meal_slots?.start_time ? entry.meal_slots.start_time.substring(0, 5) : "12:30";
             const endTime = entry.meal_slots?.end_time ? entry.meal_slots.end_time.substring(0, 5) : "14:30";
-            const cutoff = computeSlotCutoffTime24h(entry.meal_slots);
+            const isPreviousDay = entry.meal_slots?.cutoff_type === "previous_day_time";
+            const cutoff = entry.meal_slots?.cutoff_time ? entry.meal_slots.cutoff_time.substring(0, 5) : computeSlotCutoffTime24h(entry.meal_slots);
 
             return {
               id: entry.id,
@@ -357,6 +361,8 @@ function CustomerTodayContent() {
               slotName,
               timing: `${formatTime12h(startTime)} – ${formatTime12h(endTime)}`,
               cutoffTime24h: cutoff,
+              isPreviousDay,
+              cutoffType: entry.meal_slots?.cutoff_type || "hours_before",
               status: (entry.status || "expected") as "expected" | "skipped" | "eaten",
               portion: (entry.portion_types?.is_custom ? "CUSTOM" : (entry.portion_types?.name?.toLowerCase().includes("half") ? "HALF" : "FULL")) as "HALF" | "FULL" | "CUSTOM",
               customPortionId: entry.portion_types?.is_custom ? entry.portion_types.id : undefined,
@@ -418,6 +424,7 @@ function CustomerTodayContent() {
         membershipId: activeMembershipId,
         slotName: skipTargetMeal.slotName,
         slotId: (skipTargetMeal as any).slotId,
+        isPreviousDay: skipTargetMeal.isPreviousDay,
       });
 
       if (!res.success) {
@@ -461,6 +468,7 @@ function CustomerTodayContent() {
         membershipId: activeMembershipId,
         slotName: meal.slotName,
         slotId: (meal as any).slotId,
+        isPreviousDay: meal.isPreviousDay,
       });
 
       if (!res.success) {
@@ -738,7 +746,8 @@ function CustomerTodayContent() {
             const cutoff = getMealCutoffStatus(
               meal.cutoffTime24h,
               isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30"),
-              selectedDate
+              selectedDate,
+              meal.isPreviousDay
             );
             const isCutoffPassed = meal.status === "eaten" || cutoff.isPassed;
 
@@ -1034,7 +1043,7 @@ function CustomerTodayContent() {
           <div className="p-3.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#78350F] space-y-1">
             <p className="font-bold flex items-center gap-1.5 text-[#B45309]">
               <Clock className="w-4 h-4" />
-              <span>Cutoff: {formatTime12h(skipTargetMeal?.cutoffTime24h || "")} IST</span>
+              <span>Cutoff: {skipTargetMeal?.isPreviousDay ? "Previous Day • " : ""}{formatTime12h(skipTargetMeal?.cutoffTime24h || "")} IST</span>
             </p>
             <p>
               ₹0 will be debited for this meal. The kitchen headcount will be decremented immediately.

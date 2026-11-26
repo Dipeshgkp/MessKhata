@@ -37,7 +37,7 @@ import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { validateNoSlotOverlaps, validatePortionPrices, MealSlotInput } from "@/lib/domain/schedule";
 import { cn } from "@/lib/utils";
-import { createOrPublishMessAction, saveMessPortionsAction } from "@/app/actions/ownerActions";
+import { createOrPublishMessAction, saveMessPortionsAction, saveMessSlotsAction } from "@/app/actions/ownerActions";
 
 export interface SetupPortion {
   id?: string;
@@ -114,6 +114,17 @@ export default function OwnerSetupWizard() {
           messId: res.data.messId,
           portions: allPortions,
         });
+        await saveMessSlotsAction({
+          messId: res.data.messId,
+          slots: slots.map((s) => ({
+            name: s.name,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            cutoffType: s.cutoffType || "hours_before",
+            cutoffTime: s.cutoffTime || (s.name.toLowerCase().includes("dinner") ? "17:30" : "10:30"),
+            isActive: true,
+          })),
+        });
       }
     } catch (err) {
       console.warn("Mess publish notice:", err);
@@ -142,6 +153,7 @@ export default function OwnerSetupWizard() {
       endTime: "14:30",
       openWeekdays: [1, 2, 3, 4, 5, 6, 0],
       cutoffType: "hours_before",
+      cutoffTime: "10:30",
       cutoffHours: 2,
     },
     {
@@ -231,7 +243,8 @@ export default function OwnerSetupWizard() {
         startTime: "08:00",
         endTime: "10:00",
         openWeekdays: [1, 2, 3, 4, 5, 6],
-        cutoffType: "hours_before",
+        cutoffType: "previous_day_time",
+        cutoffTime: "22:00",
         cutoffHours: 1,
       },
     ]);
@@ -1229,38 +1242,98 @@ export default function OwnerSetupWizard() {
                 </div>
 
                 <div className="space-y-4">
-                  {/* Lunch Cutoff Rule */}
-                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
-                    <label className="text-xs font-bold text-[#101828] block">
-                      Lunch Slot Skip Cutoff Rule (Serving: {formatTime12h(slots.find((s) => s.name.toLowerCase() === "lunch")?.startTime || "12:30")})
-                    </label>
-                    <Select
-                      value={lunchCutoffOption}
-                      onChange={(e) => setLunchCutoffOption(e.target.value as any)}
-                      options={[
-                        { value: "2_hours", label: "2 Hours before slot starts (10:30 AM IST)" },
-                        { value: "previous_day", label: "Previous day at 9:00 PM IST" },
-                      ]}
-                    />
-                    <p className="text-[11px] text-[#667085]">
-                      After cutoff, student app disables skip toggle and kitchen plate count is locked.
-                    </p>
-                  </div>
+                  {/* Dynamic Slot Cutoff Rules */}
+                  {slots.map((slot, index) => {
+                    const defaultCutoff = slot.name.toLowerCase().includes("dinner") ? "17:30" : "10:30";
+                    const currentCutoff = slot.cutoffTime || defaultCutoff;
+                    const isPrevDay = slot.cutoffType === "previous_day_time";
 
-                  {/* Dinner Cutoff Rule */}
-                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
-                    <label className="text-xs font-bold text-[#101828] block">
-                      Dinner Slot Skip Cutoff Rule (Serving: {formatTime12h(slots.find((s) => s.name.toLowerCase() === "dinner")?.startTime || "19:30")})
-                    </label>
-                    <Select
-                      value={dinnerCutoffOption}
-                      onChange={(e) => setDinnerCutoffOption(e.target.value as any)}
-                      options={[
-                        { value: "2_hours", label: "2 Hours before slot starts (5:30 PM IST)" },
-                        { value: "previous_day", label: "Previous day at 9:00 PM IST" },
-                      ]}
-                    />
-                  </div>
+                    return (
+                      <div
+                        key={slot.id || index}
+                        className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[#F2F4F7] pb-2">
+                          <div>
+                            <span className="font-bold text-sm text-[#101828]">
+                              {slot.name} Skip Cutoff Rule
+                            </span>
+                            <p className="text-xs text-[#667085]">
+                              Serving: {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
+                            </p>
+                          </div>
+                          <Badge variant="neutral" size="sm">
+                            {isPrevDay ? "Previous Day Cutoff" : "Same Day Cutoff"}
+                          </Badge>
+                        </div>
+
+                        {/* Day Selector Pill Buttons */}
+                        <div>
+                          <label className="text-xs font-bold text-[#344054] block mb-1.5">
+                            Cutoff Day
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newSlots = [...slots];
+                                newSlots[index].cutoffType = "hours_before";
+                                setSlots(newSlots);
+                              }}
+                              className={cn(
+                                "py-2 px-3 rounded-lg text-xs font-bold border transition-all text-center",
+                                !isPrevDay
+                                  ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                                  : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                              )}
+                            >
+                              Same Day
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newSlots = [...slots];
+                                newSlots[index].cutoffType = "previous_day_time";
+                                setSlots(newSlots);
+                              }}
+                              className={cn(
+                                "py-2 px-3 rounded-lg text-xs font-bold border transition-all text-center",
+                                isPrevDay
+                                  ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                                  : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                              )}
+                            >
+                              Previous Day
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Manual 12-Hour Time Picker */}
+                        <TimePicker12h
+                          label="Cutoff Deadline Time"
+                          value={currentCutoff}
+                          onChange={(newTime24) => {
+                            const newSlots = [...slots];
+                            newSlots[index].cutoffTime = newTime24;
+                            setSlots(newSlots);
+                          }}
+                        />
+
+                        {/* Live Confirmation Helper */}
+                        <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#DCFCE7] text-xs text-[#166534] flex items-start gap-2">
+                          <Clock className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-semibold">
+                              Students must skip before {formatTime12h(currentCutoff)} IST {isPrevDay ? "on the previous day" : "on the same day"}.
+                            </span>
+                            <p className="text-[11px] text-[#475467] mt-0.5">
+                              After cutoff, student app disables skip toggle and kitchen plate count is locked.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
 
                   {/* Walk-in Mode Toggle */}
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white flex items-start justify-between gap-3">
@@ -1379,9 +1452,12 @@ export default function OwnerSetupWizard() {
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
                       Cutoff &amp; UPI
                     </span>
-                    <p>Lunch Cutoff: 2 hrs before (10:30 AM)</p>
-                    <p>Dinner Cutoff: 2 hrs before (05:30 PM)</p>
-                    <p className="font-mono text-[#0F5132]">UPI: {upiId}</p>
+                    {slots.map((s) => (
+                      <p key={s.id || s.name} className="font-numeric">
+                        {s.name} Cutoff: {formatTime12h(s.cutoffTime || (s.name.toLowerCase().includes("dinner") ? "17:30" : "10:30"))} IST ({s.cutoffType === "previous_day_time" ? "Previous Day" : "Same Day"})
+                      </p>
+                    ))}
+                    <p className="font-mono text-[#0F5132]">UPI: {upiId || "Not set"}</p>
                   </div>
                 </div>
 

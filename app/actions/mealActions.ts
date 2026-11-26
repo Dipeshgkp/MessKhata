@@ -24,6 +24,7 @@ const ToggleSkipSchema = z.object({
   membershipId: z.string().optional(),
   slotId: z.string().optional(),
   slotName: z.string().optional(),
+  isPreviousDay: z.boolean().optional(),
 });
 
 /**
@@ -38,6 +39,7 @@ export async function toggleMealSkipAction(params: {
   membershipId?: string;
   slotId?: string;
   slotName?: string;
+  isPreviousDay?: boolean;
 }): Promise<MealActionResponse> {
   const parsed = ToggleSkipSchema.safeParse(params);
   if (!parsed.success) {
@@ -47,7 +49,7 @@ export async function toggleMealSkipAction(params: {
     };
   }
 
-  const { mealEntryId, currentStatus, cutoffTime24h, dateStr, membershipId, slotId, slotName } = parsed.data;
+  const { mealEntryId, currentStatus, cutoffTime24h, dateStr, membershipId, slotId, slotName, isPreviousDay } = parsed.data;
 
   // Race condition guard: ignore requests within 600ms for the same entry
   const nowMs = Date.now();
@@ -60,15 +62,36 @@ export async function toggleMealSkipAction(params: {
   }
   recentActionTimestamps.set(mealEntryId, nowMs);
 
+  // Check if slot has custom cutoff_type and cutoff_time in DB
+  let isPrevDay = Boolean(isPreviousDay);
+  let effectiveCutoffTime = cutoffTime24h;
+
+  if (slotId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slotId)) {
+    try {
+      const admin = createAdminClient();
+      const { data: slotRow } = await admin
+        .from("meal_slots")
+        .select("cutoff_time, cutoff_type")
+        .eq("id", slotId)
+        .maybeSingle();
+
+      if (slotRow) {
+        if (slotRow.cutoff_time) {
+          effectiveCutoffTime = slotRow.cutoff_time.substring(0, 5);
+        }
+        if (slotRow.cutoff_type === "previous_day_time") {
+          isPrevDay = true;
+        }
+      }
+    } catch {
+      // fallback to passed params
+    }
+  }
+
   // Enforce Asia/Kolkata cutoff rule
-  const cutoffStatus = getMealCutoffStatus(cutoffTime24h);
+  const cutoffStatus = getMealCutoffStatus(effectiveCutoffTime, undefined, dateStr, isPrevDay);
 
-  // If trying to skip and cutoff is passed for today's meal
-  const todayIST = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-  }).format(new Date());
-
-  if (dateStr === todayIST && cutoffStatus.isPassed) {
+  if (cutoffStatus.isPassed) {
     return {
       success: false,
       message: `Cutoff closed at ${cutoffStatus.formattedCutoffTime}. Changes cannot be made once kitchen preparation begins.`,

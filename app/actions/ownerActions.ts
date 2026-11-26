@@ -811,6 +811,69 @@ export async function saveMessPortionsAction(input: {
   }
 }
 
+export interface SlotConfigInput {
+  id?: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  cutoffType: "previous_day_time" | "hours_before";
+  cutoffTime: string;
+  isActive: boolean;
+}
+
+/**
+ * Save / sync custom meal slots & cutoff rules
+ */
+export async function saveMessSlotsAction(input: {
+  messId: string;
+  slots: SlotConfigInput[];
+}): Promise<ActionResponse<void>> {
+  try {
+    const admin = createAdminClient();
+    for (const s of input.slots) {
+      let targetSlotId = s.id;
+      if (!targetSlotId || targetSlotId.startsWith("slot-")) {
+        const { data: existing } = await admin
+          .from("meal_slots")
+          .select("id")
+          .eq("mess_id", input.messId)
+          .ilike("name", s.name)
+          .maybeSingle();
+        targetSlotId = existing?.id;
+      }
+
+      if (targetSlotId && !targetSlotId.startsWith("slot-")) {
+        await admin
+          .from("meal_slots")
+          .update({
+            start_time: s.startTime,
+            end_time: s.endTime,
+            cutoff_type: s.cutoffType,
+            cutoff_time: s.cutoffTime,
+            is_active: s.isActive,
+          })
+          .eq("id", targetSlotId);
+      } else {
+        await admin
+          .from("meal_slots")
+          .insert({
+            mess_id: input.messId,
+            name: s.name,
+            start_time: s.startTime,
+            end_time: s.endTime,
+            cutoff_type: s.cutoffType,
+            cutoff_time: s.cutoffTime,
+            is_active: s.isActive,
+          });
+      }
+    }
+    return { success: true, message: "Meal slots & cutoff rules saved successfully." };
+  } catch (err: any) {
+    console.warn("saveMessSlotsAction notice:", err);
+    return { success: false, message: err?.message || "Failed to update slots." };
+  }
+}
+
 /**
  * DPDP Act & Statutory Accounting Compliant Mess Deletion Request
  * Checks if the mess has active student members with unsettled balances.

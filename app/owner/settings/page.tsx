@@ -38,9 +38,22 @@ import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
-import { updateMessSettingsAction, saveMessPortionsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
+import { formatTime12h } from "@/lib/utils/timeFormat";
+import { TimePicker12h } from "@/components/ui/TimePicker12h";
+import { cn } from "@/lib/utils";
+import { updateMessSettingsAction, saveMessPortionsAction, saveMessSlotsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
 
 import { Upload, Image as ImageIcon } from "lucide-react";
+
+interface SettingsSlot {
+  id?: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  cutoffType: "previous_day_time" | "hours_before";
+  cutoffTime: string;
+  isActive: boolean;
+}
 
 interface SettingsPortion {
   id?: string;
@@ -78,6 +91,28 @@ export default function OwnerSettingsPage() {
 
   const [lunchPortions, setLunchPortions] = useState<SettingsPortion[]>([]);
   const [dinnerPortions, setDinnerPortions] = useState<SettingsPortion[]>([]);
+
+  // Meal Slots & Cutoff State
+  const [slots, setSlots] = useState<SettingsSlot[]>([
+    {
+      name: "Lunch",
+      startTime: "12:30",
+      endTime: "14:30",
+      cutoffType: "hours_before",
+      cutoffTime: "10:30",
+      isActive: true,
+    },
+    {
+      name: "Dinner",
+      startTime: "19:30",
+      endTime: "21:30",
+      cutoffType: "hours_before",
+      cutoffTime: "17:30",
+      isActive: true,
+    },
+  ]);
+  const [isSavingSlots, setIsSavingSlots] = useState(false);
+  const [slotsSaveAlert, setSlotsSaveAlert] = useState(false);
 
   const router = useRouter();
   useEffect(() => {
@@ -137,8 +172,55 @@ export default function OwnerSettingsPage() {
             if (loadedDinner.length > 0) setDinnerPortions(loadedDinner);
           }
         });
+
+      // Load meal slots & cutoffs
+      supabase
+        .from("meal_slots")
+        .select("id, name, start_time, end_time, cutoff_type, cutoff_time, is_active")
+        .eq("mess_id", resolvedId)
+        .order("start_time", { ascending: true })
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setSlots(
+              (data as any[]).map((s) => ({
+                id: s.id,
+                name: s.name,
+                startTime: (s.start_time || "12:30").substring(0, 5),
+                endTime: (s.end_time || "14:30").substring(0, 5),
+                cutoffType: s.cutoff_type === "previous_day_time" ? "previous_day_time" : "hours_before",
+                cutoffTime: (s.cutoff_time || (s.name.toLowerCase().includes("dinner") ? "17:30" : "10:30")).substring(0, 5),
+                isActive: s.is_active ?? true,
+              }))
+            );
+          }
+        });
     });
   }, []);
+
+  const handleSaveSlots = async () => {
+    if (!activeMessId) return;
+    setIsSavingSlots(true);
+    try {
+      const res = await saveMessSlotsAction({
+        messId: activeMessId,
+        slots: slots.map((s) => ({
+          id: s.id,
+          name: s.name,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          cutoffType: s.cutoffType,
+          cutoffTime: s.cutoffTime,
+          isActive: s.isActive,
+        })),
+      });
+      if (res.success) {
+        setSlotsSaveAlert(true);
+        setTimeout(() => setSlotsSaveAlert(false), 3000);
+      }
+    } finally {
+      setIsSavingSlots(false);
+    }
+  };
 
   const joinUrl = typeof window !== "undefined" && joinCode
     ? `${window.location.origin}/join?code=${joinCode}`
@@ -541,7 +623,7 @@ export default function OwnerSettingsPage() {
 
         {/* 2. Meal Slots & Cutoffs */}
         <Card elevated className="p-5 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F2F4F7] pb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309]">
                 <Clock className="w-4 h-4" />
@@ -551,52 +633,126 @@ export default function OwnerSettingsPage() {
                   Meal Slots &amp; Cutoff Rules
                 </h2>
                 <p className="text-xs text-[#667085]">
-                  Times when students can eat and deadline for skipping
+                  Times when students can eat and manual deadline for skipping
                 </p>
               </div>
             </div>
-            <Link
-              href="/owner/setup"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#0F5132] hover:bg-[#F2F4F7] h-11 min-h-[44px] px-3.5 select-none"
-            >
-              Edit in Wizard
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/owner/setup"
+                className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#475467] hover:bg-[#F2F4F7] h-10 px-3 select-none"
+              >
+                Setup Wizard
+              </Link>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleSaveSlots}
+                disabled={isSavingSlots}
+                isLoading={isSavingSlots}
+                className="text-xs min-h-[40px] px-4 select-none"
+              >
+                Save Cutoff Rules
+              </Button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            {/* Lunch */}
-            <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-[#101828]">Lunch Slot</span>
-                <Badge variant="emerald" size="sm">
-                  Active
-                </Badge>
-              </div>
-              <p className="font-numeric text-[#475467]">
-                Serving: <span className="font-bold text-[#101828]">12:30 PM – 2:30 PM</span>
-              </p>
-              <p className="font-numeric text-[#B45309] font-semibold">
-                Skip Cutoff: 10:30 AM IST (2 hrs before)
-              </p>
-              <p className="text-[#667085]">Days: Monday – Sunday (All 7 Days)</p>
-            </div>
+          {slotsSaveAlert && (
+            <Alert variant="success">
+              Meal slot cutoff rules saved successfully to Supabase.
+            </Alert>
+          )}
 
-            {/* Dinner */}
-            <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm text-[#101828]">Dinner Slot</span>
-                <Badge variant="emerald" size="sm">
-                  Active
-                </Badge>
-              </div>
-              <p className="font-numeric text-[#475467]">
-                Serving: <span className="font-bold text-[#101828]">7:30 PM – 9:30 PM</span>
-              </p>
-              <p className="font-numeric text-[#B45309] font-semibold">
-                Skip Cutoff: 5:30 PM IST (2 hrs before)
-              </p>
-              <p className="text-[#667085]">Days: Monday – Sunday (All 7 Days)</p>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {slots.map((slot, index) => {
+              const defaultCutoff = slot.name.toLowerCase().includes("dinner") ? "17:30" : "10:30";
+              const currentCutoff = slot.cutoffTime || defaultCutoff;
+              const isPrevDay = slot.cutoffType === "previous_day_time";
+
+              return (
+                <div
+                  key={slot.id || index}
+                  className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3"
+                >
+                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+                    <div>
+                      <span className="font-bold text-sm text-[#101828]">{slot.name} Slot</span>
+                      <p className="text-xs text-[#475467] mt-0.5">
+                        Serving: <span className="font-bold text-[#101828]">{formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}</span>
+                      </p>
+                    </div>
+                    <Badge variant={slot.isActive ? "emerald" : "neutral"} size="sm">
+                      {slot.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+
+                  {/* Day Selector Pill Buttons */}
+                  <div>
+                    <label className="text-xs font-bold text-[#344054] block mb-1.5">
+                      Cutoff Day
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newSlots = [...slots];
+                          newSlots[index].cutoffType = "hours_before";
+                          setSlots(newSlots);
+                        }}
+                        className={cn(
+                          "py-2 px-3 rounded-lg text-xs font-bold border transition-all text-center",
+                          !isPrevDay
+                            ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                            : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                        )}
+                      >
+                        Same Day
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newSlots = [...slots];
+                          newSlots[index].cutoffType = "previous_day_time";
+                          setSlots(newSlots);
+                        }}
+                        className={cn(
+                          "py-2 px-3 rounded-lg text-xs font-bold border transition-all text-center",
+                          isPrevDay
+                            ? "bg-[#0F5132] text-white border-[#0F5132] shadow-sm"
+                            : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                        )}
+                      >
+                        Previous Day
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Manual 12-Hour Time Picker */}
+                  <TimePicker12h
+                    label="Cutoff Deadline Time"
+                    value={currentCutoff}
+                    onChange={(newTime24) => {
+                      const newSlots = [...slots];
+                      newSlots[index].cutoffTime = newTime24;
+                      setSlots(newSlots);
+                    }}
+                  />
+
+                  {/* Live Confirmation Helper */}
+                  <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#DCFCE7] text-xs text-[#166534] flex items-start gap-2">
+                    <Clock className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-semibold">
+                        Students must skip before {formatTime12h(currentCutoff)} IST {isPrevDay ? "on the previous day" : "on the same day"}.
+                      </span>
+                      <p className="text-[11px] text-[#475467] mt-0.5">
+                        After cutoff, student app disables skip toggle and kitchen plate count is locked.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </Card>
 

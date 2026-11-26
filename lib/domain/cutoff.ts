@@ -14,14 +14,16 @@ export interface CutoffStatus {
 /**
  * Parses "HH:mm" in 24-hr IST and evaluates remaining time against current IST.
  * If targetDateStr ("YYYY-MM-DD") is provided:
- * - Future dates are always editable (isPassed = false, canSkip = true)
- * - Past dates are always locked (isPassed = true, canSkip = false)
- * - Today matches against the 24-hr cutoff time
+ * - When isPreviousDay is true, cutoff occurs on the day before targetDateStr
+ * - Future cutoff dates are editable (isPassed = false, canSkip = true)
+ * - Past cutoff dates are locked (isPassed = true, canSkip = false)
+ * - Today's cutoff matches against the 24-hr cutoff time
  */
 export function getMealCutoffStatus(
   cutoffTime24h: string, // e.g. "19:30"
   referenceDateIST?: Date,
-  targetDateStr?: string // e.g. "2026-11-27"
+  targetDateStr?: string, // e.g. "2026-11-27"
+  isPreviousDay: boolean = false
 ): CutoffStatus {
   // Use Asia/Kolkata reference time (safe fallback for Next.js prerender)
   const now =
@@ -37,14 +39,24 @@ export function getMealCutoffStatus(
     day: "2-digit",
   }).format(now);
 
-  const [cutoffH, cutoffM] = cutoffTime24h.split(":").map(Number);
-  const period = cutoffH >= 12 ? "PM" : "AM";
-  const displayHour = cutoffH % 12 || 12;
-  const displayMinutes = cutoffM.toString().padStart(2, "0");
-  const formattedCutoffTime = `${displayHour}:${displayMinutes} ${period} IST`;
+  const [cutoffH, cutoffM] = (cutoffTime24h || "10:30").split(":").map(Number);
+  const period = (cutoffH || 0) >= 12 ? "PM" : "AM";
+  const displayHour = (cutoffH || 0) % 12 || 12;
+  const displayMinutes = (cutoffM || 0).toString().padStart(2, "0");
+  const timeFormatted = `${displayHour}:${displayMinutes} ${period} IST`;
 
-  // If targetDateStr is strictly in the future (e.g. tomorrow or subsequent days)
-  if (targetDateStr && targetDateStr > todayIST) {
+  // Compute the effective date in IST when this cutoff elapses
+  let effectiveCutoffDateStr = targetDateStr || todayIST;
+  if (isPreviousDay && targetDateStr) {
+    const [y, m, d] = targetDateStr.split("-").map(Number);
+    const prevDate = new Date(Date.UTC(y, m - 1, d - 1));
+    effectiveCutoffDateStr = prevDate.toISOString().split("T")[0];
+  }
+
+  const formattedCutoffTime = isPreviousDay ? `Previous Day • ${timeFormatted}` : timeFormatted;
+
+  // If effectiveCutoffDateStr is strictly in the future compared to todayIST
+  if (effectiveCutoffDateStr > todayIST) {
     return {
       isPassed: false,
       timeRemainingMinutes: 1440,
@@ -54,8 +66,8 @@ export function getMealCutoffStatus(
     };
   }
 
-  // If targetDateStr is strictly in the past (e.g. yesterday)
-  if (targetDateStr && targetDateStr < todayIST) {
+  // If effectiveCutoffDateStr is strictly in the past compared to todayIST
+  if (effectiveCutoffDateStr < todayIST) {
     return {
       isPassed: true,
       timeRemainingMinutes: 0,
@@ -65,7 +77,7 @@ export function getMealCutoffStatus(
     };
   }
 
-  // Otherwise, targetDateStr === todayIST or not provided: evaluate hours & minutes against current IST
+  // Otherwise, effectiveCutoffDateStr === todayIST: evaluate hours & minutes against current IST
   const istFormatter = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     hour: "numeric",
@@ -83,7 +95,7 @@ export function getMealCutoffStatus(
     10
   );
   const currentTotalMinutes = currentHour * 60 + currentMinute;
-  const cutoffTotalMinutes = cutoffH * 60 + cutoffM;
+  const cutoffTotalMinutes = (cutoffH || 0) * 60 + (cutoffM || 0);
 
   const diffMinutes = cutoffTotalMinutes - currentTotalMinutes;
   const isPassed = diffMinutes <= 0;
