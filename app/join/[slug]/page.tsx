@@ -67,8 +67,8 @@ function JoinMessContent() {
         .then(async ({ data: m }) => {
           const messData = m as any;
           if (messData) {
-            // Load real plans from public.plans
-            const [plansRes, slotsRes] = await Promise.all([
+            // Load real plans, active slots, and portion rates from Supabase
+            const [plansRes, slotsRes, portionsRes] = await Promise.all([
               supabase
                 .from("plans")
                 .select("id, type, name, price_paise")
@@ -78,11 +78,17 @@ function JoinMessContent() {
                 .from("meal_slots")
                 .select("id, name, start_time, end_time")
                 .eq("mess_id", messData.id)
-                .eq("is_active", true),
+                .eq("is_active", true)
+                .order("start_time", { ascending: true }),
+              supabase
+                .from("portion_types")
+                .select("id, slot_id, name, price_paise, is_default, is_custom")
+                .eq("mess_id", messData.id),
             ]);
 
             const dbPlans = plansRes.data;
             const dbSlots = slotsRes.data;
+            const dbPortions: any[] = (portionsRes.data as any[]) || [];
 
             const plans = dbPlans && dbPlans.length > 0 ? dbPlans.map((p: any) => ({
               id: p.id,
@@ -103,13 +109,18 @@ function JoinMessContent() {
             ];
 
             const slots = dbSlots && dbSlots.length > 0
-              ? dbSlots.map((s: any) => ({
-                  id: s.id,
-                  name: s.name,
-                  timing: formatTimeRange12h(s.start_time, s.end_time) || "12:30 PM – 2:30 PM",
-                  halfPricePaise: 6000,
-                  fullPricePaise: 8000,
-                }))
+              ? dbSlots.map((s: any) => {
+                  const slotPortions = dbPortions.filter((p: any) => p.slot_id === s.id);
+                  const halfPortion = slotPortions.find((p: any) => !p.is_custom && p.name.toLowerCase().includes("half"));
+                  const fullPortion = slotPortions.find((p: any) => !p.is_custom && p.name.toLowerCase().includes("full"));
+                  return {
+                    id: s.id,
+                    name: s.name,
+                    timing: formatTimeRange12h(s.start_time, s.end_time) || "12:30 PM – 2:30 PM",
+                    halfPricePaise: halfPortion ? halfPortion.price_paise : 6000,
+                    fullPricePaise: fullPortion ? fullPortion.price_paise : 8000,
+                  };
+                })
               : [
                   {
                     id: "slot-lunch",

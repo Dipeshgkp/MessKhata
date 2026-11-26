@@ -200,8 +200,63 @@ export default function OwnerSettingsPage() {
     });
   }, []);
 
+  const COMMON_SLOT_NAMES = ["Breakfast / Morning", "Lunch", "Evening Snacks", "Dinner"];
+
+  const handleAddSlot = () => {
+    const isMorningPresent = slots.some((s) => s.name.toLowerCase().includes("morning") || s.name.toLowerCase().includes("breakfast"));
+    const newName = isMorningPresent ? "Evening Snacks" : "Breakfast / Morning";
+    const newStart = isMorningPresent ? "16:30" : "07:30";
+    const newEnd = isMorningPresent ? "18:00" : "09:30";
+    const newCutoff = isMorningPresent ? "15:00" : "22:00";
+    const newCutoffType = isMorningPresent ? ("hours_before" as const) : ("previous_day_time" as const);
+
+    setSlots((prev) => [
+      ...prev,
+      {
+        name: newName,
+        startTime: newStart,
+        endTime: newEnd,
+        cutoffType: newCutoffType,
+        cutoffTime: newCutoff,
+        isActive: true,
+      },
+    ]);
+  };
+
+  const handleToggleSlotActive = (index: number) => {
+    const activeCount = slots.filter((s) => s.isActive).length;
+    if (slots[index].isActive && activeCount <= 1) {
+      alert("At least one meal slot must remain active.");
+      return;
+    }
+    const newSlots = [...slots];
+    newSlots[index].isActive = !newSlots[index].isActive;
+    setSlots(newSlots);
+  };
+
+  const handleRemoveSlot = (index: number) => {
+    const activeCount = slots.filter((s) => s.isActive).length;
+    if (slots[index].isActive && activeCount <= 1) {
+      alert("At least one meal slot must remain active.");
+      return;
+    }
+    // If it's a newly added unsaved slot, remove it. If persisted, safely set isActive = false
+    if (!slots[index].id) {
+      setSlots((prev) => prev.filter((_, i) => i !== index));
+    } else {
+      const newSlots = [...slots];
+      newSlots[index].isActive = false;
+      setSlots(newSlots);
+    }
+  };
+
   const handleSaveSlots = async () => {
     if (!activeMessId) return;
+    const activeCount = slots.filter((s) => s.isActive).length;
+    if (activeCount === 0) {
+      alert("At least one meal slot must remain active.");
+      return;
+    }
     setIsSavingSlots(true);
     try {
       const res = await saveMessSlotsAction({
@@ -686,6 +741,15 @@ export default function OwnerSettingsPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline-emerald"
+                size="sm"
+                onClick={handleAddSlot}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+                className="text-xs min-h-[40px] px-3 select-none"
+              >
+                Add Meal Slot
+              </Button>
               <Link
                 href="/owner/setup"
                 className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#475467] hover:bg-[#F2F4F7] h-10 px-3 select-none"
@@ -700,7 +764,7 @@ export default function OwnerSettingsPage() {
                 isLoading={isSavingSlots}
                 className="text-xs min-h-[40px] px-4 select-none"
               >
-                Save Cutoff Rules
+                Save Slot Rules
               </Button>
             </div>
           </div>
@@ -720,23 +784,122 @@ export default function OwnerSettingsPage() {
               return (
                 <div
                   key={slot.id || index}
-                  className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3"
+                  className={cn(
+                    "p-4 rounded-xl border bg-white space-y-3.5 transition-all",
+                    slot.isActive ? "border-[#E4E7EC]" : "border-[#EAECF0] bg-[#F9FAFB]/70 opacity-80"
+                  )}
                 >
-                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
-                    <div>
-                      <span className="font-bold text-sm text-[#101828]">{slot.name} Slot</span>
-                      <p className="text-xs text-[#475467] mt-0.5">
-                        Serving: <span className="font-bold text-[#101828]">{formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}</span>
-                      </p>
+                  <div className="flex items-start justify-between border-b border-[#F2F4F7] pb-2.5 gap-2">
+                    <div className="flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-md bg-[#0F5132] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {index + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={slot.name}
+                          onChange={(e) => {
+                            const newSlots = [...slots];
+                            newSlots[index].name = e.target.value;
+                            setSlots(newSlots);
+                          }}
+                          className="font-bold text-sm text-[#101828] border-b border-transparent hover:border-[#D0D5DD] focus:border-[#0F5132] focus:outline-none px-1"
+                          placeholder="Slot Name"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1 pl-7">
+                        {COMMON_SLOT_NAMES.map((commonName) => (
+                          <button
+                            key={commonName}
+                            type="button"
+                            onClick={() => {
+                              const newSlots = [...slots];
+                              newSlots[index].name = commonName;
+                              if (commonName.toLowerCase().includes("morning") || commonName.toLowerCase().includes("breakfast")) {
+                                newSlots[index].startTime = "07:30";
+                                newSlots[index].endTime = "09:30";
+                                newSlots[index].cutoffTime = "22:00";
+                                newSlots[index].cutoffType = "previous_day_time";
+                              } else if (commonName.toLowerCase().includes("dinner")) {
+                                newSlots[index].startTime = "19:30";
+                                newSlots[index].endTime = "21:30";
+                                newSlots[index].cutoffTime = "17:30";
+                                newSlots[index].cutoffType = "hours_before";
+                              } else if (commonName.toLowerCase().includes("snack")) {
+                                newSlots[index].startTime = "16:30";
+                                newSlots[index].endTime = "18:00";
+                                newSlots[index].cutoffTime = "15:00";
+                                newSlots[index].cutoffType = "hours_before";
+                              } else {
+                                newSlots[index].startTime = "12:30";
+                                newSlots[index].endTime = "14:30";
+                                newSlots[index].cutoffTime = "10:30";
+                                newSlots[index].cutoffType = "hours_before";
+                              }
+                              setSlots(newSlots);
+                            }}
+                            className={cn(
+                              "px-1.5 py-0.5 rounded text-[10px] font-semibold border transition-colors",
+                              slot.name === commonName
+                                ? "bg-[#ECFDF3] text-[#0F5132] border-[#A7F3D0]"
+                                : "bg-white text-[#667085] border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                            )}
+                          >
+                            {commonName}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <Badge variant={slot.isActive ? "emerald" : "neutral"} size="sm">
-                      {slot.isActive ? "Active" : "Inactive"}
-                    </Badge>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSlotActive(index)}
+                        className={cn(
+                          "px-2 py-1 rounded-md text-[11px] font-bold border transition-colors",
+                          slot.isActive
+                            ? "bg-[#ECFDF3] text-[#0F5132] border-[#A7F3D0]"
+                            : "bg-[#F2F4F7] text-[#667085] border-[#D0D5DD]"
+                        )}
+                      >
+                        {slot.isActive ? "Active" : "Inactive"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSlot(index)}
+                        className="p-1 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-md transition-colors"
+                        title="Deactivate or Remove Slot"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Serving Timings (12-hour AM/PM format) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <TimePicker12h
+                      label="Serving Start Time"
+                      value={slot.startTime}
+                      onChange={(newTime24) => {
+                        const newSlots = [...slots];
+                        newSlots[index].startTime = newTime24;
+                        setSlots(newSlots);
+                      }}
+                    />
+                    <TimePicker12h
+                      label="Serving End Time"
+                      value={slot.endTime}
+                      onChange={(newTime24) => {
+                        const newSlots = [...slots];
+                        newSlots[index].endTime = newTime24;
+                        setSlots(newSlots);
+                      }}
+                    />
                   </div>
 
                   {/* Day Selector Pill Buttons */}
                   <div>
-                    <label className="text-xs font-bold text-[#344054] block mb-1.5">
+                    <label className="text-xs font-bold text-[#344054] block mb-1">
                       Cutoff Day
                     </label>
                     <div className="grid grid-cols-2 gap-2">

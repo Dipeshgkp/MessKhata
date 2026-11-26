@@ -97,22 +97,16 @@ export default function OwnerSetupWizard() {
       });
       if (res.data?.messId) {
         localStorage.setItem("messkhata_active_owner_mess_id", res.data.messId);
-        const allPortions = [
-          ...lunchPortions.map((p) => ({
-            slotName: "Lunch" as const,
+        const allPortions = slots.flatMap((slot) => {
+          const portions = getPortionsForSlot(slot);
+          return portions.map((p) => ({
+            slotName: slot.name,
             name: p.name,
             pricePaise: rupeesToPaise(p.priceRupees),
             isDefault: p.isDefault,
             isCustom: p.isCustom,
-          })),
-          ...dinnerPortions.map((p) => ({
-            slotName: "Dinner" as const,
-            name: p.name,
-            pricePaise: rupeesToPaise(p.priceRupees),
-            isDefault: p.isDefault,
-            isCustom: p.isCustom,
-          })),
-        ];
+          }));
+        });
         await saveMessPortionsAction({
           messId: res.data.messId,
           portions: allPortions,
@@ -147,6 +141,106 @@ export default function OwnerSetupWizard() {
   const [areaLandmark, setAreaLandmark] = useState("");
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
+  // Quick Preset Configurations for Step 2
+  const SLOT_PRESETS = [
+    {
+      id: "preset-lunch",
+      label: "Lunch Only",
+      slots: [
+        {
+          id: "slot-lunch",
+          name: "Lunch",
+          startTime: "12:30",
+          endTime: "14:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "10:30",
+          cutoffHours: 2,
+        },
+      ],
+    },
+    {
+      id: "preset-dinner",
+      label: "Dinner Only",
+      slots: [
+        {
+          id: "slot-dinner",
+          name: "Dinner",
+          startTime: "19:30",
+          endTime: "21:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "17:30",
+          cutoffHours: 2,
+        },
+      ],
+    },
+    {
+      id: "preset-lunch-dinner",
+      label: "Lunch & Dinner",
+      slots: [
+        {
+          id: "slot-lunch",
+          name: "Lunch",
+          startTime: "12:30",
+          endTime: "14:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "10:30",
+          cutoffHours: 2,
+        },
+        {
+          id: "slot-dinner",
+          name: "Dinner",
+          startTime: "19:30",
+          endTime: "21:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "17:30",
+          cutoffHours: 2,
+        },
+      ],
+    },
+    {
+      id: "preset-morning-lunch-dinner",
+      label: "Morning, Lunch & Dinner",
+      slots: [
+        {
+          id: "slot-morning",
+          name: "Breakfast / Morning",
+          startTime: "07:30",
+          endTime: "09:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "previous_day_time" as const,
+          cutoffTime: "22:00",
+          cutoffHours: 1,
+        },
+        {
+          id: "slot-lunch",
+          name: "Lunch",
+          startTime: "12:30",
+          endTime: "14:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "10:30",
+          cutoffHours: 2,
+        },
+        {
+          id: "slot-dinner",
+          name: "Dinner",
+          startTime: "19:30",
+          endTime: "21:30",
+          openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+          cutoffType: "hours_before" as const,
+          cutoffTime: "17:30",
+          cutoffHours: 2,
+        },
+      ],
+    },
+  ];
+
+  const COMMON_SLOT_NAMES = ["Breakfast / Morning", "Lunch", "Evening Snacks", "Dinner"];
+
   // STEP 2: Schedule (Slots)
   const [slots, setSlots] = useState<MealSlotInput[]>([
     {
@@ -172,15 +266,35 @@ export default function OwnerSetupWizard() {
   ]);
 
   // STEP 3: Portions & Prices (per slot)
-  const [lunchPortions, setLunchPortions] = useState<SetupPortion[]>([
-    { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
-    { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
-  ]);
+  const [slotPortionsMap, setSlotPortionsMap] = useState<Record<string, SetupPortion[]>>({
+    "slot-lunch": [
+      { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
+      { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
+    ],
+    "slot-dinner": [
+      { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
+      { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
+    ],
+  });
 
-  const [dinnerPortions, setDinnerPortions] = useState<SetupPortion[]>([
-    { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
-    { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
-  ]);
+  const getPortionsForSlot = (slot: MealSlotInput): SetupPortion[] => {
+    const key = slot.id || slot.name;
+    if (key && slotPortionsMap[key]) return slotPortionsMap[key];
+    const lower = slot.name.toLowerCase();
+    if (lower.includes("dinner") && slotPortionsMap["slot-dinner"]) return slotPortionsMap["slot-dinner"];
+    if (lower.includes("lunch") && slotPortionsMap["slot-lunch"]) return slotPortionsMap["slot-lunch"];
+    return [
+      { name: "Half Diet", priceRupees: "60", pricePaise: 6000, isDefault: false, isCustom: false },
+      { name: "Full Diet", priceRupees: "80", pricePaise: 8000, isDefault: true, isCustom: false },
+    ];
+  };
+
+  const updatePortionsForSlot = (slotKey: string, updated: SetupPortion[]) => {
+    setSlotPortionsMap((prev) => ({
+      ...prev,
+      [slotKey]: updated,
+    }));
+  };
 
   // STEP 4: Plans
   const [enablePayPerMeal, setEnablePayPerMeal] = useState(true);
@@ -238,22 +352,29 @@ export default function OwnerSetupWizard() {
 
   // Add Custom Slot
   const handleAddSlot = () => {
+    const isMorningPresent = slots.some((s) => s.name.toLowerCase().includes("morning") || s.name.toLowerCase().includes("breakfast"));
+    const newName = isMorningPresent ? "Evening Snacks" : "Breakfast / Morning";
+    const newStart = isMorningPresent ? "16:30" : "07:30";
+    const newEnd = isMorningPresent ? "18:00" : "09:30";
+    const newCutoff = isMorningPresent ? "15:00" : "22:00";
+    const newCutoffType = isMorningPresent ? ("hours_before" as const) : ("previous_day_time" as const);
+
     setSlots((prev) => [
       ...prev,
       {
         id: `slot-${Date.now()}`,
-        name: "Morning Breakfast",
-        startTime: "08:00",
-        endTime: "10:00",
-        openWeekdays: [1, 2, 3, 4, 5, 6],
-        cutoffType: "previous_day_time",
-        cutoffTime: "22:00",
+        name: newName,
+        startTime: newStart,
+        endTime: newEnd,
+        openWeekdays: [1, 2, 3, 4, 5, 6, 0],
+        cutoffType: newCutoffType,
+        cutoffTime: newCutoff,
         cutoffHours: 1,
       },
     ]);
   };
 
-  // Remove Slot
+  // Remove Slot (safely prevented when only 1 active slot remains)
   const handleRemoveSlot = (index: number) => {
     if (slots.length <= 1) return;
     setSlots((prev) => prev.filter((_, i) => i !== index));
@@ -279,6 +400,10 @@ export default function OwnerSetupWizard() {
     }
 
     if (currentStep === 2) {
+      if (slots.length === 0) {
+        setValidationError("Please configure at least one active meal slot.");
+        return;
+      }
       const overlapCheck = validateNoSlotOverlaps(slots);
       if (!overlapCheck.isValid) {
         setValidationError(overlapCheck.conflictMessage || "Slot times overlap.");
@@ -287,15 +412,18 @@ export default function OwnerSetupWizard() {
     }
 
     if (currentStep === 3) {
-      const lunchPortionsPayload = lunchPortions.map((p) => ({
-        name: p.name,
-        pricePaise: rupeesToPaise(p.priceRupees),
-        isDefault: p.isDefault,
-      }));
-      const check = validatePortionPrices(lunchPortionsPayload);
-      if (!check.isValid) {
-        setValidationError(check.error || "Invalid portion prices.");
-        return;
+      for (const slot of slots) {
+        const portions = getPortionsForSlot(slot);
+        const portionsPayload = portions.map((p) => ({
+          name: p.name,
+          pricePaise: rupeesToPaise(p.priceRupees),
+          isDefault: p.isDefault,
+        }));
+        const check = validatePortionPrices(portionsPayload);
+        if (!check.isValid) {
+          setValidationError(`${slot.name}: ${check.error || "Invalid portion prices."}`);
+          return;
+        }
       }
     }
 
@@ -654,7 +782,7 @@ export default function OwnerSetupWizard() {
                       Meal Slots &amp; Weekday Schedule
                     </h2>
                     <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                      Configure serving timings and days open. No hardcoded slots.
+                      Configure serving timings and days open. Supports 1, 2, or 3+ custom meal slots.
                     </p>
                   </div>
                   <Button
@@ -667,6 +795,38 @@ export default function OwnerSetupWizard() {
                   </Button>
                 </div>
 
+                {/* Quick Schedule Presets */}
+                <div className="p-3.5 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] space-y-2">
+                  <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
+                    Quick Preset Configurations
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {SLOT_PRESETS.map((preset) => {
+                      const isActivePreset =
+                        slots.length === preset.slots.length &&
+                        slots.every((s, i) => s.name.toLowerCase() === preset.slots[i]?.name.toLowerCase());
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setSlots(preset.slots);
+                            setValidationError("");
+                          }}
+                          className={cn(
+                            "py-1.5 px-3 rounded-lg text-xs font-bold border transition-all text-center",
+                            isActivePreset
+                              ? "bg-[#0F5132] text-white border-[#0F5132] shadow-xs"
+                              : "bg-white text-[#344054] border-[#D0D5DD] hover:bg-[#F2F4F7]"
+                          )}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="space-y-4">
                   {slots.map((slot, index) => (
                     <div
@@ -674,26 +834,72 @@ export default function OwnerSetupWizard() {
                       className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5 shadow-xs"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-md bg-[#0F5132] text-white text-xs font-bold flex items-center justify-center">
-                            {index + 1}
-                          </span>
-                          <input
-                            type="text"
-                            value={slot.name}
-                            onChange={(e) => {
-                              const newSlots = [...slots];
-                              newSlots[index].name = e.target.value;
-                              setSlots(newSlots);
-                            }}
-                            className="font-bold text-sm sm:text-base text-[#101828] border-b border-transparent hover:border-[#D0D5DD] focus:border-[#0F5132] focus:outline-none px-1"
-                          />
+                        <div className="flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 rounded-md bg-[#0F5132] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {index + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={slot.name}
+                              onChange={(e) => {
+                                const newSlots = [...slots];
+                                newSlots[index].name = e.target.value;
+                                setSlots(newSlots);
+                              }}
+                              className="font-bold text-sm sm:text-base text-[#101828] border-b border-transparent hover:border-[#D0D5DD] focus:border-[#0F5132] focus:outline-none px-1"
+                            />
+                          </div>
+                          {/* Common Slot Name Chips */}
+                          <div className="flex flex-wrap gap-1.5 pl-8">
+                            {COMMON_SLOT_NAMES.map((commonName) => (
+                              <button
+                                key={commonName}
+                                type="button"
+                                onClick={() => {
+                                  const newSlots = [...slots];
+                                  newSlots[index].name = commonName;
+                                  if (commonName.toLowerCase().includes("morning") || commonName.toLowerCase().includes("breakfast")) {
+                                    newSlots[index].startTime = "07:30";
+                                    newSlots[index].endTime = "09:30";
+                                    newSlots[index].cutoffTime = "22:00";
+                                    newSlots[index].cutoffType = "previous_day_time";
+                                  } else if (commonName.toLowerCase().includes("dinner")) {
+                                    newSlots[index].startTime = "19:30";
+                                    newSlots[index].endTime = "21:30";
+                                    newSlots[index].cutoffTime = "17:30";
+                                    newSlots[index].cutoffType = "hours_before";
+                                  } else if (commonName.toLowerCase().includes("snack")) {
+                                    newSlots[index].startTime = "16:30";
+                                    newSlots[index].endTime = "18:00";
+                                    newSlots[index].cutoffTime = "15:00";
+                                    newSlots[index].cutoffType = "hours_before";
+                                  } else {
+                                    newSlots[index].startTime = "12:30";
+                                    newSlots[index].endTime = "14:30";
+                                    newSlots[index].cutoffTime = "10:30";
+                                    newSlots[index].cutoffType = "hours_before";
+                                  }
+                                  setSlots(newSlots);
+                                }}
+                                className={cn(
+                                  "px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors",
+                                  slot.name === commonName
+                                    ? "bg-[#ECFDF3] text-[#0F5132] border-[#A7F3D0]"
+                                    : "bg-white text-[#667085] border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                                )}
+                              >
+                                {commonName}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                         {slots.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveSlot(index)}
-                            className="p-1.5 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-md transition-colors"
+                            className="p-1.5 text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] rounded-md transition-colors shrink-0"
+                            title="Remove slot"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -767,330 +973,191 @@ export default function OwnerSetupWizard() {
                     Portion Types &amp; Pricing
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Define Half ₹60, Full ₹80, or custom meal options with exact ₹0.01 billing accuracy.
+                    Define Half ₹60, Full ₹80, or custom meal options for each configured slot.
                   </p>
                 </div>
 
-                {/* Lunch Portions */}
-                <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
-                    <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
-                      <span>Lunch Slot Portions</span>
-                      <Badge variant="neutral" size="sm">
-                        12:30 - 14:30
-                      </Badge>
-                    </h3>
-                  </div>
-
-                  {/* Primary Diets */}
-                  <div className="space-y-2.5">
-                    <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                      Primary Diet Portions
-                    </span>
-                    {lunchPortions.filter((p) => !p.isCustom).map((p, idx) => (
+                {/* Dynamically Render Portions for Each Slot */}
+                <div className="space-y-6">
+                  {slots.map((slot) => {
+                    const slotKey = slot.id || slot.name;
+                    const currentPortions = getPortionsForSlot(slot);
+                    return (
                       <div
-                        key={idx}
-                        className="flex items-center gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
+                        key={slotKey}
+                        className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-4"
                       >
-                        <div className="flex-1">
-                          <Input
-                            placeholder="Portion Name"
-                            value={p.name}
-                            onChange={(e) => {
-                              const updated = [...lunchPortions];
-                              const realIdx = lunchPortions.findIndex((item) => item === p);
-                              updated[realIdx].name = e.target.value;
-                              setLunchPortions(updated);
-                            }}
-                          />
+                        <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
+                          <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
+                            <span>{slot.name} Slot Portions</span>
+                            <Badge variant="neutral" size="sm">
+                              {formatTime12h(slot.startTime)} - {formatTime12h(slot.endTime)}
+                            </Badge>
+                          </h3>
                         </div>
-                        <div className="w-32">
-                          <Input
-                            placeholder="Price (₹)"
-                            value={p.priceRupees}
-                            onChange={(e) => {
-                              const updated = [...lunchPortions];
-                              const realIdx = lunchPortions.findIndex((item) => item === p);
-                              updated[realIdx].priceRupees = e.target.value;
-                              updated[realIdx].pricePaise = rupeesToPaise(e.target.value);
-                              setLunchPortions(updated);
-                            }}
-                            leftIcon={<span className="font-bold text-xs">₹</span>}
-                            isMono
-                          />
-                        </div>
-                        <label className="flex items-center gap-1.5 text-xs text-[#344054] cursor-pointer shrink-0">
-                          <input
-                            type="radio"
-                            name="default_lunch_portion"
-                            checked={p.isDefault}
-                            onChange={() => {
-                              const updated = lunchPortions.map((item) => ({
-                                ...item,
-                                isDefault: item === p,
-                              }));
-                              setLunchPortions(updated);
-                            }}
-                            className="text-[#0F5132] focus:ring-[#0F5132]"
-                          />
-                          <span className="font-medium">Default</span>
-                        </label>
-                      </div>
-                    ))}
-                  </div>
 
-                  {/* Custom Special Thalis */}
-                  <div className="space-y-2.5 pt-3 border-t border-[#F2F4F7]">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                          Custom Meal &amp; Special Thalis (Optional)
-                        </span>
-                        <p className="text-[11px] text-[#667085]">
-                          Hidden by default. Toggle ON per day in the Daily Menu Manager.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline-emerald"
-                        size="sm"
-                        onClick={() => {
-                          setLunchPortions([
-                            ...lunchPortions,
-                            {
-                              name: "Chicken Thali",
-                              priceRupees: "120",
-                              pricePaise: 12000,
-                              isDefault: false,
-                              isCustom: true,
-                              note: "Special thali with non-veg / paneer",
-                            },
-                          ]);
-                        }}
-                        className="text-xs shrink-0 self-start sm:self-auto"
-                      >
-                        Add Custom Option
-                      </Button>
-                    </div>
+                        {/* Primary Diets */}
+                        <div className="space-y-2.5">
+                          <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
+                            Primary Diet Portions
+                          </span>
+                          {currentPortions.filter((p) => !p.isCustom).map((p, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
+                            >
+                              <div className="flex-1">
+                                <Input
+                                  placeholder="Portion Name"
+                                  value={p.name}
+                                  onChange={(e) => {
+                                    const updated = currentPortions.map((item) =>
+                                      item === p ? { ...item, name: e.target.value } : item
+                                    );
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                />
+                              </div>
+                              <div className="w-32">
+                                <Input
+                                  placeholder="Price (₹)"
+                                  value={p.priceRupees}
+                                  onChange={(e) => {
+                                    const updated = currentPortions.map((item) =>
+                                      item === p
+                                        ? {
+                                            ...item,
+                                            priceRupees: e.target.value,
+                                            pricePaise: rupeesToPaise(e.target.value),
+                                          }
+                                        : item
+                                    );
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                  leftIcon={<span className="font-bold text-xs">₹</span>}
+                                  isMono
+                                />
+                              </div>
+                              <label className="flex items-center gap-1.5 text-xs text-[#344054] cursor-pointer shrink-0">
+                                <input
+                                  type="radio"
+                                  name={`default_portion_${slotKey}`}
+                                  checked={p.isDefault}
+                                  onChange={() => {
+                                    const updated = currentPortions.map((item) => ({
+                                      ...item,
+                                      isDefault: item === p,
+                                    }));
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                  className="text-[#0F5132] focus:ring-[#0F5132]"
+                                />
+                                <span className="font-medium">Default</span>
+                              </label>
+                            </div>
+                          ))}
+                        </div>
 
-                    {lunchPortions.filter((p) => p.isCustom).map((p, cIdx) => (
-                      <div
-                        key={cIdx}
-                        className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 p-3 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40"
-                      >
-                        <div className="flex-1 w-full">
-                          <Input
-                            placeholder="Option Name (e.g. Chicken Thali, Paneer Feast)"
-                            value={p.name}
-                            onChange={(e) => {
-                              const updated = [...lunchPortions];
-                              const realIdx = lunchPortions.findIndex((item) => item === p);
-                              updated[realIdx].name = e.target.value;
-                              setLunchPortions(updated);
-                            }}
-                          />
-                        </div>
-                        <div className="w-full sm:w-32">
-                          <Input
-                            placeholder="Price (₹)"
-                            value={p.priceRupees}
-                            onChange={(e) => {
-                              const updated = [...lunchPortions];
-                              const realIdx = lunchPortions.findIndex((item) => item === p);
-                              updated[realIdx].priceRupees = e.target.value;
-                              updated[realIdx].pricePaise = rupeesToPaise(e.target.value);
-                              setLunchPortions(updated);
-                            }}
-                            leftIcon={<span className="font-bold text-xs">₹</span>}
-                            isMono
-                          />
-                        </div>
-                        <div className="flex-1 w-full">
-                          <Input
-                            placeholder="Short note (e.g. extra curry & sweet)"
-                            value={p.note || ""}
-                            onChange={(e) => {
-                              const updated = [...lunchPortions];
-                              const realIdx = lunchPortions.findIndex((item) => item === p);
-                              updated[realIdx].note = e.target.value;
-                              setLunchPortions(updated);
-                            }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLunchPortions(lunchPortions.filter((item) => item !== p));
-                          }}
-                          className="p-2 text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors shrink-0 self-end sm:self-auto"
-                          title="Delete custom option"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                        {/* Custom Special Thalis */}
+                        <div className="space-y-2.5 pt-3 border-t border-[#F2F4F7]">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
+                                Custom Meal &amp; Special Thalis (Optional)
+                              </span>
+                              <p className="text-[11px] text-[#667085]">
+                                Hidden by default. Toggle ON per day in the Daily Menu Manager.
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline-emerald"
+                              size="sm"
+                              onClick={() => {
+                                const newCustom: SetupPortion = {
+                                  name: "Chicken Thali",
+                                  priceRupees: "120",
+                                  pricePaise: 12000,
+                                  isDefault: false,
+                                  isCustom: true,
+                                  note: "Special thali with non-veg / paneer",
+                                };
+                                updatePortionsForSlot(slotKey, [...currentPortions, newCustom]);
+                              }}
+                              className="text-xs shrink-0 self-start sm:self-auto"
+                            >
+                              Add Custom Option
+                            </Button>
+                          </div>
 
-                {/* Dinner Portions */}
-                <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
-                    <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
-                      <span>Dinner Slot Portions</span>
-                      <Badge variant="neutral" size="sm">
-                        19:30 - 21:30
-                      </Badge>
-                    </h3>
-                  </div>
-
-                  {/* Primary Diets */}
-                  <div className="space-y-2.5">
-                    <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                      Primary Diet Portions
-                    </span>
-                    {dinnerPortions.filter((p) => !p.isCustom).map((p, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center gap-3 p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB]"
-                      >
-                        <div className="flex-1">
-                          <Input
-                            placeholder="Portion Name"
-                            value={p.name}
-                            onChange={(e) => {
-                              const updated = [...dinnerPortions];
-                              const realIdx = dinnerPortions.findIndex((item) => item === p);
-                              updated[realIdx].name = e.target.value;
-                              setDinnerPortions(updated);
-                            }}
-                          />
+                          {currentPortions.filter((p) => p.isCustom).map((p, cIdx) => (
+                            <div
+                              key={cIdx}
+                              className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 p-3 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40"
+                            >
+                              <div className="flex-1 w-full">
+                                <Input
+                                  placeholder="Option Name (e.g. Chicken Thali, Paneer Feast)"
+                                  value={p.name}
+                                  onChange={(e) => {
+                                    const updated = currentPortions.map((item) =>
+                                      item === p ? { ...item, name: e.target.value } : item
+                                    );
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                />
+                              </div>
+                              <div className="w-full sm:w-32">
+                                <Input
+                                  placeholder="Price (₹)"
+                                  value={p.priceRupees}
+                                  onChange={(e) => {
+                                    const updated = currentPortions.map((item) =>
+                                      item === p
+                                        ? {
+                                            ...item,
+                                            priceRupees: e.target.value,
+                                            pricePaise: rupeesToPaise(e.target.value),
+                                          }
+                                        : item
+                                    );
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                  leftIcon={<span className="font-bold text-xs">₹</span>}
+                                  isMono
+                                />
+                              </div>
+                              <div className="flex-1 w-full">
+                                <Input
+                                  placeholder="Short note (e.g. extra curry & sweet)"
+                                  value={p.note || ""}
+                                  onChange={(e) => {
+                                    const updated = currentPortions.map((item) =>
+                                      item === p ? { ...item, note: e.target.value } : item
+                                    );
+                                    updatePortionsForSlot(slotKey, updated);
+                                  }}
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updatePortionsForSlot(
+                                    slotKey,
+                                    currentPortions.filter((item) => item !== p)
+                                  );
+                                }}
+                                className="p-2 text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors shrink-0 self-end sm:self-auto"
+                                title="Delete custom option"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                        <div className="w-32">
-                          <Input
-                            placeholder="Price (₹)"
-                            value={p.priceRupees}
-                            onChange={(e) => {
-                              const updated = [...dinnerPortions];
-                              const realIdx = dinnerPortions.findIndex((item) => item === p);
-                              updated[realIdx].priceRupees = e.target.value;
-                              updated[realIdx].pricePaise = rupeesToPaise(e.target.value);
-                              setDinnerPortions(updated);
-                            }}
-                            leftIcon={<span className="font-bold text-xs">₹</span>}
-                            isMono
-                          />
-                        </div>
-                        <label className="flex items-center gap-1.5 text-xs text-[#344054] cursor-pointer shrink-0">
-                          <input
-                            type="radio"
-                            name="default_dinner_portion"
-                            checked={p.isDefault}
-                            onChange={() => {
-                              const updated = dinnerPortions.map((item) => ({
-                                ...item,
-                                isDefault: item === p,
-                              }));
-                              setDinnerPortions(updated);
-                            }}
-                            className="text-[#0F5132] focus:ring-[#0F5132]"
-                          />
-                          <span className="font-medium">Default</span>
-                        </label>
                       </div>
-                    ))}
-                  </div>
-
-                  {/* Custom Special Thalis */}
-                  <div className="space-y-2.5 pt-3 border-t border-[#F2F4F7]">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                          Custom Meal &amp; Special Thalis (Optional)
-                        </span>
-                        <p className="text-[11px] text-[#667085]">
-                          Hidden by default. Toggle ON per day in the Daily Menu Manager.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline-emerald"
-                        size="sm"
-                        onClick={() => {
-                          setDinnerPortions([
-                            ...dinnerPortions,
-                            {
-                              name: "Chicken Thali",
-                              priceRupees: "120",
-                              pricePaise: 12000,
-                              isDefault: false,
-                              isCustom: true,
-                              note: "Special thali with non-veg / paneer",
-                            },
-                          ]);
-                        }}
-                        className="text-xs shrink-0 self-start sm:self-auto"
-                      >
-                        Add Custom Option
-                      </Button>
-                    </div>
-
-                    {dinnerPortions.filter((p) => p.isCustom).map((p, cIdx) => (
-                      <div
-                        key={cIdx}
-                        className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 p-3 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40"
-                      >
-                        <div className="flex-1 w-full">
-                          <Input
-                            placeholder="Option Name (e.g. Chicken Thali, Paneer Feast)"
-                            value={p.name}
-                            onChange={(e) => {
-                              const updated = [...dinnerPortions];
-                              const realIdx = dinnerPortions.findIndex((item) => item === p);
-                              updated[realIdx].name = e.target.value;
-                              setDinnerPortions(updated);
-                            }}
-                          />
-                        </div>
-                        <div className="w-full sm:w-32">
-                          <Input
-                            placeholder="Price (₹)"
-                            value={p.priceRupees}
-                            onChange={(e) => {
-                              const updated = [...dinnerPortions];
-                              const realIdx = dinnerPortions.findIndex((item) => item === p);
-                              updated[realIdx].priceRupees = e.target.value;
-                              updated[realIdx].pricePaise = rupeesToPaise(e.target.value);
-                              setDinnerPortions(updated);
-                            }}
-                            leftIcon={<span className="font-bold text-xs">₹</span>}
-                            isMono
-                          />
-                        </div>
-                        <div className="flex-1 w-full">
-                          <Input
-                            placeholder="Short note (e.g. extra curry & sweet)"
-                            value={p.note || ""}
-                            onChange={(e) => {
-                              const updated = [...dinnerPortions];
-                              const realIdx = dinnerPortions.findIndex((item) => item === p);
-                              updated[realIdx].note = e.target.value;
-                              setDinnerPortions(updated);
-                            }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDinnerPortions(dinnerPortions.filter((item) => item !== p));
-                          }}
-                          className="p-2 text-[#B42318] hover:bg-[#FEF3F2] rounded-lg transition-colors shrink-0 self-end sm:self-auto"
-                          title="Delete custom option"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </Card>
             )}
@@ -1426,18 +1493,25 @@ export default function OwnerSetupWizard() {
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
                       Slots &amp; Portions
                     </span>
-                    <p className="font-semibold text-[#101828]">
-                      Lunch: Half ₹{lunchPortions.find(p => !p.isCustom && p.name.includes("Half"))?.priceRupees || "60"} / Full ₹{lunchPortions.find(p => !p.isCustom && p.name.includes("Full"))?.priceRupees || "80"}
-                    </p>
-                    <p className="font-semibold text-[#101828]">
-                      Dinner: Half ₹{dinnerPortions.find(p => !p.isCustom && p.name.includes("Half"))?.priceRupees || "60"} / Full ₹{dinnerPortions.find(p => !p.isCustom && p.name.includes("Full"))?.priceRupees || "80"}
-                    </p>
-                    {(lunchPortions.some(p => p.isCustom) || dinnerPortions.some(p => p.isCustom)) && (
-                      <p className="text-[11px] text-[#0F5132] font-medium">
-                        Custom Specials: {[...lunchPortions, ...dinnerPortions].filter(p => p.isCustom).map(p => `${p.name} (₹${p.priceRupees})`).join(", ")}
-                      </p>
-                    )}
-                    <p className="text-[#667085]">Open 7 Days a week</p>
+                    {slots.map((s) => {
+                      const portions = getPortionsForSlot(s);
+                      const half = portions.find(p => !p.isCustom && p.name.toLowerCase().includes("half"))?.priceRupees || "60";
+                      const full = portions.find(p => !p.isCustom && p.name.toLowerCase().includes("full"))?.priceRupees || "80";
+                      const customs = portions.filter(p => p.isCustom);
+                      return (
+                        <div key={s.id || s.name} className="space-y-0.5">
+                          <p className="font-semibold text-[#101828]">
+                            {s.name}: Half ₹{half} / Full ₹{full} ({formatTime12h(s.startTime)} – {formatTime12h(s.endTime)})
+                          </p>
+                          {customs.length > 0 && (
+                            <p className="text-[11px] text-[#0F5132] font-medium">
+                              Custom Specials: {customs.map(c => `${c.name} (₹${c.priceRupees})`).join(", ")}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <p className="text-[#667085] pt-0.5">Open 7 Days a week</p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">

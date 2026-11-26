@@ -70,7 +70,8 @@ function KitchenDashboardContent() {
 
   // Date & Slot state
   const [selectedDate, setSelectedDate] = useState("Today");
-  const [selectedSlot, setSelectedSlot] = useState<"Morning" | "Lunch" | "Dinner">("Dinner");
+  const [selectedSlot, setSelectedSlot] = useState<string>("Lunch");
+  const [activeSlots, setActiveSlots] = useState<{ id: string; name: string; startTime: string; endTime: string }[]>([]);
   const [menuSummary, setMenuSummary] = useState<string>("");
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
@@ -83,6 +84,25 @@ function KitchenDashboardContent() {
       if (!ctx) return;
       setOwnerCtx(ctx);
       const activeMessId = ctx.activeMess.id;
+
+      // Fetch active meal slots for this mess to render tabs dynamically
+      const { data: dbSlots } = await supabase
+        .from("meal_slots")
+        .select("id, name, start_time, end_time")
+        .eq("mess_id", activeMessId)
+        .eq("is_active", true)
+        .order("start_time", { ascending: true });
+
+      if (dbSlots && dbSlots.length > 0) {
+        const loadedSlots = dbSlots.map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          startTime: (s.start_time || "12:30").substring(0, 5),
+          endTime: (s.end_time || "14:30").substring(0, 5),
+        }));
+        setActiveSlots(loadedSlots);
+        setSelectedSlot(loadedSlots[0].name);
+      }
 
       // Supabase Realtime channel subscription for meal_entries (unique per mount to avoid post-subscribe attach error)
       const channelName = `realtime-kitchen-${activeMessId}-${Date.now()}`;
@@ -434,27 +454,42 @@ function KitchenDashboardContent() {
             </div>
           </div>
 
-          {/* Slot Tabs (Morning | Lunch | Dinner) */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAECF0] rounded-lg mt-2 border border-[#D0D5DD]/70 text-xs font-bold">
-            {(["Morning", "Lunch", "Dinner"] as const).map((slot) => {
-              const isSelected = selectedSlot === slot;
-              return (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => setSelectedSlot(slot)}
-                  className={cn(
-                    "py-1.5 rounded-md transition-all text-center touch-target select-none",
-                    isSelected
-                      ? "bg-white text-[#0F5132] shadow-xs"
-                      : "text-[#475467] hover:text-[#101828]"
-                  )}
-                >
-                  {getSlotLabel(slot)}
-                </button>
-              );
-            })}
-          </div>
+          {/* Dynamic Slot Tabs (Morning | Lunch | Dinner or custom) */}
+          {(() => {
+            const displaySlots =
+              activeSlots.length > 0
+                ? activeSlots.map((s) => s.name)
+                : ["Morning", "Lunch", "Dinner"];
+            const colClass =
+              displaySlots.length === 1
+                ? "grid-cols-1"
+                : displaySlots.length === 2
+                ? "grid-cols-2"
+                : "grid-cols-3";
+
+            return (
+              <div className={cn("grid gap-1 p-1 bg-[#EAECF0] rounded-lg mt-2 border border-[#D0D5DD]/70 text-xs font-bold", colClass)}>
+                {displaySlots.map((slotName) => {
+                  const isSelected = selectedSlot.toLowerCase() === slotName.toLowerCase();
+                  return (
+                    <button
+                      key={slotName}
+                      type="button"
+                      onClick={() => setSelectedSlot(slotName)}
+                      className={cn(
+                        "py-1.5 rounded-md transition-all text-center touch-target select-none",
+                        isSelected
+                          ? "bg-white text-[#0F5132] shadow-xs"
+                          : "text-[#475467] hover:text-[#101828]"
+                      )}
+                    >
+                      {getSlotLabel(slotName)}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Cutoff Status Indicator */}

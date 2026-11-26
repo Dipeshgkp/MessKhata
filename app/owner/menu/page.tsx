@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
-import { formatTimeRange12h } from "@/lib/utils/timeFormat";
+import { formatTime12h, formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { saveDailyMenuAction } from "@/app/actions/ownerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -89,6 +89,7 @@ export default function OwnerMenuManagerPage() {
   const [successAlert, setSuccessAlert] = useState("");
 
   const [availableCustomPortions, setAvailableCustomPortions] = useState<CustomPortionOption[]>([]);
+  const [activeSlots, setActiveSlots] = useState<{ id: string; name: string; startTime: string; endTime: string; cutoffTime: string; cutoffType: string }[]>([]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -97,6 +98,28 @@ export default function OwnerMenuManagerPage() {
       setOwnerCtx(ctx);
       const activeMessId = ctx.activeMess.id;
       setActiveMessId(activeMessId);
+
+      // Fetch active meal slots for this mess to render menus dynamically
+      supabase
+        .from("meal_slots")
+        .select("id, name, start_time, end_time, cutoff_time, cutoff_type")
+        .eq("mess_id", activeMessId)
+        .eq("is_active", true)
+        .order("start_time", { ascending: true })
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            setActiveSlots(
+              (data as any[]).map((s) => ({
+                id: s.id,
+                name: s.name,
+                startTime: (s.start_time || "12:30").substring(0, 5),
+                endTime: (s.end_time || "14:30").substring(0, 5),
+                cutoffTime: (s.cutoff_time || (s.name.toLowerCase().includes("dinner") ? "17:30" : "10:30")).substring(0, 5),
+                cutoffType: s.cutoff_type || "hours_before",
+              }))
+            );
+          }
+        });
 
       // 1. Fetch live menus
       supabase
@@ -305,41 +328,48 @@ export default function OwnerMenuManagerPage() {
         return;
       }
 
+      const slotsPayload: any[] = [];
+      if (isMorningVisible) {
+        slotsPayload.push({
+          slotName: morningSlot?.name || "Morning",
+          items: morningItems.length > 0 ? morningItems : ["Poha", "Masala Chai"],
+          isSpecial: currentMorning.isSpecial,
+          specialLabel: currentMorning.specialLabel || undefined,
+          isPublished: true,
+          enabledCustomPortionIds: currentMorning.enabledCustomPortionIds || [],
+        });
+      }
+      if (isLunchVisible) {
+        slotsPayload.push({
+          slotName: lunchSlot?.name || "Lunch",
+          items: lunchItems.length > 0 ? lunchItems : ["Paneer Bhurji", "Dal Tadka", "3 Rotis", "Rice"],
+          isSpecial: currentLunch.isSpecial,
+          specialLabel: currentLunch.specialLabel || undefined,
+          isPublished: true,
+          enabledCustomPortionIds: currentLunch.enabledCustomPortionIds || [],
+        });
+      }
+      if (isDinnerVisible) {
+        slotsPayload.push({
+          slotName: dinnerSlot?.name || "Dinner",
+          items: dinnerItems.length > 0 ? dinnerItems : ["Chicken Curry", "Dal Makhani", "3 Rotis", "Rice"],
+          isSpecial: currentDinner.isSpecial,
+          specialLabel: currentDinner.specialLabel || undefined,
+          isPublished: true,
+          enabledCustomPortionIds: currentDinner.enabledCustomPortionIds || [],
+        });
+      }
+
       const res = await saveDailyMenuAction({
         messId: targetMessId,
         date: selectedDate,
-        slots: [
-          {
-            slotName: "Morning",
-            items: morningItems.length > 0 ? morningItems : ["Poha", "Masala Chai"],
-            isSpecial: currentMorning.isSpecial,
-            specialLabel: currentMorning.specialLabel || undefined,
-            isPublished: true,
-            enabledCustomPortionIds: currentMorning.enabledCustomPortionIds || [],
-          },
-          {
-            slotName: "Lunch",
-            items: lunchItems.length > 0 ? lunchItems : ["Paneer Bhurji", "Dal Tadka", "3 Rotis", "Rice"],
-            isSpecial: currentLunch.isSpecial,
-            specialLabel: currentLunch.specialLabel || undefined,
-            isPublished: true,
-            enabledCustomPortionIds: currentLunch.enabledCustomPortionIds || [],
-          },
-          {
-            slotName: "Dinner",
-            items: dinnerItems.length > 0 ? dinnerItems : ["Chicken Curry", "Dal Makhani", "3 Rotis", "Rice"],
-            isSpecial: currentDinner.isSpecial,
-            specialLabel: currentDinner.specialLabel || undefined,
-            isPublished: true,
-            enabledCustomPortionIds: currentDinner.enabledCustomPortionIds || [],
-          },
-        ],
+        slots: slotsPayload,
       });
 
       if (res.success) {
-        updateSlotMenu(selectedDate, "slot-morning", { isPublished: true });
-        updateSlotMenu(selectedDate, "slot-lunch", { isPublished: true });
-        updateSlotMenu(selectedDate, "slot-dinner", { isPublished: true });
+        if (isMorningVisible) updateSlotMenu(selectedDate, "slot-morning", { isPublished: true });
+        if (isLunchVisible) updateSlotMenu(selectedDate, "slot-lunch", { isPublished: true });
+        if (isDinnerVisible) updateSlotMenu(selectedDate, "slot-dinner", { isPublished: true });
         setSuccessAlert("Menu published! Live in student app and WhatsApp notification sent to diners.");
         setTimeout(() => setSuccessAlert(""), 4500);
       } else {
@@ -352,6 +382,17 @@ export default function OwnerMenuManagerPage() {
       setIsPublishing(false);
     }
   };
+
+  const hasActiveSlots = activeSlots.length > 0;
+  const morningSlot = activeSlots.find(
+    (s) => s.name.toLowerCase().includes("morning") || s.name.toLowerCase().includes("breakfast")
+  );
+  const lunchSlot = activeSlots.find((s) => s.name.toLowerCase().includes("lunch"));
+  const dinnerSlot = activeSlots.find((s) => s.name.toLowerCase().includes("dinner"));
+
+  const isMorningVisible = hasActiveSlots ? Boolean(morningSlot) : true;
+  const isLunchVisible = hasActiveSlots ? Boolean(lunchSlot) : true;
+  const isDinnerVisible = hasActiveSlots ? Boolean(dinnerSlot) : true;
 
   const currentMorning = getMenuForSlot(selectedDate, "slot-morning");
   const currentLunch = getMenuForSlot(selectedDate, "slot-lunch");
@@ -477,62 +518,65 @@ export default function OwnerMenuManagerPage() {
         {/* Slot Menu Cards */}
         <div className="grid grid-cols-1 gap-6">
           {/* MORNING BREAKFAST CARD */}
-          <Card elevated className="p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309]">
-                  <UtensilsCrossed className="w-4 h-4" />
+          {isMorningVisible && (
+            <Card elevated className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#B45309]">
+                    <UtensilsCrossed className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[#101828]">Morning Breakfast Menu</h3>
+                    <p className="text-xs text-[#667085] font-numeric">
+                      Serving: {formatTime12h(morningSlot?.startTime || "07:30")} – {formatTime12h(morningSlot?.endTime || "09:30")} • Cutoff: {formatTime12h(morningSlot?.cutoffTime || "06:00")} IST
+                    </p>
+                  </div>
                 </div>
+
+                <Badge
+                  variant={currentMorning.isPublished ? "emerald" : "neutral"}
+                  size="sm"
+                >
+                  {currentMorning.isPublished ? "Published" : "Draft"}
+                </Badge>
+              </div>
+
+              <div className="space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-[#101828]">Morning Breakfast Menu</h3>
-                  <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 7:30 AM – 9:30 AM • Cutoff: 6:00 AM IST
-                  </p>
+                  <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                    Breakfast Items (Comma-separated)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={currentMorning.itemsText}
+                    onChange={(e) =>
+                      updateSlotMenu(selectedDate, "slot-morning", {
+                        itemsText: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Poha, Sev, Masala Chai, Boiled Sprouts, Banana"
+                    className="w-full rounded-lg border border-[#D0D5DD] p-3 text-sm text-[#101828] focus:border-[#0F5132] focus:ring-2 focus:ring-[#ECFDF3] focus:outline-none"
+                  />
                 </div>
               </div>
-
-              <Badge
-                variant={currentMorning.isPublished ? "emerald" : "neutral"}
-                size="sm"
-              >
-                {currentMorning.isPublished ? "Published" : "Draft"}
-              </Badge>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-[#344054] block mb-1.5">
-                  Breakfast Items (Comma-separated)
-                </label>
-                <textarea
-                  rows={2}
-                  value={currentMorning.itemsText}
-                  onChange={(e) =>
-                    updateSlotMenu(selectedDate, "slot-morning", {
-                      itemsText: e.target.value,
-                    })
-                  }
-                  placeholder="e.g. Poha, Sev, Masala Chai, Boiled Sprouts, Banana"
-                  className="w-full rounded-lg border border-[#D0D5DD] p-3 text-sm text-[#101828] focus:border-[#0F5132] focus:ring-2 focus:ring-[#ECFDF3] focus:outline-none"
-                />
-              </div>
-            </div>
-          </Card>
+            </Card>
+          )}
 
           {/* LUNCH CARD */}
-          <Card elevated className="p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
-                  <UtensilsCrossed className="w-4 h-4" />
+          {isLunchVisible && (
+            <Card elevated className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132]">
+                    <UtensilsCrossed className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[#101828]">Lunch Menu</h3>
+                    <p className="text-xs text-[#667085] font-numeric">
+                      Serving: {formatTime12h(lunchSlot?.startTime || "12:30")} – {formatTime12h(lunchSlot?.endTime || "14:30")} • Cutoff: {formatTime12h(lunchSlot?.cutoffTime || "10:30")} IST
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#101828]">Lunch Menu</h3>
-                  <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 12:30 PM – 2:30 PM • Cutoff: 10:30 AM IST
-                  </p>
-                </div>
-              </div>
 
               <Badge
                 variant={currentLunch.isPublished ? "emerald" : "neutral"}
@@ -676,8 +720,10 @@ export default function OwnerMenuManagerPage() {
               )}
             </div>
           </Card>
+        )}
 
-          {/* DINNER CARD */}
+        {/* DINNER CARD */}
+        {isDinnerVisible && (
           <Card elevated className="p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
               <div className="flex items-center gap-2.5">
@@ -687,7 +733,7 @@ export default function OwnerMenuManagerPage() {
                 <div>
                   <h3 className="text-base font-bold text-[#101828]">Dinner Menu</h3>
                   <p className="text-xs text-[#667085] font-numeric">
-                    Serving: 7:30 PM – 9:30 PM • Cutoff: 5:30 PM IST
+                    Serving: {formatTime12h(dinnerSlot?.startTime || "19:30")} – {formatTime12h(dinnerSlot?.endTime || "21:30")} • Cutoff: {formatTime12h(dinnerSlot?.cutoffTime || "17:30")} IST
                   </p>
                 </div>
               </div>
@@ -834,7 +880,8 @@ export default function OwnerMenuManagerPage() {
               )}
             </div>
           </Card>
-        </div>
+        )}
+      </div>
       </div>
     </AppShell>
   );

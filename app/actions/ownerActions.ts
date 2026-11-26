@@ -767,7 +767,8 @@ export async function createOrPublishMessAction(input: {
 
 export interface PortionItemInput {
   id?: string;
-  slotName: "Lunch" | "Dinner" | "Morning";
+  slotName: string;
+  slotId?: string;
   name: string;
   pricePaise: number;
   isDefault: boolean;
@@ -783,13 +784,42 @@ export async function saveMessPortionsAction(input: {
 }): Promise<ActionResponse<void>> {
   try {
     const admin = createAdminClient();
-    const slotMap = await ensureDefaultMealSlotsAndPlans(admin, input.messId);
+    
+    // Fetch all existing slots for this mess
+    const { data: dbSlots } = await admin
+      .from("meal_slots")
+      .select("id, name, is_active")
+      .eq("mess_id", input.messId);
 
-    const lunchSlotId = slotMap.get("lunch") || Array.from(slotMap.values())[0];
-    const dinnerSlotId = slotMap.get("dinner") || Array.from(slotMap.values())[0];
+    const slotMap = new Map<string, string>();
+    if (dbSlots) {
+      dbSlots.forEach((s: any) => {
+        slotMap.set(s.name.toLowerCase().trim(), s.id);
+      });
+    }
+
+    const defaultSlotId = dbSlots?.find((s: any) => s.is_active)?.id || dbSlots?.[0]?.id;
 
     for (const p of input.portions) {
-      const slotId = p.slotName.toLowerCase() === "lunch" ? lunchSlotId : dinnerSlotId;
+      const slotNameClean = (p.slotName || "").toLowerCase().trim();
+      let slotId = p.slotId;
+      if (!slotId) {
+        slotId = slotMap.get(slotNameClean);
+      }
+      if (!slotId) {
+        // Match partial name if breakfast/morning or dinner/lunch
+        for (const [name, id] of slotMap.entries()) {
+          if (name.includes(slotNameClean) || slotNameClean.includes(name)) {
+            slotId = id;
+            break;
+          }
+        }
+      }
+      if (!slotId) {
+        slotId = defaultSlotId;
+      }
+      if (!slotId) continue;
+
       if (p.id && !p.id.startsWith("custom-")) {
         await (admin as any).from("portion_types").upsert({
           id: p.id,
@@ -831,6 +861,7 @@ export interface SlotConfigInput {
 
 /**
  * Save / sync custom meal slots & cutoff rules
+ * Safely deactivates removed slots (is_active = false) to prevent foreign key errors with historical meal entries.
  */
 export async function saveMessSlotsAction(input: {
   messId: string;
@@ -838,6 +869,8 @@ export async function saveMessSlotsAction(input: {
 }): Promise<ActionResponse<void>> {
   try {
     const admin = createAdminClient();
+    const savedActiveIds: string[] = [];
+
     for (const s of input.slots) {
       let targetSlotId = s.id;
       if (!targetSlotId || targetSlotId.startsWith("slot-")) {
@@ -854,6 +887,7 @@ export async function saveMessSlotsAction(input: {
         await admin
           .from("meal_slots")
           .update({
+            name: s.name,
             start_time: s.startTime,
             end_time: s.endTime,
             cutoff_type: s.cutoffType,
@@ -861,8 +895,11 @@ export async function saveMessSlotsAction(input: {
             is_active: s.isActive,
           })
           .eq("id", targetSlotId);
+        if (s.isActive) {
+          savedActiveIds.push(targetSlotId);
+        }
       } else {
-        await admin
+        const { data: inserted } = await admin
           .from("meal_slots")
           .insert({
             mess_id: input.messId,
@@ -872,9 +909,36 @@ export async function saveMessSlotsAction(input: {
             cutoff_type: s.cutoffType,
             cutoff_time: s.cutoffTime,
             is_active: s.isActive,
-          });
+          })
+          .select("id")
+          .single();
+        if (inserted?.id && s.isActive) {
+          savedActiveIds.push(inserted.id);
+        }
       }
     }
+
+    // Safely deactivate any other slots for this mess that are not in the active list
+    if (savedActiveIds.length > 0) {
+      const { data: allMessSlots } = await admin
+        .from("meal_slots")
+        .select("id")
+        .eq("mess_id", input.messId);
+
+      const slotsToDeactivate = (allMessSlots || [])
+        .map((sl: any) => sl.id)
+        .filter((id: string) => !savedActiveIds.includes(id));
+
+      if (slotsToDeactivate.length > 0) {
+        for (const deactId of slotsToDeactivate) {
+          await admin
+            .from("meal_slots")
+            .update({ is_active: false })
+            .eq("id", deactId);
+        }
+      }
+    }
+
     return { success: true, message: "Meal slots & cutoff rules saved successfully." };
   } catch (err: any) {
     console.warn("saveMessSlotsAction notice:", err);
