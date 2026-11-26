@@ -627,6 +627,17 @@ function JoinMessContent() {
               >
                 Submit Join Request
               </Button>
+
+              <p className="text-center text-[11px] text-[#667085] pt-1">
+                By continuing, you agree to our{" "}
+                <Link href="/terms" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">
+                  Privacy Policy
+                </Link>.
+              </p>
             </Card>
 
             <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">

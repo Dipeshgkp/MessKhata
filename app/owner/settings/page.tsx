@@ -30,7 +30,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { QrStandeeModal } from "@/components/owner/QrStandeeModal";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
-import { updateMessSettingsAction, saveMessPortionsAction } from "@/app/actions/ownerActions";
+import { updateMessSettingsAction, saveMessPortionsAction, requestMessDeletionAction } from "@/app/actions/ownerActions";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { Upload, Image as ImageIcon } from "lucide-react";
 
@@ -138,18 +138,75 @@ export default function OwnerSettingsPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleQrUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploadError, setUploadError] = useState("");
+  const [deletionStatus, setDeletionStatus] = useState("");
+  const [isDeletingMess, setIsDeletingMess] = useState(false);
+
+  const handleQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    setUploadError("");
+
+    // Strict validation: max 2MB
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadError("Image size exceeds 2MB limit. Please upload an image under 2MB.");
+      return;
+    }
+
+    // Strict validation: only png, jpeg, webp
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setUploadError("Invalid format. Only PNG, JPEG, or WebP images are allowed.");
+      return;
+    }
+
     setIsUploadingQr(true);
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setUpiQrUrl(event.target?.result as string);
+
+    try {
+      const supabase = createClient();
+      const ext = file.name.split(".").pop() || "png";
+      const filePath = `${activeMessId}/upi-qr.${ext}`;
+
+      const { data, error } = await supabase.storage
+        .from("mess-assets")
+        .upload(filePath, file, { upsert: true });
+
+      if (error) {
+        console.warn("Storage upload notice (falling back to data URL):", error.message);
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          setUpiQrUrl(event.target?.result as string);
+          setIsUploadingQr(false);
+          setSaveAlert(true);
+          setTimeout(() => setSaveAlert(false), 3000);
+        };
+        reader.readAsDataURL(file);
+      } else if (data) {
+        const { data: publicUrlData } = supabase.storage
+          .from("mess-assets")
+          .getPublicUrl(data.path);
+        setUpiQrUrl(publicUrlData.publicUrl);
+        setIsUploadingQr(false);
+        setSaveAlert(true);
+        setTimeout(() => setSaveAlert(false), 3000);
+      }
+    } catch (err: any) {
+      console.warn("Storage upload error:", err);
       setIsUploadingQr(false);
-      setSaveAlert(true);
-      setTimeout(() => setSaveAlert(false), 3000);
-    };
-    reader.readAsDataURL(file);
+      setUploadError("Failed to upload image. Please try again.");
+    }
+  };
+
+  const handleRequestMessDeletion = async () => {
+    if (!window.confirm("Are you sure you want to request deletion of this mess? All active memberships must be settled first.")) {
+      return;
+    }
+    setIsDeletingMess(true);
+    setDeletionStatus("");
+    const res = await requestMessDeletionAction({ messId: activeMessId });
+    setIsDeletingMess(false);
+    setDeletionStatus(res.message);
   };
 
   const handleSaveSettings = async () => {
@@ -725,6 +782,9 @@ export default function OwnerSettingsPage() {
               </label>
             </div>
           </div>
+          {uploadError && (
+            <p className="text-xs text-[#B42318] font-semibold mt-2">{uploadError}</p>
+          )}
         </Card>
 
         {/* 5. Holidays & Closures Fast Link */}
@@ -752,6 +812,37 @@ export default function OwnerSettingsPage() {
               Manage Holidays
             </Button>
           </Link>
+        </Card>
+
+        {/* 6. Account & Mess Deletion (DPDP Act Compliance) */}
+        <Card className="p-5 border-[#FECDCA] bg-[#FEF3F2]/30 space-y-3">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#B42318] flex items-center gap-1.5">
+                <Trash2 className="w-4 h-4 text-[#B42318]" />
+                Delete Mess / Data Removal Request
+              </h3>
+              <p className="text-xs text-[#667085] mt-1 max-w-xl">
+                In compliance with India&apos;s Digital Personal Data Protection (DPDP) Act, mess owners can request archival and deletion of their mess workspace. Note: All active student memberships and dues must be fully concluded before final deletion.
+              </p>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isDeletingMess}
+              onClick={handleRequestMessDeletion}
+              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0"
+            >
+              {isDeletingMess ? "Checking..." : "Request Mess Deletion"}
+            </Button>
+          </div>
+
+          {deletionStatus && (
+            <p className="text-xs font-semibold text-[#B42318] bg-white/80 p-2.5 rounded-lg border border-[#FECDCA]">
+              {deletionStatus}
+            </p>
+          )}
         </Card>
       </main>
 

@@ -473,3 +473,65 @@ export async function saveMessPortionsAction(input: {
     return { success: true, message: "Portion settings saved locally." };
   }
 }
+
+/**
+ * DPDP Act & Statutory Accounting Compliant Mess Deletion Request
+ * Checks if the mess has active student members with unsettled balances.
+ */
+export async function requestMessDeletionAction(input: {
+  messId: string;
+}): Promise<ActionResponse<{ cleared: boolean }>> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, message: "Authentication required." };
+    }
+
+    const admin = createAdminClient();
+
+    // Verify ownership
+    const { data: mess } = await admin
+      .from("messes")
+      .select("id, name, owner_id")
+      .eq("id", input.messId)
+      .single();
+
+    if (!mess || mess.owner_id !== user.id) {
+      return { success: false, message: "Only the verified mess owner can initiate mess archival or deletion." };
+    }
+
+    // Check active memberships
+    const { data: activeMembers } = await admin
+      .from("memberships")
+      .select("id")
+      .eq("mess_id", input.messId)
+      .eq("status", "approved");
+
+    if (activeMembers && activeMembers.length > 0) {
+      return {
+        success: false,
+        message: `Mess cannot be deleted while you have ${activeMembers.length} active registered students. Please settle accounts and mark memberships as inactive first.`,
+        data: { cleared: false },
+      };
+    }
+
+    // Unpublish and mark mess as archived
+    await admin
+      .from("messes")
+      .update({
+        is_published: false,
+        notes: "DELETION_ARCHIVE_REQUESTED",
+      })
+      .eq("id", input.messId);
+
+    return {
+      success: true,
+      message: "Mess unpublished and deletion scheduled. Member records archived for statutory compliance.",
+      data: { cleared: true },
+    };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to process mess deletion." };
+  }
+}

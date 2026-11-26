@@ -272,8 +272,11 @@ const SubmitJoinSchema = z.object({
   joinNote: z.string().optional(),
 });
 
+// In-memory rate limiting map for join requests (1 per 3 seconds per user/IP)
+const recentJoinTimestamps = new Map<string, number>();
+
 /**
- * Submit a join request to a mess in Supabase
+ * Submit a join request to a mess in Supabase with anti-spam rate limiting
  */
 export async function submitJoinRequestAction(input: {
   messId: string;
@@ -293,6 +296,17 @@ export async function submitJoinRequestAction(input: {
     const { data: { user } } = await supabase.auth.getUser();
 
     if (user) {
+      // Abuse protection: limit join requests to 1 every 3 seconds per user
+      const nowMs = Date.now();
+      const lastJoin = recentJoinTimestamps.get(user.id) || 0;
+      if (nowMs - lastJoin < 3000) {
+        return {
+          success: false,
+          message: "Please wait a few seconds before submitting another request.",
+        };
+      }
+      recentJoinTimestamps.set(user.id, nowMs);
+
       const admin = createAdminClient();
       const { data, error } = await admin
         .from("memberships")
@@ -328,4 +342,76 @@ export async function submitJoinRequestAction(input: {
     success: true,
     message: "Membership request submitted.",
   };
+}
+
+/**
+ * DPDP Act Compliant Student Account Deletion Request
+ * Enforces zero outstanding dues check before allowing account deletion.
+ */
+export async function requestAccountDeletionAction(): Promise<ActionResponse<{ cleared: boolean }>> {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return {
+        success: false,
+        message: "You must be signed in to request account deletion.",
+      };
+    }
+
+    const admin = createAdminClient();
+
+    // Check if user has active memberships with outstanding dues
+    const { data: memberships } = await admin
+      .from("memberships")
+      .select("id, mess_id, status, messes(name)")
+      .eq("customer_id", user.id)
+      .eq("status", "approved");
+
+    if (memberships && memberships.length > 0) {
+      for (const mem of (memberships as any[])) {
+        const { data: ledgers } = await admin
+          .from("ledger_entries")
+          .select("type, amount_paise")
+          .eq("membership_id", mem.id);
+
+        let duesPaise = 0;
+        if (ledgers) {
+          for (const l of ledgers) {
+            if (l.type === "charge") duesPaise += l.amount_paise;
+            else if (l.type === "payment" || l.type === "credit") duesPaise -= l.amount_paise;
+          }
+        }
+
+        if (duesPaise > 0) {
+          const messName = mem.messes?.name || "your registered mess";
+          return {
+            success: false,
+            message: `Account cannot be deleted while you have outstanding dues of ₹${(duesPaise / 100).toFixed(2)} with ${messName}. Please settle your balance directly with the mess owner first.`,
+            data: { cleared: false },
+          };
+        }
+      }
+    }
+
+    // In accordance with DPDP Act, mark deletion requested on user profile
+    await admin
+      .from("profiles")
+      .update({
+        notes: "DELETION_REQUESTED_BY_USER",
+      })
+      .eq("id", user.id);
+
+    return {
+      success: true,
+      message: "Data deletion request registered. In accordance with India's DPDP Act, your account and personal identifiers will be purged after the statutory audit retention window.",
+      data: { cleared: true },
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: err?.message || "Failed to process data deletion request.",
+    };
+  }
 }

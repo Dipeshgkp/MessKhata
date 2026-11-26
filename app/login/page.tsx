@@ -503,6 +503,17 @@ export default function LoginPage() {
             )}
           </Card>
 
+          <p className="text-center text-[11px] text-[#667085]">
+            By continuing, you agree to our{" "}
+            <Link href="/terms" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="font-semibold text-[#0F5132] underline hover:text-[#0B3D26]">
+              Privacy Policy
+            </Link>.
+          </p>
+
           <div className="text-center text-xs text-[#667085] flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
             <span>Bank-grade account isolation and secure encryption</span>

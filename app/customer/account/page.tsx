@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
-import { updateCustomerProfileAction } from "@/app/actions/customerActions";
+import { updateCustomerProfileAction, requestAccountDeletionAction } from "@/app/actions/customerActions";
 
 const JOINED_MESSES = [
   {
@@ -59,6 +59,20 @@ export default function CustomerAccountPage() {
   // Status Alerts
   const [saveMessage, setSaveMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletionMessage, setDeletionMessage] = useState("");
+
+  const handleRequestAccountDeletion = async () => {
+    if (!window.confirm("Are you sure you want to request data deletion? Under India's DPDP Act, all your personal data will be erased once outstanding dues are verified to be ₹0.")) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setDeletionMessage("");
+    const res = await requestAccountDeletionAction();
+    setIsDeleting(false);
+    setDeletionMessage(res.message);
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,7 +300,36 @@ export default function CustomerAccountPage() {
           </div>
         </Card>
 
-        {/* 5. Sign Out Button */}
+        {/* 5. Data Privacy & Account Deletion (DPDP Act Compliance) */}
+        <Card className="p-4 bg-white border-[#FECDCA] space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold text-[#B42318] block">
+                Data Privacy &amp; Account Deletion
+              </span>
+              <p className="text-[11px] text-[#667085] mt-0.5 leading-relaxed">
+                In compliance with India&apos;s Digital Personal Data Protection (DPDP) Act, you have the right to request erasure of your profile and data. Any outstanding dues must be settled with the mess owner before deletion.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isDeleting}
+              onClick={handleRequestAccountDeletion}
+              className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0"
+            >
+              {isDeleting ? "Checking..." : "Request Deletion"}
+            </Button>
+          </div>
+
+          {deletionMessage && (
+            <p className="text-xs font-semibold text-[#B42318] bg-[#FEF3F2] p-2.5 rounded-lg border border-[#FECDCA]">
+              {deletionMessage}
+            </p>
+          )}
+        </Card>
+
+        {/* 6. Sign Out Button */}
         <div className="pt-2 pb-6">
           <Button
             variant="ghost"
