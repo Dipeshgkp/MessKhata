@@ -88,10 +88,21 @@ export async function submitSupportTicketAction(
     }
 
     // 2. Forward Instant Email via Resend if configured
-    const resendApiKey = process.env.RESEND_API_KEY;
-    const forwardEmail = process.env.SUPPORT_FORWARD_EMAIL;
+    const resendApiKey = process.env.RESEND_API_KEY?.trim();
 
-    if (resendApiKey && forwardEmail) {
+    // Recipient logic: prioritize SUPPORT_FORWARD_EMAIL, fallback to first email in FOUNDER_ADMIN_EMAILS
+    const supportForwardEmail = process.env.SUPPORT_FORWARD_EMAIL?.trim();
+    const firstFounderEmail = (process.env.FOUNDER_ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim())
+      .filter(Boolean)[0];
+
+    const recipientEmail = supportForwardEmail || firstFounderEmail;
+    const fromAddress =
+      process.env.RESEND_FROM_EMAIL?.trim() ||
+      "MessKhata Support <support@messkhata.in>";
+
+    if (resendApiKey && recipientEmail) {
       try {
         const categoryLabels: Record<string, string> = {
           login_otp: "Login / OTP Issue",
@@ -150,20 +161,25 @@ export async function submitSupportTicketAction(
           </div>
         `;
 
-        await fetch("https://api.resend.com/emails", {
+        const resendRes = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${resendApiKey}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: "MessKhata Support <support@messkhata.in>",
-            to: [forwardEmail],
+            from: fromAddress,
+            to: [recipientEmail],
             reply_to: contactEmail,
             subject: `[${ticketCode}] ${categoryLabels[category] || category}: ${subject}`,
             html: emailHtml,
           }),
         });
+
+        if (!resendRes.ok) {
+          const errText = await resendRes.text();
+          console.warn(`Resend email dispatch warning (status ${resendRes.status}):`, errText);
+        }
       } catch (emailErr) {
         console.warn("Resend email forwarding notice:", emailErr);
       }
