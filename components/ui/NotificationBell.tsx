@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -18,8 +19,8 @@ import {
   ChefHat,
   CalendarOff,
   ArrowRight,
+  X,
 } from "lucide-react";
-import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
   NotificationItem,
   fetchNotificationsAction,
@@ -48,10 +49,39 @@ export function NotificationBell({
   const router = useRouter();
   const { language, t } = useLanguage();
 
+  const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Close on Escape key press
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
+
+  // Prevent body scrolling when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -241,158 +271,187 @@ export function NotificationBell({
         )}
       </button>
 
-      {/* Notification Center Bottom Sheet / Popover */}
-      <BottomSheet
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title={
-          language === "hi"
-            ? "सूचना केंद्र"
-            : language === "mr"
-            ? "सूचना केंद्र"
-            : "Notification Center"
-        }
-        description={
-          unreadCount > 0
-            ? language === "hi"
-              ? `आपके पास ${unreadCount} नई सूचनाएं हैं।`
-              : language === "mr"
-              ? `आपल्याकडे ${unreadCount} न वाचलेल्या सूचना आहेत.`
-              : `You have ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}.`
-            : t("allCaughtUp")
-        }
-      >
-        <div className="space-y-3.5 max-w-full overflow-x-hidden">
-          {/* Header Action Bar */}
-          {unreadCount > 0 && (
-            <div className="flex items-center justify-between pb-2 border-b border-[#F2F4F7]">
-              <span className="text-xs font-bold text-[#667085] uppercase tracking-wider">
-                {t("recentAlerts")}
-              </span>
-              <button
-                type="button"
-                onClick={handleMarkAllAsRead}
-                className="text-xs font-bold text-[#0F5132] hover:underline flex items-center gap-1.5 min-h-[36px] py-1 px-2 rounded-md hover:bg-[#ECFDF3] transition-colors"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                <span>{t("markAllAsRead")}</span>
-              </button>
-            </div>
-          )}
+      {/* Notification Center Modal / Drawer Portaled to document.body */}
+      {isOpen && mounted && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+          {/* Backdrop click to close */}
+          <div
+            className="fixed inset-0"
+            onClick={() => setIsOpen(false)}
+            aria-hidden="true"
+          />
 
-          {/* Notifications List */}
-          <div className="space-y-2.5 max-h-[62vh] overflow-y-auto pr-0.5 scrollbar-thin">
-            {notifications.length === 0 ? (
-              <div className="py-12 px-4 text-center">
-                <div className="w-12 h-12 rounded-full bg-[#F2F4F7] text-[#667085] flex items-center justify-center mx-auto mb-3">
-                  <Bell className="w-6 h-6 stroke-[1.5]" />
-                </div>
-                <p className="text-sm font-bold text-[#101828]">
-                  {t("noNotifications")}
-                </p>
-                <p className="text-xs text-[#667085] mt-1 max-w-xs mx-auto">
-                  {t("allCaughtUp")}
+          {/* Notification Center Dialog */}
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="relative z-[10000] w-full max-w-md max-h-[85vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col animate-in zoom-in-95 duration-150 text-left"
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between p-4 sm:p-5 border-b border-slate-100 shrink-0 sticky top-0 bg-white z-10">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                  {language === "hi"
+                    ? "सूचना केंद्र"
+                    : language === "mr"
+                    ? "सूचना केंद्र"
+                    : "Notification Center"}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 leading-normal">
+                  {unreadCount > 0
+                    ? language === "hi"
+                      ? `आपके पास ${unreadCount} नई सूचनाएं हैं।`
+                      : language === "mr"
+                      ? `आपल्याकडे ${unreadCount} न वाचलेल्या सूचना आहेत.`
+                      : `You have ${unreadCount} unread notification${unreadCount > 1 ? "s" : ""}.`
+                    : t("allCaughtUp")}
                 </p>
               </div>
-            ) : (
-              notifications.map((item) => {
-                const category = getCategoryMeta(item.type);
-                const localized = getLocalizedNotification(item, language);
-                const relativeTime = formatNotificationRelativeTime(
-                  item.rawCreatedAt,
-                  language
-                );
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors -mr-1 shrink-0 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => handleItemClick(item)}
-                    className={cn(
-                      "p-3.5 rounded-xl border transition-all text-xs cursor-pointer select-none",
-                      item.isRead
-                        ? "bg-white border-[#E4E7EC] hover:bg-[#FAFAFA]"
-                        : "bg-[#ECFDF3]/40 border-[#A7F3D0] hover:bg-[#ECFDF3]/70 shadow-2xs"
-                    )}
+            {/* Content & Action Bar */}
+            <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5 max-w-full">
+              {/* Header Action Bar */}
+              {unreadCount > 0 && (
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    {t("recentAlerts")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleMarkAllAsRead}
+                    className="text-xs font-bold text-[#0F5132] hover:underline flex items-center gap-1.5 min-h-[36px] py-1 px-2 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer"
                   >
-                    <div className="flex items-start justify-between gap-2.5">
-                      {/* Category Icon Badge + Title */}
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <div
-                          className={cn(
-                            "w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5",
-                            category.pillClass
-                          )}
-                        >
-                          {category.icon}
-                        </div>
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    <span>{t("markAllAsRead")}</span>
+                  </button>
+                </div>
+              )}
 
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
+              {/* Notifications List */}
+              <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-0.5 scrollbar-thin">
+                {notifications.length === 0 ? (
+                  <div className="py-12 px-4 text-center">
+                    <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                      <Bell className="w-6 h-6 stroke-[1.5]" />
+                    </div>
+                    <p className="text-sm font-bold text-slate-900">
+                      {t("noNotifications")}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                      {t("allCaughtUp")}
+                    </p>
+                  </div>
+                ) : (
+                  notifications.map((item) => {
+                    const category = getCategoryMeta(item.type);
+                    const localized = getLocalizedNotification(item, language);
+                    const relativeTime = formatNotificationRelativeTime(
+                      item.rawCreatedAt,
+                      language
+                    );
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleItemClick(item)}
+                        className={cn(
+                          "p-3.5 rounded-xl border transition-all text-xs cursor-pointer select-none",
+                          item.isRead
+                            ? "bg-white border-slate-200 hover:bg-slate-50"
+                            : "bg-emerald-50/50 border-emerald-200 hover:bg-emerald-50/80 shadow-2xs"
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          {/* Category Icon Badge + Title */}
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div
                               className={cn(
-                                "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider",
+                                "w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5",
                                 category.pillClass
                               )}
                             >
-                              {category.label}
-                            </span>
-                            {!item.isRead && (
-                              <span className="w-2 h-2 rounded-full bg-[#0F5132] shrink-0" />
-                            )}
+                              {category.icon}
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={cn(
+                                    "text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wider",
+                                    category.pillClass
+                                  )}
+                                >
+                                  {category.label}
+                                </span>
+                                {!item.isRead && (
+                                  <span className="w-2 h-2 rounded-full bg-[#0F5132] shrink-0" />
+                                )}
+                              </div>
+
+                              <h4 className="font-bold text-sm text-slate-900 mt-1 leading-snug">
+                                {localized.title}
+                              </h4>
+                            </div>
                           </div>
 
-                          <h4 className="font-bold text-sm text-[#101828] mt-1 leading-snug">
-                            {localized.title}
-                          </h4>
+                          {/* Read status / Mark as Read Button */}
+                          {!item.isRead && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleMarkAsRead(e, item.id)}
+                              className="p-1.5 text-[#0F5132] hover:bg-emerald-100 rounded-md transition-colors shrink-0 touch-target cursor-pointer"
+                              title={language === "hi" ? "पढ़ा हुआ चिन्हित करें" : "Mark as read"}
+                              aria-label="Mark as read"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Localized Body Message */}
+                        <p className="mt-2 text-xs text-slate-700 leading-relaxed pl-10">
+                          {localized.message}
+                        </p>
+
+                        {/* Footer: Timestamp & Action Link Prompt */}
+                        <div className="mt-2.5 pl-10 flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="flex items-center gap-1 font-numeric">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            {relativeTime}
+                          </span>
+
+                          {item.actionUrl && (
+                            <span className="text-[#0F5132] font-semibold flex items-center gap-0.5 hover:underline">
+                              <span>
+                                {language === "hi"
+                                  ? "देखें"
+                                  : language === "mr"
+                                  ? "पहा"
+                                  : "View"}
+                              </span>
+                              <ArrowRight className="w-3 h-3" />
+                            </span>
+                          )}
                         </div>
                       </div>
-
-                      {/* Read status / Mark as Read Button */}
-                      {!item.isRead && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleMarkAsRead(e, item.id)}
-                          className="p-1.5 text-[#0F5132] hover:bg-[#ECFDF3] rounded-md transition-colors shrink-0 touch-target"
-                          title={language === "hi" ? "पढ़ा हुआ चिन्हित करें" : "Mark as read"}
-                          aria-label="Mark as read"
-                        >
-                          <Check className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Localized Body Message */}
-                    <p className="mt-2 text-xs text-[#344054] leading-relaxed pl-10">
-                      {localized.message}
-                    </p>
-
-                    {/* Footer: Timestamp & Action Link Prompt */}
-                    <div className="mt-2.5 pl-10 flex items-center justify-between text-[11px] text-[#667085]">
-                      <span className="flex items-center gap-1 font-numeric">
-                        <Clock className="w-3 h-3 text-[#98A2B3]" />
-                        {relativeTime}
-                      </span>
-
-                      {item.actionUrl && (
-                        <span className="text-[#0F5132] font-semibold flex items-center gap-0.5 hover:underline">
-                          <span>
-                            {language === "hi"
-                              ? "देखें"
-                              : language === "mr"
-                              ? "पहा"
-                              : "View"}
-                          </span>
-                          <ArrowRight className="w-3 h-3" />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
+                    );
+                  })
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </BottomSheet>
+        </div>,
+        document.body
+      )}
     </>
   );
 }
