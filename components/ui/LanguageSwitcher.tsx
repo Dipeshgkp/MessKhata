@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Languages, Check, ChevronDown } from "lucide-react";
+import { Globe, Check, ChevronDown } from "lucide-react";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { Language } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
@@ -73,14 +73,14 @@ export function LanguageSwitcher({ className, variant = "header" }: LanguageSwit
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="h-9 px-2 sm:px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer text-slate-700 transition-colors shadow-2xs select-none"
+        className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50 cursor-pointer transition-colors shadow-2xs select-none"
         aria-haspopup="true"
         aria-expanded={isOpen}
         title="Change Language / भाषा बदलें"
       >
-        <Languages className="w-4 h-4 text-[#0F5132] shrink-0" />
-        <span className="text-xs font-bold text-slate-800 tracking-wide">{currentLang.badge}</span>
-        <ChevronDown className={cn("w-3 h-3 text-slate-400 transition-transform duration-200", isOpen && "rotate-180")} />
+        <Globe className="w-4 h-4 text-slate-500 shrink-0" />
+        <span className="text-sm font-medium text-slate-800 tracking-wide" suppressHydrationWarning>{currentLang.badge}</span>
+        <ChevronDown className={cn("w-3.5 h-3.5 text-slate-400 transition-transform duration-200", isOpen && "rotate-180")} />
       </button>
 
       {isOpen && (
