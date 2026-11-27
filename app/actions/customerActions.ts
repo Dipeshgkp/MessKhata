@@ -761,3 +761,128 @@ export async function getPublicDiscoveryMessesAction(): Promise<ActionResponse<P
   }
 }
 
+/**
+ * Update a student's special dish choice (Paneer vs Chicken) for a specific meal before cutoff,
+ * and optionally persist it as their default preference for future special days.
+ */
+export async function updateSpecialDishChoiceAction(input: {
+  mealEntryId: string;
+  choice: "paneer" | "chicken";
+  cutoffTime24h: string;
+  dateStr: string;
+  saveAsDefault?: boolean;
+}): Promise<ActionResponse<{ choice: "paneer" | "chicken"; unitPrice: number; pricePaise: number }>> {
+  try {
+    const todayIST = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+    }).format(new Date());
+
+    const cutoffStatus = getMealCutoffStatus(input.cutoffTime24h);
+    if (input.dateStr === todayIST && cutoffStatus.isPassed) {
+      return {
+        success: false,
+        message: `Cutoff passed at ${cutoffStatus.formattedCutoffTime}. Special dish selections are locked.`,
+      };
+    }
+
+    const admin = createAdminClient();
+
+    // 1. Fetch meal entry with slot & membership info
+    const { data: entry } = await admin
+      .from("meal_entries")
+      .select("id, mess_id, slot_id, date, status, membership_id, memberships(id, customer_id, default_special_choice, plans(type))")
+      .eq("id", input.mealEntryId)
+      .maybeSingle();
+
+    if (!entry) {
+      return { success: false, message: "Meal entry not found." };
+    }
+
+    // 2. Fetch menu for this date and slot to get prices & surcharge toggle
+    const { data: menu } = await admin
+      .from("menus")
+      .select("has_paneer_special, paneer_price, has_chicken_special, chicken_price, apply_special_surcharge_to_monthly")
+      .eq("mess_id", entry.mess_id)
+      .eq("slot_id", entry.slot_id)
+      .eq("date", entry.date)
+      .maybeSingle();
+
+    const paneerPrice = Number(menu?.paneer_price || 100);
+    const chickenPrice = Number(menu?.chicken_price || 120);
+    const effectivePrice = input.choice === "chicken" ? chickenPrice : paneerPrice;
+    const isMonthly = (entry.memberships as any)?.plans?.type === "monthly";
+    const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
+
+    let unitPrice = effectivePrice;
+    let paiseSnapshot = effectivePrice * 100;
+    const dishLabel = input.choice === "chicken" ? "Chicken Special" : "Paneer Special";
+    let note = `${dishLabel} (₹${effectivePrice})`;
+
+    if (isMonthly) {
+      if (applySurcharge) {
+        const diff = Math.max(0, effectivePrice - 80);
+        unitPrice = diff;
+        paiseSnapshot = diff * 100;
+        note = `${dishLabel} Surcharge (+₹${diff})`;
+      } else {
+        unitPrice = 0;
+        paiseSnapshot = 0;
+        note = `${dishLabel} (Included in Monthly Plan)`;
+      }
+    }
+
+    // 3. Update meal entry
+    await admin
+      .from("meal_entries")
+      .update({
+        special_choice: input.choice,
+        is_special_opt_in: true,
+        unit_price: unitPrice,
+        price_paise_snapshot: paiseSnapshot,
+        override_note: note,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", input.mealEntryId);
+
+    // 4. Save as default if requested or first time
+    if (input.saveAsDefault && entry.membership_id) {
+      await admin
+        .from("memberships")
+        .update({ default_special_choice: input.choice })
+        .eq("id", entry.membership_id);
+    }
+
+    return {
+      success: true,
+      message: `${dishLabel} selected.`,
+      data: { choice: input.choice, unitPrice, pricePaise: paiseSnapshot },
+    };
+  } catch (err: any) {
+    console.warn("updateSpecialDishChoiceAction error:", err);
+    return { success: false, message: err?.message || "Failed to update choice." };
+  }
+}
+
+/**
+ * Update a student's saved default special meal preference (Paneer vs Chicken) from Account settings.
+ */
+export async function updateDefaultSpecialChoiceAction(input: {
+  membershipId: string;
+  defaultChoice: "paneer" | "chicken";
+}): Promise<ActionResponse> {
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("memberships")
+      .update({ default_special_choice: input.defaultChoice })
+      .eq("id", input.membershipId);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+    return { success: true, message: "Special meal preference updated." };
+  } catch (err: any) {
+    return { success: false, message: err?.message || "Failed to update preference." };
+  }
+}
+

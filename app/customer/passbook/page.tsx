@@ -405,11 +405,22 @@ function CustomerPassbookContent() {
             {filteredLedger.map((tx) => {
               const isCreditOrPayment =
                 tx.type === "payment" || tx.type === "credit";
-              const isSpecial =
+              const isChicken =
                 tx.type === "charge" &&
-                (tx.note?.toLowerCase().includes("special") ||
-                  tx.note?.includes("विशेष") ||
+                (tx.note?.toLowerCase().includes("chicken") ||
+                  tx.note?.includes("चिकन") ||
                   tx.amountPaise === 12000);
+              const isPaneer =
+                tx.type === "charge" &&
+                (tx.note?.toLowerCase().includes("paneer") ||
+                  tx.note?.includes("पनीर") ||
+                  tx.amountPaise === 10000);
+              const isSpecial =
+                isChicken ||
+                isPaneer ||
+                (tx.type === "charge" &&
+                  (tx.note?.toLowerCase().includes("special") ||
+                    tx.note?.includes("विशेष")));
 
               return (
                 <Card
@@ -462,7 +473,23 @@ function CustomerPassbookContent() {
                         {formatPaise(tx.amountPaise)}
                       </div>
                       <div className="flex items-center justify-end gap-1 mt-0.5">
-                        {isSpecial && (
+                        {isChicken ? (
+                          <Badge
+                            variant="amber"
+                            size="sm"
+                            className="text-[9px] uppercase tracking-wider font-bold"
+                          >
+                            {t("chickenSpecial")}
+                          </Badge>
+                        ) : isPaneer ? (
+                          <Badge
+                            variant="emerald"
+                            size="sm"
+                            className="text-[9px] uppercase tracking-wider font-bold"
+                          >
+                            {t("paneerSpecial")}
+                          </Badge>
+                        ) : isSpecial ? (
                           <Badge
                             variant="amber"
                             size="sm"
@@ -470,7 +497,7 @@ function CustomerPassbookContent() {
                           >
                             {t("specialMealBadge")}
                           </Badge>
-                        )}
+                        ) : null}
                         <Badge
                           variant={
                             tx.type === "payment"

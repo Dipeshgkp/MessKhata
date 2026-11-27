@@ -47,6 +47,10 @@ interface SlotMenu {
   specialLabel: string;
   specialPriceRupees: string;
   applySpecialSurchargeToMonthly?: boolean;
+  hasPaneerSpecial?: boolean;
+  paneerPriceRupees?: string;
+  hasChickenSpecial?: boolean;
+  chickenPriceRupees?: string;
   note: string;
   isPublished: boolean;
   enabledCustomPortionIds: string[];
@@ -122,7 +126,7 @@ function OwnerMenuContent() {
       // 1. Fetch live menus
       supabase
         .from("menus")
-        .select("date, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, slot_id, enabled_custom_portion_ids, meal_slots(name)")
+        .select("date, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, has_paneer_special, paneer_price, has_chicken_special, chicken_price, slot_id, enabled_custom_portion_ids, meal_slots(name)")
         .eq("mess_id", activeMessId)
         .then(({ data }) => {
           if (data && data.length > 0) {
@@ -145,10 +149,14 @@ function OwnerMenuContent() {
                   slotName: row.meal_slots?.name || (slotKey === "slot-morning" ? "Morning" : slotKey === "slot-lunch" ? "Lunch" : "Dinner"),
                   timing: slotKey === "slot-morning" ? "07:30 AM - 09:30 AM" : slotKey === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
                   itemsText: Array.isArray(row.items) ? row.items.join(", ") : row.items || "",
-                  isSpecial: Boolean(row.is_special),
+                  isSpecial: Boolean(row.is_special || row.has_paneer_special || row.has_chicken_special),
                   specialLabel: row.special_label || "",
                   specialPriceRupees: priceStr,
                   applySpecialSurchargeToMonthly: Boolean(row.apply_special_surcharge_to_monthly),
+                  hasPaneerSpecial: Boolean(row.has_paneer_special),
+                  paneerPriceRupees: row.paneer_price != null ? String(row.paneer_price) : "100",
+                  hasChickenSpecial: Boolean(row.has_chicken_special),
+                  chickenPriceRupees: row.chicken_price != null ? String(row.chicken_price) : "120",
                   note: "",
                   isPublished: true,
                   enabledCustomPortionIds: Array.isArray(row.enabled_custom_portion_ids)
@@ -350,25 +358,35 @@ function OwnerMenuContent() {
         });
       }
       if (isLunchVisible) {
+        const isSpecialActive = Boolean(currentLunch.hasPaneerSpecial || currentLunch.hasChickenSpecial || currentLunch.isSpecial);
         slotsPayload.push({
           slotName: lunchSlot?.name || "Lunch",
           items: lunchItems.length > 0 ? lunchItems : ["Paneer Bhurji", "Dal Tadka", "3 Rotis", "Rice"],
-          isSpecial: currentLunch.isSpecial,
+          isSpecial: isSpecialActive,
           specialLabel: currentLunch.specialLabel || undefined,
-          specialPriceRupees: currentLunch.specialPriceRupees || (currentLunch.isSpecial ? "120" : undefined),
+          specialPriceRupees: currentLunch.specialPriceRupees || (isSpecialActive ? "120" : undefined),
           applySpecialSurchargeToMonthly: currentLunch.applySpecialSurchargeToMonthly,
+          hasPaneerSpecial: Boolean(currentLunch.hasPaneerSpecial),
+          paneerPriceRupees: currentLunch.paneerPriceRupees || "100",
+          hasChickenSpecial: Boolean(currentLunch.hasChickenSpecial),
+          chickenPriceRupees: currentLunch.chickenPriceRupees || "120",
           isPublished: true,
           enabledCustomPortionIds: currentLunch.enabledCustomPortionIds || [],
         });
       }
       if (isDinnerVisible) {
+        const isSpecialActive = Boolean(currentDinner.hasPaneerSpecial || currentDinner.hasChickenSpecial || currentDinner.isSpecial);
         slotsPayload.push({
           slotName: dinnerSlot?.name || "Dinner",
           items: dinnerItems.length > 0 ? dinnerItems : ["Chicken Curry", "Dal Makhani", "3 Rotis", "Rice"],
-          isSpecial: currentDinner.isSpecial,
+          isSpecial: isSpecialActive,
           specialLabel: currentDinner.specialLabel || undefined,
-          specialPriceRupees: currentDinner.specialPriceRupees || (currentDinner.isSpecial ? "120" : undefined),
+          specialPriceRupees: currentDinner.specialPriceRupees || (isSpecialActive ? "120" : undefined),
           applySpecialSurchargeToMonthly: currentDinner.applySpecialSurchargeToMonthly,
+          hasPaneerSpecial: Boolean(currentDinner.hasPaneerSpecial),
+          paneerPriceRupees: currentDinner.paneerPriceRupees || "100",
+          hasChickenSpecial: Boolean(currentDinner.hasChickenSpecial),
+          chickenPriceRupees: currentDinner.chickenPriceRupees || "120",
           isPublished: true,
           enabledCustomPortionIds: currentDinner.enabledCustomPortionIds || [],
         });
@@ -618,127 +636,180 @@ function OwnerMenuContent() {
                 />
               </div>
 
-              {/* Special Meal Toggle for Lunch */}
-              <div
-                className={cn(
-                  "p-3.5 rounded-xl border transition-all space-y-3",
-                  currentLunch.isSpecial
-                    ? "bg-[#FEF3C7]/40 border-[#FDE68A]"
-                    : "bg-[#F9FAFB] border-[#E4E7EC]"
-                )}
-              >
-                <div
-                  onClick={() =>
-                    updateSlotMenu(selectedDate, "slot-lunch", {
-                      isSpecial: !currentLunch.isSpecial,
-                    })
-                  }
-                  className="flex items-center justify-between cursor-pointer select-none"
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={currentLunch.isSpecial}
-                      onChange={() => {}}
-                      className="w-4 h-4 rounded text-[#B45309]"
-                    />
-                    <span className="text-xs font-bold text-[#101828] flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
-                      Mark as Special Feast Meal
-                    </span>
-                  </div>
+              {/* Dual Special Meal Section: Paneer & Chicken for Lunch */}
+              <div className="p-3.5 rounded-xl border bg-[#F9FAFB] border-[#E4E7EC] space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#101828] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
+                    {language === "hi"
+                      ? "विशेष व्यंजन (पनीर व चिकन)"
+                      : language === "mr"
+                      ? "विशेष मेजवानी (पनीर व चिकन)"
+                      : "Special Feast Dishes (Paneer & Chicken)"}
+                  </span>
                   <span className="text-[11px] text-[#B45309] font-semibold">
-                    Optional Add-on / Non-Veg
+                    {language === "hi" ? "दावत / अतिरिक्त व्यंजन" : language === "mr" ? "मेजवानी / जादा पदार्थ" : "Optional Add-ons"}
                   </span>
                 </div>
 
-                {currentLunch.isSpecial && (
-                  <div className="space-y-3 pt-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input
-                        label={t("specialMealNameLabel") || "Special Meal Name"}
-                        placeholder="e.g. Sunday Paneer Feast / Chicken Curry"
-                        value={currentLunch.specialLabel}
-                        onChange={(e) =>
-                          updateSlotMenu(selectedDate, "slot-lunch", {
-                            specialLabel: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        label={t("specialMealPriceLabel") || "Special Meal Price (₹)"}
-                        placeholder="120"
-                        value={currentLunch.specialPriceRupees || "120"}
-                        onChange={(e) =>
-                          updateSlotMenu(selectedDate, "slot-lunch", {
-                            specialPriceRupees: e.target.value,
-                          })
-                        }
-                        leftIcon={<span className="font-bold text-xs">₹</span>}
-                        isMono
-                      />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Paneer Special Toggle */}
+                  <div
+                    className={cn(
+                      "p-3 rounded-lg border transition-all space-y-2",
+                      currentLunch.hasPaneerSpecial
+                        ? "bg-[#ECFDF3] border-[#0F5132]"
+                        : "bg-white border-[#E4E7EC]"
+                    )}
+                  >
+                    <label className="flex items-center justify-between cursor-pointer select-none">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentLunch.hasPaneerSpecial)}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              hasPaneerSpecial: e.target.checked,
+                              isSpecial: e.target.checked || Boolean(currentLunch.hasChickenSpecial),
+                            })
+                          }
+                          className="w-4 h-4 rounded text-[#0F5132] focus:ring-[#0F5132]"
+                        />
+                        <span className="text-xs font-bold text-[#101828]">
+                          {t("paneerSpecial") || "Paneer Special"}
+                        </span>
+                      </div>
+                      <Badge variant={currentLunch.hasPaneerSpecial ? "emerald" : "neutral"} size="sm">
+                        ₹{currentLunch.paneerPriceRupees || "100"}
+                      </Badge>
+                    </label>
+
+                    {currentLunch.hasPaneerSpecial && (
+                      <div className="pt-1">
+                        <Input
+                          label={t("specialMealPriceLabel") || "Price (₹)"}
+                          placeholder="100"
+                          value={currentLunch.paneerPriceRupees || "100"}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              paneerPriceRupees: e.target.value,
+                            })
+                          }
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Chicken Special Toggle */}
+                  <div
+                    className={cn(
+                      "p-3 rounded-lg border transition-all space-y-2",
+                      currentLunch.hasChickenSpecial
+                        ? "bg-[#FEF3C7]/60 border-[#FDE68A]"
+                        : "bg-white border-[#E4E7EC]"
+                    )}
+                  >
+                    <label className="flex items-center justify-between cursor-pointer select-none">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentLunch.hasChickenSpecial)}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              hasChickenSpecial: e.target.checked,
+                              isSpecial: e.target.checked || Boolean(currentLunch.hasPaneerSpecial),
+                            })
+                          }
+                          className="w-4 h-4 rounded text-[#B45309] focus:ring-[#B45309]"
+                        />
+                        <span className="text-xs font-bold text-[#101828]">
+                          {t("chickenSpecial") || "Chicken Special"}
+                        </span>
+                      </div>
+                      <Badge variant={currentLunch.hasChickenSpecial ? "amber" : "neutral"} size="sm">
+                        ₹{currentLunch.chickenPriceRupees || "120"}
+                      </Badge>
+                    </label>
+
+                    {currentLunch.hasChickenSpecial && (
+                      <div className="pt-1">
+                        <Input
+                          label={t("specialMealPriceLabel") || "Price (₹)"}
+                          placeholder="120"
+                          value={currentLunch.chickenPriceRupees || "120"}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              chickenPriceRupees: e.target.value,
+                            })
+                          }
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Monthly Plan Surcharge Setting if either special active */}
+                {(currentLunch.hasPaneerSpecial || currentLunch.hasChickenSpecial) && (
+                  <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5 mt-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800">
+                        {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                      </span>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                          !currentLunch.applySpecialSurchargeToMonthly
+                            ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`surcharge-lunch-${selectedDate}`}
+                          checked={!currentLunch.applySpecialSurchargeToMonthly}
+                          onChange={() =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              applySpecialSurchargeToMonthly: false,
+                            })
+                          }
+                          className="w-3.5 h-3.5 text-[#0F5132]"
+                        />
+                        <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
+                      </label>
 
-                    {/* Monthly Plan Billing Toggle */}
-                    <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">
-                          {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                          currentLunch.applySpecialSurchargeToMonthly
+                            ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`surcharge-lunch-${selectedDate}`}
+                          checked={Boolean(currentLunch.applySpecialSurchargeToMonthly)}
+                          onChange={() =>
+                            updateSlotMenu(selectedDate, "slot-lunch", {
+                              applySpecialSurchargeToMonthly: true,
+                            })
+                          }
+                          className="w-3.5 h-3.5 text-amber-600"
+                        />
+                        <span>
+                          {language === "hi"
+                            ? "अतिरिक्त शुल्क जोड़ें (+₹20 / +₹40)"
+                            : language === "mr"
+                            ? "जादा शुल्क आकारा (+₹20 / +₹40)"
+                            : "Charge Difference (+₹20 / +₹40)"}
                         </span>
-                        <span className="text-[11px] text-slate-500 font-numeric">
-                          Pay-per-meal: ₹{currentLunch.specialPriceRupees || "120"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <label
-                          className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
-                            !currentLunch.applySpecialSurchargeToMonthly
-                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={`surcharge-lunch-${selectedDate}`}
-                            checked={!currentLunch.applySpecialSurchargeToMonthly}
-                            onChange={() =>
-                              updateSlotMenu(selectedDate, "slot-lunch", {
-                                applySpecialSurchargeToMonthly: false,
-                              })
-                            }
-                            className="w-3.5 h-3.5 text-[#0F5132]"
-                          />
-                          <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
-                        </label>
-
-                        <label
-                          className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
-                            currentLunch.applySpecialSurchargeToMonthly
-                              ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={`surcharge-lunch-${selectedDate}`}
-                            checked={Boolean(currentLunch.applySpecialSurchargeToMonthly)}
-                            onChange={() =>
-                              updateSlotMenu(selectedDate, "slot-lunch", {
-                                applySpecialSurchargeToMonthly: true,
-                              })
-                            }
-                            className="w-3.5 h-3.5 text-amber-600"
-                          />
-                          <span>
-                            {t("monthlyPlanSurchargeOption").replace(
-                              "{diff}",
-                              String(Math.max(0, Number(currentLunch.specialPriceRupees || 120) - 80))
-                            ) || `Charge Difference (+₹${Math.max(0, Number(currentLunch.specialPriceRupees || 120) - 80)})`}
-                          </span>
-                        </label>
-                      </div>
+                      </label>
                     </div>
                   </div>
                 )}
@@ -842,127 +913,180 @@ function OwnerMenuContent() {
                 />
               </div>
 
-              {/* Special Meal Toggle for Dinner */}
-              <div
-                className={cn(
-                  "p-3.5 rounded-xl border transition-all space-y-3",
-                  currentDinner.isSpecial
-                    ? "bg-[#FEF3C7]/40 border-[#FDE68A]"
-                    : "bg-[#F9FAFB] border-[#E4E7EC]"
-                )}
-              >
-                <div
-                  onClick={() =>
-                    updateSlotMenu(selectedDate, "slot-dinner", {
-                      isSpecial: !currentDinner.isSpecial,
-                    })
-                  }
-                  className="flex items-center justify-between cursor-pointer select-none"
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={currentDinner.isSpecial}
-                      onChange={() => {}}
-                      className="w-4 h-4 rounded text-[#B45309]"
-                    />
-                    <span className="text-xs font-bold text-[#101828] flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
-                      Mark as Special Feast Meal
-                    </span>
-                  </div>
+              {/* Dual Special Meal Section: Paneer & Chicken for Dinner */}
+              <div className="p-3.5 rounded-xl border bg-[#F9FAFB] border-[#E4E7EC] space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#101828] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
+                    {language === "hi"
+                      ? "विशेष व्यंजन (पनीर व चिकन)"
+                      : language === "mr"
+                      ? "विशेष मेजवानी (पनीर व चिकन)"
+                      : "Special Feast Dishes (Paneer & Chicken)"}
+                  </span>
                   <span className="text-[11px] text-[#B45309] font-semibold">
-                    Optional Add-on / Non-Veg
+                    {language === "hi" ? "दावत / अतिरिक्त व्यंजन" : language === "mr" ? "मेजवानी / जादा पदार्थ" : "Optional Add-ons"}
                   </span>
                 </div>
 
-                {currentDinner.isSpecial && (
-                  <div className="space-y-3 pt-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input
-                        label={t("specialMealNameLabel") || "Special Meal Name"}
-                        placeholder="e.g. Sunday Feast / Special Thali"
-                        value={currentDinner.specialLabel}
-                        onChange={(e) =>
-                          updateSlotMenu(selectedDate, "slot-dinner", {
-                            specialLabel: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        label={t("specialMealPriceLabel") || "Special Meal Price (₹)"}
-                        placeholder="120"
-                        value={currentDinner.specialPriceRupees || "120"}
-                        onChange={(e) =>
-                          updateSlotMenu(selectedDate, "slot-dinner", {
-                            specialPriceRupees: e.target.value,
-                          })
-                        }
-                        leftIcon={<span className="font-bold text-xs">₹</span>}
-                        isMono
-                      />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Paneer Special Toggle */}
+                  <div
+                    className={cn(
+                      "p-3 rounded-lg border transition-all space-y-2",
+                      currentDinner.hasPaneerSpecial
+                        ? "bg-[#ECFDF3] border-[#0F5132]"
+                        : "bg-white border-[#E4E7EC]"
+                    )}
+                  >
+                    <label className="flex items-center justify-between cursor-pointer select-none">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentDinner.hasPaneerSpecial)}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              hasPaneerSpecial: e.target.checked,
+                              isSpecial: e.target.checked || Boolean(currentDinner.hasChickenSpecial),
+                            })
+                          }
+                          className="w-4 h-4 rounded text-[#0F5132] focus:ring-[#0F5132]"
+                        />
+                        <span className="text-xs font-bold text-[#101828]">
+                          {t("paneerSpecial") || "Paneer Special"}
+                        </span>
+                      </div>
+                      <Badge variant={currentDinner.hasPaneerSpecial ? "emerald" : "neutral"} size="sm">
+                        ₹{currentDinner.paneerPriceRupees || "100"}
+                      </Badge>
+                    </label>
+
+                    {currentDinner.hasPaneerSpecial && (
+                      <div className="pt-1">
+                        <Input
+                          label={t("specialMealPriceLabel") || "Price (₹)"}
+                          placeholder="100"
+                          value={currentDinner.paneerPriceRupees || "100"}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              paneerPriceRupees: e.target.value,
+                            })
+                          }
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Chicken Special Toggle */}
+                  <div
+                    className={cn(
+                      "p-3 rounded-lg border transition-all space-y-2",
+                      currentDinner.hasChickenSpecial
+                        ? "bg-[#FEF3C7]/60 border-[#FDE68A]"
+                        : "bg-white border-[#E4E7EC]"
+                    )}
+                  >
+                    <label className="flex items-center justify-between cursor-pointer select-none">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(currentDinner.hasChickenSpecial)}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              hasChickenSpecial: e.target.checked,
+                              isSpecial: e.target.checked || Boolean(currentDinner.hasPaneerSpecial),
+                            })
+                          }
+                          className="w-4 h-4 rounded text-[#B45309] focus:ring-[#B45309]"
+                        />
+                        <span className="text-xs font-bold text-[#101828]">
+                          {t("chickenSpecial") || "Chicken Special"}
+                        </span>
+                      </div>
+                      <Badge variant={currentDinner.hasChickenSpecial ? "amber" : "neutral"} size="sm">
+                        ₹{currentDinner.chickenPriceRupees || "120"}
+                      </Badge>
+                    </label>
+
+                    {currentDinner.hasChickenSpecial && (
+                      <div className="pt-1">
+                        <Input
+                          label={t("specialMealPriceLabel") || "Price (₹)"}
+                          placeholder="120"
+                          value={currentDinner.chickenPriceRupees || "120"}
+                          onChange={(e) =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              chickenPriceRupees: e.target.value,
+                            })
+                          }
+                          leftIcon={<span className="font-bold text-xs">₹</span>}
+                          isMono
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Monthly Plan Surcharge Setting if either special active */}
+                {(currentDinner.hasPaneerSpecial || currentDinner.hasChickenSpecial) && (
+                  <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5 mt-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800">
+                        {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                      </span>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                          !currentDinner.applySpecialSurchargeToMonthly
+                            ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`surcharge-dinner-${selectedDate}`}
+                          checked={!currentDinner.applySpecialSurchargeToMonthly}
+                          onChange={() =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              applySpecialSurchargeToMonthly: false,
+                            })
+                          }
+                          className="w-3.5 h-3.5 text-[#0F5132]"
+                        />
+                        <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
+                      </label>
 
-                    {/* Monthly Plan Billing Toggle */}
-                    <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">
-                          {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                      <label
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                          currentDinner.applySpecialSurchargeToMonthly
+                            ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`surcharge-dinner-${selectedDate}`}
+                          checked={Boolean(currentDinner.applySpecialSurchargeToMonthly)}
+                          onChange={() =>
+                            updateSlotMenu(selectedDate, "slot-dinner", {
+                              applySpecialSurchargeToMonthly: true,
+                            })
+                          }
+                          className="w-3.5 h-3.5 text-amber-600"
+                        />
+                        <span>
+                          {language === "hi"
+                            ? "अतिरिक्त शुल्क जोड़ें (+₹20 / +₹40)"
+                            : language === "mr"
+                            ? "जादा शुल्क आकारा (+₹20 / +₹40)"
+                            : "Charge Difference (+₹20 / +₹40)"}
                         </span>
-                        <span className="text-[11px] text-slate-500 font-numeric">
-                          Pay-per-meal: ₹{currentDinner.specialPriceRupees || "120"}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <label
-                          className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
-                            !currentDinner.applySpecialSurchargeToMonthly
-                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={`surcharge-dinner-${selectedDate}`}
-                            checked={!currentDinner.applySpecialSurchargeToMonthly}
-                            onChange={() =>
-                              updateSlotMenu(selectedDate, "slot-dinner", {
-                                applySpecialSurchargeToMonthly: false,
-                              })
-                            }
-                            className="w-3.5 h-3.5 text-[#0F5132]"
-                          />
-                          <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
-                        </label>
-
-                        <label
-                          className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
-                            currentDinner.applySpecialSurchargeToMonthly
-                              ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name={`surcharge-dinner-${selectedDate}`}
-                            checked={Boolean(currentDinner.applySpecialSurchargeToMonthly)}
-                            onChange={() =>
-                              updateSlotMenu(selectedDate, "slot-dinner", {
-                                applySpecialSurchargeToMonthly: true,
-                              })
-                            }
-                            className="w-3.5 h-3.5 text-amber-600"
-                          />
-                          <span>
-                            {t("monthlyPlanSurchargeOption").replace(
-                              "{diff}",
-                              String(Math.max(0, Number(currentDinner.specialPriceRupees || 120) - 80))
-                            ) || `Charge Difference (+₹${Math.max(0, Number(currentDinner.specialPriceRupees || 120) - 80)})`}
-                          </span>
-                        </label>
-                      </div>
+                      </label>
                     </div>
                   </div>
                 )}

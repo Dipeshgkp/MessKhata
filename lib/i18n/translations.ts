@@ -176,12 +176,29 @@ export interface TranslationDictionary {
   fullDiet: string;
   specialMealOptIn: string;
   specialMealBadge: string;
+  specialMealNameLabel: string;
+  specialMealPriceLabel: string;
   specialMealPriceTag: string;
   specialMealDifferenceTag: string;
   specialMealIncludedTag: string;
   monthlyPlanMembersHeading: string;
   monthlyPlanIncludedOption: string;
   monthlyPlanSurchargeOption: string;
+
+  // Paneer & Chicken Specials
+  paneerSpecial: string;
+  chickenSpecial: string;
+  paneerSpecialPriceTag: string;
+  chickenSpecialPriceTag: string;
+  paneerSpecialDifferenceTag: string;
+  chickenSpecialDifferenceTag: string;
+  paneerPlatesLabel: string;
+  chickenPlatesLabel: string;
+  firstTimeSpecialPromptTitle: string;
+  firstTimeSpecialPromptSubtitle: string;
+  defaultSpecialChoiceLabel: string;
+  specialPreferenceSavedToast: string;
+  selectSpecialDish: string;
 
   // Student Passbook & Khata
   passbookTitle: string;
@@ -533,12 +550,29 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     fullDiet: "Full Diet",
     specialMealOptIn: "Special Dish Opt-in",
     specialMealBadge: "Special Meal",
+    specialMealNameLabel: "Special Meal Name",
+    specialMealPriceLabel: "Special Meal Price (₹)",
     specialMealPriceTag: "Special Meal • ₹{price}",
     specialMealDifferenceTag: "Special • +₹{diff} Extra",
     specialMealIncludedTag: "Special Meal • Included (₹0)",
     monthlyPlanMembersHeading: "Monthly Plan Members",
     monthlyPlanIncludedOption: "Included (₹0 extra)",
     monthlyPlanSurchargeOption: "Charge Difference (+₹{diff})",
+
+    // Paneer & Chicken Specials
+    paneerSpecial: "Paneer Special",
+    chickenSpecial: "Chicken Special",
+    paneerSpecialPriceTag: "Paneer Special • ₹{price}",
+    chickenSpecialPriceTag: "Chicken Special • ₹{price}",
+    paneerSpecialDifferenceTag: "Paneer • +₹{diff} Extra",
+    chickenSpecialDifferenceTag: "Chicken • +₹{diff} Extra",
+    paneerPlatesLabel: "Paneer Plates",
+    chickenPlatesLabel: "Chicken Plates",
+    firstTimeSpecialPromptTitle: "First-time setup: Which dish should we select by default on Special Days?",
+    firstTimeSpecialPromptSubtitle: "You can change your selection anytime before cutoff.",
+    defaultSpecialChoiceLabel: "Default Special Meal Preference",
+    specialPreferenceSavedToast: "Special meal preference saved successfully.",
+    selectSpecialDish: "Choose Your Special Dish",
 
     // Student Passbook & Khata
     passbookTitle: "Passbook & Ledger",
@@ -890,12 +924,29 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     fullDiet: "पूरी थाली",
     specialMealOptIn: "विशेष व्यंजन चाहिए",
     specialMealBadge: "विशेष भोजन",
+    specialMealNameLabel: "विशेष दावत का नाम",
+    specialMealPriceLabel: "विशेष थाली मूल्य (₹)",
     specialMealPriceTag: "विशेष भोजन • ₹{price}",
     specialMealDifferenceTag: "विशेष • +₹{diff} अतिरिक्त",
     specialMealIncludedTag: "विशेष भोजन • शामिल (₹0)",
     monthlyPlanMembersHeading: "मासिक प्लान सदस्य",
     monthlyPlanIncludedOption: "शामिल (₹0 अतिरिक्त)",
     monthlyPlanSurchargeOption: "अंतर शुल्क (+₹{diff})",
+
+    // Paneer & Chicken Specials
+    paneerSpecial: "पनीर विशेष",
+    chickenSpecial: "चिकन विशेष",
+    paneerSpecialPriceTag: "पनीर विशेष • ₹{price}",
+    chickenSpecialPriceTag: "चिकन विशेष • ₹{price}",
+    paneerSpecialDifferenceTag: "पनीर • +₹{diff} अतिरिक्त",
+    chickenSpecialDifferenceTag: "चिकन • +₹{diff} अतिरिक्त",
+    paneerPlatesLabel: "पनीर थालियां",
+    chickenPlatesLabel: "चिकन थालियां",
+    firstTimeSpecialPromptTitle: "पहली बार चयन: विशेष दिनों पर आपके लिए कौन सा व्यंजन पहले से चुना जाए?",
+    firstTimeSpecialPromptSubtitle: "आप इसे अंतिम समय से पहले कभी भी बदल सकते हैं।",
+    defaultSpecialChoiceLabel: "विशेष भोजन की स्थायी पसंद",
+    specialPreferenceSavedToast: "विशेष भोजन की पसंद सुरक्षित की गई।",
+    selectSpecialDish: "अपना विशेष व्यंजन चुनें",
 
     // Student Passbook & Khata
     passbookTitle: "हिसाब-किताब",
@@ -1247,12 +1298,29 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     fullDiet: "पूर्ण थाळी",
     specialMealOptIn: "विशेष पदार्थ हवा आहे",
     specialMealBadge: "विशेष जेवण",
+    specialMealNameLabel: "विशेष मेजवानीचे नाव",
+    specialMealPriceLabel: "विशेष ताटाचा दर (₹)",
     specialMealPriceTag: "विशेष जेवण • ₹{price}",
     specialMealDifferenceTag: "विशेष • +₹{diff} जादा",
     specialMealIncludedTag: "विशेष जेवण • समाविष्ट (₹0)",
     monthlyPlanMembersHeading: "मासिक योजना सदस्य",
     monthlyPlanIncludedOption: "समाविष्ट (₹0 जादा)",
     monthlyPlanSurchargeOption: "फरक शुल्क (+₹{diff})",
+
+    // Paneer & Chicken Specials
+    paneerSpecial: "पनीर विशेष",
+    chickenSpecial: "चिकन विशेष",
+    paneerSpecialPriceTag: "पनीर विशेष • ₹{price}",
+    chickenSpecialPriceTag: "चिकन विशेष • ₹{price}",
+    paneerSpecialDifferenceTag: "पनीर • +₹{diff} जादा",
+    chickenSpecialDifferenceTag: "चिकन • +₹{diff} जादा",
+    paneerPlatesLabel: "पनीर ताटे",
+    chickenPlatesLabel: "चिकन ताटे",
+    firstTimeSpecialPromptTitle: "पहिल्या वेळची निवड: विशेष दिवशी तुमच्यासाठी कोणता पदार्थ आधी निवडलेला असावा?",
+    firstTimeSpecialPromptSubtitle: "तुम्ही ही निवड अंतिम वेळेपूर्वी कधीही बदलू शकता.",
+    defaultSpecialChoiceLabel: "विशेष जेवणाची प्राथमिक निवड",
+    specialPreferenceSavedToast: "विशेष जेवणाची निवड जतन केली.",
+    selectSpecialDish: "तुमचा विशेष पदार्थ निवडा",
 
     // Student Passbook & Khata
     passbookTitle: "हिशोब वही",

@@ -20,6 +20,10 @@ export interface DailyMenuSlotInput {
   applySpecialSurchargeToMonthly?: boolean;
   isPublished?: boolean;
   enabledCustomPortionIds?: string[];
+  hasPaneerSpecial?: boolean;
+  paneerPriceRupees?: string | number;
+  hasChickenSpecial?: boolean;
+  chickenPriceRupees?: string | number;
 }
 
 /**
@@ -53,9 +57,21 @@ export async function saveDailyMenuAction(input: {
         const slotInfo = slotMap.get(s.slotName.toLowerCase());
         if (!slotInfo) return null;
 
-        const isSpecial = Boolean(s.isSpecial);
-        const specialPriceNum = isSpecial && s.specialPriceRupees ? Number(s.specialPriceRupees) : null;
-        const specialPricePaise = specialPriceNum ? Math.round(specialPriceNum * 100) : null;
+        const hasPaneer = Boolean(s.hasPaneerSpecial);
+        const paneerPrice = hasPaneer ? Number(s.paneerPriceRupees || 100) : null;
+        const hasChicken = Boolean(s.hasChickenSpecial);
+        const chickenPrice = hasChicken ? Number(s.chickenPriceRupees || 120) : null;
+        const isSpecial = Boolean(s.isSpecial || hasPaneer || hasChicken);
+        const defaultSpecialPrice = chickenPrice || paneerPrice || (s.specialPriceRupees ? Number(s.specialPriceRupees) : null);
+        const specialPricePaise = defaultSpecialPrice ? Math.round(defaultSpecialPrice * 100) : null;
+
+        let label = s.specialLabel;
+        if (!label && isSpecial) {
+          if (hasPaneer && hasChicken) label = "Paneer & Chicken Special";
+          else if (hasChicken) label = "Chicken Special";
+          else if (hasPaneer) label = "Paneer Special";
+          else label = "Special Feast";
+        }
 
         return {
           mess_id: input.messId,
@@ -63,9 +79,13 @@ export async function saveDailyMenuAction(input: {
           date: input.date,
           items: s.items,
           is_special: isSpecial,
-          special_label: isSpecial ? s.specialLabel || "Special Feast" : null,
-          special_price: specialPriceNum,
+          special_label: label,
+          special_price: defaultSpecialPrice,
           special_price_paise: specialPricePaise,
+          has_paneer_special: hasPaneer,
+          paneer_price: paneerPrice,
+          has_chicken_special: hasChicken,
+          chicken_price: chickenPrice,
           apply_special_surcharge_to_monthly: isSpecial ? Boolean(s.applySpecialSurchargeToMonthly) : false,
           is_published: typeof s.isPublished === "boolean" ? s.isPublished : true,
           enabled_custom_portion_ids: s.enabledCustomPortionIds || [],
@@ -86,21 +106,24 @@ export async function saveDailyMenuAction(input: {
       return { success: false, message: upsertError.message };
     }
 
-    // 2. If any slot is a Special Meal, update non-skipped meal entries unit_price and price_paise_snapshot
+    // 2. If any slot is a Special Meal, update non-skipped meal entries unit_price, special_choice, and price_paise_snapshot
     for (const s of input.slots) {
       const slotInfo = slotMap.get(s.slotName.toLowerCase());
       if (!slotInfo) continue;
 
-      const isSpecial = Boolean(s.isSpecial);
-      const specialPriceNum = isSpecial && s.specialPriceRupees ? Number(s.specialPriceRupees) : 120;
-      const specialPricePaise = specialPriceNum * 100;
+      const hasPaneer = Boolean(s.hasPaneerSpecial);
+      const paneerPrice = hasPaneer ? Number(s.paneerPriceRupees || 100) : 100;
+      const hasChicken = Boolean(s.hasChickenSpecial);
+      const chickenPrice = hasChicken ? Number(s.chickenPriceRupees || 120) : 120;
+      const isSpecial = Boolean(s.isSpecial || hasPaneer || hasChicken);
+      const defaultSpecialPrice = chickenPrice || paneerPrice || (s.specialPriceRupees ? Number(s.specialPriceRupees) : 120);
       const applySurcharge = Boolean(s.applySpecialSurchargeToMonthly);
 
       if (isSpecial) {
-        // Fetch meal entries for this date and slot with membership plans
+        // Fetch meal entries for this date and slot with membership plans and default_special_choice
         const { data: entries } = await admin
           .from("meal_entries")
-          .select("id, status, membership_id, memberships(id, plan_id, plans(type, price_paise))")
+          .select("id, status, special_choice, membership_id, memberships(id, default_special_choice, plans(type, price_paise))")
           .eq("mess_id", input.messId)
           .eq("slot_id", slotInfo.id)
           .eq("date", input.date)
@@ -110,21 +133,45 @@ export async function saveDailyMenuAction(input: {
           for (const entry of entries as any[]) {
             const planType = entry.memberships?.plans?.type;
             const isMonthly = planType === "monthly";
+            const memDefault = entry.memberships?.default_special_choice;
 
-            let unitPrice = specialPriceNum;
-            let paiseSnapshot = specialPricePaise;
-            let note = s.specialLabel ? `${s.specialLabel} (₹${specialPriceNum})` : `Special Meal (₹${specialPriceNum})`;
+            let chosenDish: "paneer" | "chicken" = "paneer";
+            let effectivePrice = 100;
+
+            if (hasPaneer && !hasChicken) {
+              chosenDish = "paneer";
+              effectivePrice = paneerPrice;
+            } else if (!hasPaneer && hasChicken) {
+              chosenDish = "chicken";
+              effectivePrice = chickenPrice;
+            } else if (hasPaneer && hasChicken) {
+              if (entry.special_choice === "chicken" || entry.special_choice === "paneer") {
+                chosenDish = entry.special_choice;
+              } else if (memDefault === "chicken" || memDefault === "paneer") {
+                chosenDish = memDefault;
+              } else {
+                chosenDish = "paneer";
+              }
+              effectivePrice = chosenDish === "chicken" ? chickenPrice : paneerPrice;
+            } else {
+              effectivePrice = defaultSpecialPrice;
+            }
+
+            let unitPrice = effectivePrice;
+            let paiseSnapshot = effectivePrice * 100;
+            const dishLabel = chosenDish === "chicken" ? "Chicken Special" : "Paneer Special";
+            let note = `${dishLabel} (₹${effectivePrice})`;
 
             if (isMonthly) {
               if (applySurcharge) {
-                const diff = Math.max(0, specialPriceNum - 80);
+                const diff = Math.max(0, effectivePrice - 80);
                 unitPrice = diff;
                 paiseSnapshot = diff * 100;
-                note = `Special Meal Surcharge (+₹${diff})`;
+                note = `${dishLabel} Surcharge (+₹${diff})`;
               } else {
                 unitPrice = 0;
                 paiseSnapshot = 0;
-                note = "Special Meal (Included in Monthly Plan)";
+                note = `${dishLabel} (Included in Monthly Plan)`;
               }
             }
 
@@ -132,6 +179,7 @@ export async function saveDailyMenuAction(input: {
               .from("meal_entries")
               .update({
                 is_special_opt_in: true,
+                special_choice: (hasPaneer || hasChicken) ? chosenDish : null,
                 unit_price: unitPrice,
                 price_paise_snapshot: paiseSnapshot,
                 override_note: note,
@@ -141,21 +189,30 @@ export async function saveDailyMenuAction(input: {
         }
 
         // 3. Send localized notification for Special Meal
-        const dishesSummary = s.items.slice(0, 3).join(", ");
         const formattedCutoff = formatTime12h(slotInfo.cutoffTime);
+        let specialSummary = "";
+        if (hasPaneer && hasChicken) {
+          specialSummary = `Paneer Special (₹${paneerPrice}) & Chicken Special (₹${chickenPrice})`;
+        } else if (hasChicken) {
+          specialSummary = `Chicken Special (₹${chickenPrice})`;
+        } else {
+          specialSummary = `Paneer Special (₹${paneerPrice})`;
+        }
 
         await sendBulkMessNotification({
           messId: input.messId,
           type: "menu_published",
           title: "Special Feast Menu Published! 🌟",
-          message: `Special Menu Published for ${s.slotName}: ${dishesSummary} (₹${specialPriceNum}/plate). Skip before ${formattedCutoff} if not eating.`,
+          message: `Special Menu Published for ${s.slotName}: ${specialSummary}. Choose your preference or skip before ${formattedCutoff}.`,
           actionUrl: "/customer/today",
           metadata: {
             date: input.date,
             isSpecial: true,
+            hasPaneer,
+            hasChicken,
+            paneerPrice,
+            chickenPrice,
             slotName: s.slotName,
-            dishes: dishesSummary,
-            specialPrice: specialPriceNum,
             cutoffTime: formattedCutoff,
           },
         });

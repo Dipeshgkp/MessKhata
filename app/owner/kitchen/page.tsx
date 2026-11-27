@@ -155,7 +155,7 @@ function KitchenDashboardContent() {
 
         const { data } = await supabase
           .from("meal_entries")
-          .select("id, date, status, price_paise_snapshot, override_note, is_special_opt_in, portion_type_id, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, default_portions, profiles:customer_id(full_name, phone))")
+          .select("id, date, status, price_paise_snapshot, override_note, is_special_opt_in, special_choice, portion_type_id, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, default_portions, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
           .eq("date", targetDateStr)
           .limit(1000);
@@ -178,7 +178,12 @@ function KitchenDashboardContent() {
                 if (match) walkInName = match[1];
               }
 
+              const specialChoice = (entry.special_choice as "paneer" | "chicken") ||
+                (entry.override_note?.toLowerCase().includes("chicken") ? "chicken" :
+                 entry.override_note?.toLowerCase().includes("paneer") ? "paneer" : null);
+
               const isSpecial = Boolean(
+                specialChoice ||
                 entry.is_special_opt_in ||
                 (entry.price_paise_snapshot && entry.price_paise_snapshot > 8000) ||
                 (entry.override_note && entry.override_note.toLowerCase().includes("special"))
@@ -204,6 +209,7 @@ function KitchenDashboardContent() {
                 portion,
                 isSpecial,
                 isSpecialOptIn: isSpecial,
+                specialChoice,
                 status: entry.status || "expected",
                 pricePaise: entry.price_paise_snapshot || (portion === "HALF" ? 6000 : 8000),
                 isWalkIn,
@@ -619,7 +625,13 @@ function KitchenDashboardContent() {
           {/* KPI 4: SPECIALS / CUSTOM / SKIPPED */}
           <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] shadow-xs flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
-              {kpis.customPlates > 0
+              {(kpis.paneerPlates > 0 || kpis.chickenPlates > 0)
+                ? (language === "hi"
+                    ? "पनीर व चिकन विशेष थालियां"
+                    : language === "mr"
+                    ? "पनीर व चिकन विशेष ताटे"
+                    : "Paneer & Chicken Specials")
+                : kpis.customPlates > 0
                 ? "Custom & Specials"
                 : specialMenuInfo.isSpecial
                 ? (language === "hi"
@@ -630,7 +642,21 @@ function KitchenDashboardContent() {
                 : "Specials / Skips"}
             </span>
             <div className="text-2xl sm:text-3xl font-black font-numeric tabular-nums text-[#B45309] mt-1 tracking-tight">
-              {kpis.customPlates > 0 ? `${kpis.customPlates} Custom` : `${kpis.specialOptIns} Special`}
+              {(kpis.paneerPlates > 0 || kpis.chickenPlates > 0) ? (
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-emerald-800 text-lg sm:text-2xl">
+                    {kpis.paneerPlates} <span className="text-xs font-bold">{language === "hi" ? "पनीर" : language === "mr" ? "पनीर" : "Paneer"}</span>
+                  </span>
+                  <span className="text-amber-700 font-bold">•</span>
+                  <span className="text-amber-900 text-lg sm:text-2xl">
+                    {kpis.chickenPlates} <span className="text-xs font-bold">{language === "hi" ? "चिकन" : language === "mr" ? "चिकन" : "Chicken"}</span>
+                  </span>
+                </div>
+              ) : kpis.customPlates > 0 ? (
+                `${kpis.customPlates} Custom`
+              ) : (
+                `${kpis.specialOptIns} Special`
+              )}
             </div>
             <div className="text-[10px] text-[#B45309] font-bold font-numeric mt-1 flex flex-wrap items-center gap-1">
               {kpis.customPlates > 0 &&
@@ -777,11 +803,19 @@ function KitchenDashboardContent() {
                           : t("halfDiet")}
                       </span>
 
-                      {member.isSpecial && (
+                      {member.specialChoice === "chicken" ? (
+                        <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">
+                          {language === "hi" ? "चिकन विशेष" : language === "mr" ? "चिकन विशेष" : "Chicken Special"}
+                        </span>
+                      ) : member.specialChoice === "paneer" ? (
+                        <span className="text-[10px] font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded">
+                          {language === "hi" ? "पनीर विशेष" : language === "mr" ? "पनीर विशेष" : "Paneer Special"}
+                        </span>
+                      ) : member.isSpecial ? (
                         <span className="text-[10px] font-bold text-[#B45309] bg-[#FEF3C7] px-1.5 rounded">
                           +Special Feast
                         </span>
-                      )}
+                      ) : null}
 
                       <span className="font-numeric text-[#667085] text-[11px]">
                         {formatPaise(member.pricePaise)}

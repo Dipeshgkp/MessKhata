@@ -25,7 +25,12 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { updateCustomerProfileAction, requestAccountDeletionAction } from "@/app/actions/customerActions";
+import {
+  updateCustomerProfileAction,
+  requestAccountDeletionAction,
+  updateDefaultSpecialChoiceAction,
+} from "@/app/actions/customerActions";
+import { cn } from "@/lib/utils";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { createClient } from "@/lib/supabase/client";
@@ -48,6 +53,8 @@ export default function CustomerAccountPage() {
   const [email, setEmail] = useState("");
   const [joinedMesses, setJoinedMesses] = useState<JoinedMessItem[]>([]);
   const [activeMessId, setActiveMessId] = useState("");
+  const [activeMembershipId, setActiveMembershipId] = useState("");
+  const [defaultSpecialChoice, setDefaultSpecialChoice] = useState<"paneer" | "chicken" | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -69,7 +76,7 @@ export default function CustomerAccountPage() {
       // Load real memberships
       const { data: mems } = await supabase
         .from("memberships")
-        .select("id, mess_id, status, messes (id, name, join_code)")
+        .select("id, mess_id, status, default_special_choice, messes (id, name, join_code)")
         .eq("customer_id", user.id);
 
       if (mems && mems.length > 0) {
@@ -81,10 +88,27 @@ export default function CustomerAccountPage() {
           isActive: m.status === "approved",
         }));
         setJoinedMesses(mapped);
-        if (mapped[0]) setActiveMessId(mapped[0].id);
+        if (mapped[0]) {
+          setActiveMessId(mapped[0].id);
+          setActiveMembershipId((mems as any[])[0].id);
+          setDefaultSpecialChoice((mems as any[])[0].default_special_choice || null);
+        }
       }
     });
   }, []);
+
+  const handleUpdateDefaultChoice = async (choice: "paneer" | "chicken") => {
+    if (!activeMembershipId) return;
+    setDefaultSpecialChoice(choice);
+    const res = await updateDefaultSpecialChoiceAction({
+      membershipId: activeMembershipId,
+      defaultChoice: choice,
+    });
+    if (res.success) {
+      setSaveMessage(t("specialPreferenceSavedToast") || "Special meal preference updated!");
+      setTimeout(() => setSaveMessage(""), 3500);
+    }
+  };
 
   // Notification Preferences
   const [notifyCutoff, setNotifyCutoff] = useState(true);
@@ -304,6 +328,72 @@ export default function CustomerAccountPage() {
           </div>
         </Card>
 
+
+        {/* 3. Default Special Meal Preference */}
+        <Card elevated className="p-5 sm:p-6 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              <div>
+                <h2 className="text-sm font-bold text-[#101828]">
+                  {t("defaultSpecialChoiceLabel") || "Special Meal Preference"}
+                </h2>
+                <p className="text-[11px] text-[#667085]">
+                  Automatically assigned when both specials are offered on the daily menu.
+                </p>
+              </div>
+            </div>
+            {defaultSpecialChoice && (
+              <Badge variant={defaultSpecialChoice === "paneer" ? "emerald" : "amber"} size="sm">
+                {defaultSpecialChoice === "paneer" ? (t("paneerSpecial") || "Paneer Special") : (t("chickenSpecial") || "Chicken Special")}
+              </Badge>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => handleUpdateDefaultChoice("paneer")}
+              className={cn(
+                "p-3.5 rounded-xl border-2 text-left transition-all touch-target select-none flex items-center justify-between",
+                defaultSpecialChoice === "paneer"
+                  ? "bg-[#ECFDF3] border-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
+                  : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+              )}
+            >
+              <div>
+                <span className="text-xs font-black text-[#0F5132] block">
+                  {t("paneerSpecial") || "Paneer Special"}
+                </span>
+                <span className="text-[10px] text-slate-500">100% Vegetarian</span>
+              </div>
+              {defaultSpecialChoice === "paneer" && (
+                <CheckCircle2 className="w-4 h-4 text-[#0F5132]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleUpdateDefaultChoice("chicken")}
+              className={cn(
+                "p-3.5 rounded-xl border-2 text-left transition-all touch-target select-none flex items-center justify-between",
+                defaultSpecialChoice === "chicken"
+                  ? "bg-amber-50 border-amber-600 shadow-xs ring-1 ring-amber-600"
+                  : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+              )}
+            >
+              <div>
+                <span className="text-xs font-black text-amber-900 block">
+                  {t("chickenSpecial") || "Chicken Special"}
+                </span>
+                <span className="text-[10px] text-slate-500">Fresh Non-Veg</span>
+              </div>
+              {defaultSpecialChoice === "chicken" && (
+                <CheckCircle2 className="w-4 h-4 text-amber-700" />
+              )}
+            </button>
+          </div>
+        </Card>
 
         {/* 4. Notification Preferences */}
         <Card elevated className="p-5 sm:p-6 space-y-4">

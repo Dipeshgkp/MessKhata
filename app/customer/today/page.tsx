@@ -18,6 +18,7 @@ import {
   UtensilsCrossed,
   RotateCcw,
   ReceiptText,
+  Check,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
@@ -43,6 +44,7 @@ import {
 import {
   optInSpecialMealAction,
   applyCustomerPauseAction,
+  updateSpecialDishChoiceAction,
 } from "@/app/actions/customerActions";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -121,6 +123,7 @@ function CustomerTodayContent() {
   const [mealsEatenCount, setMealsEatenCount] = useState(0);
   const [skipsSavedCount, setSkipsSavedCount] = useState(0);
   const [isMonthlyPlan, setIsMonthlyPlan] = useState(false);
+  const [defaultSpecialChoice, setDefaultSpecialChoice] = useState<"paneer" | "chicken" | null>(null);
   const [activeMembershipId, setActiveMembershipId] = useState<string>("");
   const [activeMessId, setActiveMessId] = useState<string>("");
   const [activeMessName, setActiveMessName] = useState<string>("");
@@ -158,9 +161,13 @@ function CustomerTodayContent() {
         // Fetch membership plan type to distinguish Monthly Plan vs Pay-Per-Meal
         const { data: memberRecord }: any = await supabase
           .from("memberships")
-          .select("id, plan_id, plans(type)")
+          .select("id, plan_id, default_special_choice, plans(type)")
           .eq("id", targetMemId)
           .maybeSingle();
+
+        if (memberRecord?.default_special_choice) {
+          setDefaultSpecialChoice(memberRecord.default_special_choice);
+        }
 
         if (memberRecord?.plans?.type === "monthly") {
           setIsMonthlyPlan(true);
@@ -265,7 +272,7 @@ function CustomerTodayContent() {
         // 3. Fetch day menus for this mess and date
         let menuQuery = supabase
           .from("menus")
-          .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, meal_slots:slot_id(name)")
+          .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, has_paneer_special, paneer_price, has_chicken_special, chicken_price, meal_slots:slot_id(name)")
           .eq("date", selectedDate);
         if (activeMessId) {
           menuQuery = menuQuery.eq("mess_id", activeMessId);
@@ -282,6 +289,8 @@ function CustomerTodayContent() {
             slot_id,
             portion_type_id,
             is_special_opt_in,
+            special_choice,
+            override_note,
             price_paise_snapshot,
             meal_slots:slot_id (
               id,
@@ -336,12 +345,28 @@ function CustomerTodayContent() {
               ? "HALF"
               : "FULL";
 
-            const isSpecialMeal = Boolean(menu?.is_special);
-            const specialPriceRupees = menu?.special_price
-              ? Number(menu.special_price)
-              : menu?.special_price_paise
-              ? menu.special_price_paise / 100
-              : 120;
+            const hasPaneer = Boolean(menu?.has_paneer_special);
+            const hasChicken = Boolean(menu?.has_chicken_special);
+            const isSpecialMeal = Boolean(menu?.is_special || hasPaneer || hasChicken);
+            const paneerPrice = menu?.paneer_price != null ? Number(menu.paneer_price) : 100;
+            const chickenPrice = menu?.chicken_price != null ? Number(menu.chicken_price) : 120;
+
+            let specialChoice: "paneer" | "chicken" | null = (matchingEntry?.special_choice as "paneer" | "chicken") || null;
+            if (!specialChoice && isSpecialMeal) {
+              if (matchingEntry?.override_note?.toLowerCase().includes("chicken")) specialChoice = "chicken";
+              else if (matchingEntry?.override_note?.toLowerCase().includes("paneer")) specialChoice = "paneer";
+              else if (hasPaneer && !hasChicken) specialChoice = "paneer";
+              else if (hasChicken && !hasPaneer) specialChoice = "chicken";
+              else if (defaultSpecialChoice) specialChoice = defaultSpecialChoice;
+              else specialChoice = "paneer";
+            }
+
+            const specialPriceRupees = specialChoice === "chicken"
+              ? chickenPrice
+              : specialChoice === "paneer"
+              ? paneerPrice
+              : (menu?.special_price ? Number(menu.special_price) : 120);
+
             const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
 
             return {
@@ -361,6 +386,11 @@ function CustomerTodayContent() {
               fullPricePaise: 8000,
               menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
               isSpecial: isSpecialMeal,
+              hasPaneerSpecial: hasPaneer,
+              hasChickenSpecial: hasChicken,
+              paneerPriceRupees: paneerPrice,
+              chickenPriceRupees: chickenPrice,
+              specialChoice,
               specialLabel: menu?.special_label || "",
               specialPriceRupees,
               applySpecialSurchargeToMonthly: applySurcharge,
@@ -397,12 +427,28 @@ function CustomerTodayContent() {
             const isPreviousDay = entry.meal_slots?.cutoff_type === "previous_day_time";
             const cutoff = entry.meal_slots?.cutoff_time ? entry.meal_slots.cutoff_time.substring(0, 5) : computeSlotCutoffTime24h(entry.meal_slots);
 
-            const isSpecialMeal = Boolean(menu?.is_special);
-            const specialPriceRupees = menu?.special_price
-              ? Number(menu.special_price)
-              : menu?.special_price_paise
-              ? menu.special_price_paise / 100
-              : 120;
+            const hasPaneer = Boolean(menu?.has_paneer_special);
+            const hasChicken = Boolean(menu?.has_chicken_special);
+            const isSpecialMeal = Boolean(menu?.is_special || hasPaneer || hasChicken);
+            const paneerPrice = menu?.paneer_price != null ? Number(menu.paneer_price) : 100;
+            const chickenPrice = menu?.chicken_price != null ? Number(menu.chicken_price) : 120;
+
+            let specialChoice: "paneer" | "chicken" | null = (entry.special_choice as "paneer" | "chicken") || null;
+            if (!specialChoice && isSpecialMeal) {
+              if (entry.override_note?.toLowerCase().includes("chicken")) specialChoice = "chicken";
+              else if (entry.override_note?.toLowerCase().includes("paneer")) specialChoice = "paneer";
+              else if (hasPaneer && !hasChicken) specialChoice = "paneer";
+              else if (hasChicken && !hasPaneer) specialChoice = "chicken";
+              else if (defaultSpecialChoice) specialChoice = defaultSpecialChoice;
+              else specialChoice = "paneer";
+            }
+
+            const specialPriceRupees = specialChoice === "chicken"
+              ? chickenPrice
+              : specialChoice === "paneer"
+              ? paneerPrice
+              : (menu?.special_price ? Number(menu.special_price) : 120);
+
             const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
 
             return {
@@ -422,6 +468,11 @@ function CustomerTodayContent() {
               fullPricePaise: 8000,
               menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
               isSpecial: isSpecialMeal,
+              hasPaneerSpecial: hasPaneer,
+              hasChickenSpecial: hasChicken,
+              paneerPriceRupees: paneerPrice,
+              chickenPriceRupees: chickenPrice,
+              specialChoice,
               specialLabel: menu?.special_label || "",
               specialPriceRupees,
               applySpecialSurchargeToMonthly: applySurcharge,
@@ -625,6 +676,51 @@ function CustomerTodayContent() {
     );
     setFeedbackNotice(res.message);
     setTimeout(() => setFeedbackNotice(""), 2500);
+  };
+
+  // Switch Special Dish Choice (Paneer vs Chicken)
+  const handleSpecialChoiceSelect = async (
+    meal: any,
+    choice: "paneer" | "chicken",
+    saveAsDefault: boolean
+  ) => {
+    // Optimistic UI update
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === meal.id || (m.slotId && m.slotId === meal.slotId)
+          ? {
+              ...m,
+              specialChoice: choice,
+              specialPriceRupees: choice === "chicken" ? m.chickenPriceRupees : m.paneerPriceRupees,
+            }
+          : m
+      )
+    );
+
+    if (saveAsDefault) {
+      setDefaultSpecialChoice(choice);
+    }
+
+    try {
+      const res = await updateSpecialDishChoiceAction({
+        mealEntryId: meal.id,
+        choice,
+        cutoffTime24h: meal.cutoffTime24h,
+        dateStr: selectedDate,
+        saveAsDefault,
+      });
+
+      if (res.success) {
+        setFeedbackNotice(res.message);
+        setTimeout(() => setFeedbackNotice(""), 3500);
+      } else {
+        setErrorMessage(res.message);
+        setTimeout(() => setErrorMessage(""), 4500);
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Failed to switch special dish.");
+      setTimeout(() => setErrorMessage(""), 4500);
+    }
   };
 
   // Special Meal Opt-in Toggle Action
@@ -955,109 +1051,302 @@ function CustomerTodayContent() {
                     )}
                   </div>
 
-                  {/* Thumb-Friendly Controls: Segmented Portion Toggle (48px Touch Target) */}
-                  <div>
-                    <label className="text-xs font-semibold text-[#344054] block mb-1.5">
-                      Select Your Diet Portion
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        disabled={meal.status === "skipped" || isCutoffPassed}
-                        onClick={() => handlePortionSelect(meal.id, "HALF")}
-                        className={cn(
-                          "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
-                          meal.portion === "HALF" && meal.status !== "skipped"
-                            ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
-                            : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
-                          (meal.status === "skipped" || isCutoffPassed) &&
-                            "opacity-50 cursor-not-allowed"
-                        )}
-                      >
-                        <span>Half Diet</span>
-                        <span className="font-numeric">{formatPaise(meal.halfPricePaise)}</span>
-                      </button>
+                  {/* DIET / SPECIAL DISH SELECTION SECTION */}
+                  {meal.isSpecial ? (
+                    <div>
+                      {meal.hasPaneerSpecial && meal.hasChickenSpecial ? (
+                        defaultSpecialChoice === null ? (
+                          /* First-time prompt to select default preference */
+                          <div className="p-4 rounded-xl bg-amber-50 border-2 border-amber-300 space-y-3">
+                            <div>
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                                <span>{t("firstTimeSpecialPromptTitle") || "Choose Your Default Special Dish"}</span>
+                              </div>
+                              <p className="text-[11px] text-amber-800 mt-0.5 leading-snug">
+                                {t("firstTimeSpecialPromptSubtitle") || "Select Paneer or Chicken. You can switch daily before cutoff or in Settings."}
+                              </p>
+                            </div>
 
-                      <button
-                        type="button"
-                        disabled={meal.status === "skipped" || isCutoffPassed}
-                        onClick={() => handlePortionSelect(meal.id, "FULL")}
-                        className={cn(
-                          "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
-                          meal.portion === "FULL" && meal.status !== "skipped"
-                            ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
-                            : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
-                          (meal.status === "skipped" || isCutoffPassed) &&
-                            "opacity-50 cursor-not-allowed"
-                        )}
-                      >
-                        <span>Full Diet</span>
-                        <span className="font-numeric">{formatPaise(meal.fullPricePaise)}</span>
-                      </button>
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                disabled={meal.status === "skipped" || isCutoffPassed}
+                                onClick={() => handleSpecialChoiceSelect(meal, "paneer", true)}
+                                className={cn(
+                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
+                                  meal.specialChoice === "paneer" && meal.status !== "skipped"
+                                    ? "bg-[#ECFDF3] border-[#0F5132] ring-1 ring-[#0F5132] shadow-xs"
+                                    : "bg-white border-slate-200 hover:border-slate-300",
+                                  (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                                )}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <span className="font-extrabold text-xs text-[#0F5132]">{t("paneerSpecial") || "Paneer Special"}</span>
+                                  {meal.specialChoice === "paneer" && meal.status !== "skipped" && (
+                                    <Check className="w-4 h-4 text-[#0F5132]" />
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between w-full mt-1.5 text-[11px]">
+                                  <span className="font-numeric font-bold text-slate-700">
+                                    {isMonthlyPlan
+                                      ? meal.applySpecialSurchargeToMonthly
+                                        ? `+₹${Math.max(0, meal.paneerPriceRupees - 80)}`
+                                        : "₹0"
+                                      : `₹${meal.paneerPriceRupees}`}
+                                  </span>
+                                  <Badge variant="emerald" size="sm" className="text-[9px] py-0 px-1">100% Veg</Badge>
+                                </div>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={meal.status === "skipped" || isCutoffPassed}
+                                onClick={() => handleSpecialChoiceSelect(meal, "chicken", true)}
+                                className={cn(
+                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
+                                  meal.specialChoice === "chicken" && meal.status !== "skipped"
+                                    ? "bg-amber-50 border-amber-600 ring-1 ring-amber-600 shadow-xs"
+                                    : "bg-white border-slate-200 hover:border-slate-300",
+                                  (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                                )}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <span className="font-extrabold text-xs text-amber-900">{t("chickenSpecial") || "Chicken Special"}</span>
+                                  {meal.specialChoice === "chicken" && meal.status !== "skipped" && (
+                                    <Check className="w-4 h-4 text-amber-700" />
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between w-full mt-1.5 text-[11px]">
+                                  <span className="font-numeric font-bold text-slate-700">
+                                    {isMonthlyPlan
+                                      ? meal.applySpecialSurchargeToMonthly
+                                        ? `+₹${Math.max(0, meal.chickenPriceRupees - 80)}`
+                                        : "₹0"
+                                      : `₹${meal.chickenPriceRupees}`}
+                                  </span>
+                                  <Badge variant="amber" size="sm" className="text-[9px] py-0 px-1">Non-Veg</Badge>
+                                </div>
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* 1-Tap Per-Day Switcher when default exists */
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-semibold text-[#344054] flex items-center gap-1.5">
+                                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                                <span>{t("selectSpecialDish") || "Select Special Dish"}</span>
+                              </label>
+                              <span className="text-[11px] text-slate-500">
+                                {isCutoffPassed ? "Locked" : "1-tap switch before cutoff"}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2.5">
+                              {/* Paneer Option */}
+                              <button
+                                type="button"
+                                disabled={meal.status === "skipped" || isCutoffPassed}
+                                onClick={() => handleSpecialChoiceSelect(meal, "paneer", false)}
+                                className={cn(
+                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
+                                  meal.specialChoice === "paneer" && meal.status !== "skipped"
+                                    ? "bg-[#ECFDF3] border-[#0F5132] shadow-sm ring-1 ring-[#0F5132]"
+                                    : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]",
+                                  (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                                )}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <span className="text-xs font-black text-[#0F5132]">
+                                    {t("paneerSpecial") || "Paneer Special"}
+                                  </span>
+                                  {meal.specialChoice === "paneer" && meal.status !== "skipped" && (
+                                    <Check className="w-4 h-4 text-[#0F5132]" />
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between w-full mt-1.5 text-[11px]">
+                                  <span className="font-numeric font-bold text-slate-700">
+                                    {isMonthlyPlan
+                                      ? meal.applySpecialSurchargeToMonthly
+                                        ? `+₹${Math.max(0, meal.paneerPriceRupees - 80)}`
+                                        : "₹0"
+                                      : `₹${meal.paneerPriceRupees}`}
+                                  </span>
+                                  {meal.specialChoice === "paneer" && meal.status !== "skipped" && (
+                                    <Badge variant="emerald" size="sm" className="text-[9px] py-0 px-1">Selected</Badge>
+                                  )}
+                                </div>
+                              </button>
+
+                              {/* Chicken Option */}
+                              <button
+                                type="button"
+                                disabled={meal.status === "skipped" || isCutoffPassed}
+                                onClick={() => handleSpecialChoiceSelect(meal, "chicken", false)}
+                                className={cn(
+                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
+                                  meal.specialChoice === "chicken" && meal.status !== "skipped"
+                                    ? "bg-amber-50 border-amber-600 shadow-sm ring-1 ring-amber-600"
+                                    : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]",
+                                  (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                                )}
+                              >
+                                <div className="flex items-center justify-between w-full">
+                                  <span className="text-xs font-black text-amber-900">
+                                    {t("chickenSpecial") || "Chicken Special"}
+                                  </span>
+                                  {meal.specialChoice === "chicken" && meal.status !== "skipped" && (
+                                    <Check className="w-4 h-4 text-amber-700" />
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between w-full mt-1.5 text-[11px]">
+                                  <span className="font-numeric font-bold text-slate-700">
+                                    {isMonthlyPlan
+                                      ? meal.applySpecialSurchargeToMonthly
+                                        ? `+₹${Math.max(0, meal.chickenPriceRupees - 80)}`
+                                        : "₹0"
+                                      : `₹${meal.chickenPriceRupees}`}
+                                  </span>
+                                  {meal.specialChoice === "chicken" && meal.status !== "skipped" && (
+                                    <Badge variant="amber" size="sm" className="text-[9px] py-0 px-1">Selected</Badge>
+                                  )}
+                                </div>
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        /* Single Special Active */
+                        <div className="p-3.5 rounded-xl border bg-amber-50/60 border-amber-200 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                            <div>
+                              <span className="font-bold text-xs text-slate-900 block">
+                                {meal.hasPaneerSpecial
+                                  ? (t("paneerSpecial") || "Paneer Special")
+                                  : meal.hasChickenSpecial
+                                  ? (t("chickenSpecial") || "Chicken Special")
+                                  : (meal.specialLabel || "Special Feast Meal")}
+                              </span>
+                              <p className="text-[10px] text-slate-500 mt-0.5">
+                                {isMonthlyPlan
+                                  ? meal.applySpecialSurchargeToMonthly
+                                    ? `+₹${Math.max(0, (meal.hasPaneerSpecial ? meal.paneerPriceRupees : meal.chickenPriceRupees || 120) - 80)} extra on statement`
+                                    : "Included in your monthly package (₹0 extra)"
+                                  : `Pay-per-meal: ₹${meal.hasPaneerSpecial ? meal.paneerPriceRupees : meal.chickenPriceRupees || 120}`}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant="emerald" size="sm">Confirmed</Badge>
+                        </div>
+                      )}
                     </div>
+                  ) : (
+                    /* Standard Non-Special Day: Half Diet & Full Diet Buttons */
+                    <div>
+                      <label className="text-xs font-semibold text-[#344054] block mb-1.5">
+                        Select Your Diet Portion
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={meal.status === "skipped" || isCutoffPassed}
+                          onClick={() => handlePortionSelect(meal.id, "HALF")}
+                          className={cn(
+                            "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
+                            meal.portion === "HALF" && meal.status !== "skipped"
+                              ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
+                              : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
+                            (meal.status === "skipped" || isCutoffPassed) &&
+                              "opacity-50 cursor-not-allowed"
+                          )}
+                        >
+                          <span>Half Diet</span>
+                          <span className="font-numeric">{formatPaise(meal.halfPricePaise)}</span>
+                        </button>
 
-                    {/* Dynamic More Options / Special Thali Dropdown */}
-                    {meal.enabledCustomOptions && meal.enabledCustomOptions.length > 0 && (
-                      <div className="mt-2.5 pt-2 border-t border-dashed border-[#E4E7EC]">
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="text-[11px] font-semibold text-[#667085]">
-                            More Options / Special Thali
-                          </label>
-                          {meal.portion === "CUSTOM" && (
-                            <button
-                              type="button"
-                              onClick={() => handlePortionSelect(meal.id, "FULL")}
-                              className="text-[10px] text-[#0F5132] font-semibold hover:underline"
+                        <button
+                          type="button"
+                          disabled={meal.status === "skipped" || isCutoffPassed}
+                          onClick={() => handlePortionSelect(meal.id, "FULL")}
+                          className={cn(
+                            "h-12 rounded-lg border font-bold text-xs flex items-center justify-between px-3.5 transition-all touch-target select-none",
+                            meal.portion === "FULL" && meal.status !== "skipped"
+                              ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] shadow-xs ring-1 ring-[#0F5132]"
+                              : "bg-white border-[#D0D5DD] text-[#475467] hover:bg-[#F9FAFB]",
+                            (meal.status === "skipped" || isCutoffPassed) &&
+                              "opacity-50 cursor-not-allowed"
+                          )}
+                        >
+                          <span>Full Diet</span>
+                          <span className="font-numeric">{formatPaise(meal.fullPricePaise)}</span>
+                        </button>
+                      </div>
+
+                      {/* Dynamic More Options / Special Thali Dropdown */}
+                      {meal.enabledCustomOptions && meal.enabledCustomOptions.length > 0 && (
+                        <div className="mt-2.5 pt-2 border-t border-dashed border-[#E4E7EC]">
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-[11px] font-semibold text-[#667085]">
+                              More Options / Special Thali
+                            </label>
+                            {meal.portion === "CUSTOM" && (
+                              <button
+                                type="button"
+                                onClick={() => handlePortionSelect(meal.id, "FULL")}
+                                className="text-[10px] text-[#0F5132] font-semibold hover:underline"
+                              >
+                                Reset to Standard Diet
+                              </button>
+                            )}
+                          </div>
+                          <div className="relative">
+                            <select
+                              disabled={meal.status === "skipped" || isCutoffPassed}
+                              value={meal.portion === "CUSTOM" ? meal.customPortionId || "" : ""}
+                              onChange={(e) => {
+                                const selectedId = e.target.value;
+                                if (!selectedId) {
+                                  handlePortionSelect(meal.id, "FULL");
+                                  return;
+                                }
+                                const opt = meal.enabledCustomOptions?.find((o: any) => o.id === selectedId);
+                                if (opt) {
+                                  handleCustomPortionSelect(meal.id, opt);
+                                }
+                              }}
+                              className={cn(
+                                "w-full h-10 px-3 pr-10 rounded-lg border text-xs font-semibold appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none [&::-ms-expand]:hidden bg-white transition-all cursor-pointer",
+                                meal.portion === "CUSTOM"
+                                  ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132]"
+                                  : "border-[#D0D5DD] text-[#344054] hover:border-[#98A2B3]",
+                                (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
+                              )}
                             >
-                              Reset to Standard Diet
-                            </button>
+                              <option value="">
+                                {meal.portion === "CUSTOM"
+                                  ? `Selected: ${meal.customPortionName} (${formatPaise(meal.customPricePaise || 0)})`
+                                  : "Choose a special option..."}
+                              </option>
+                              {meal.enabledCustomOptions.map((opt: any) => (
+                                <option key={opt.id} value={opt.id}>
+                                  {opt.name} — {formatPaise(opt.pricePaise)}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-[#667085] absolute right-2.5 top-3 pointer-events-none" />
+                          </div>
+                          {meal.portion === "CUSTOM" && (
+                            <div className="mt-1 text-[11px] font-medium text-[#0F5132] flex items-center justify-between">
+                              <span>Active: {meal.customPortionName}</span>
+                              <span className="font-numeric font-bold">{formatPaise(meal.customPricePaise || 0)}</span>
+                            </div>
                           )}
                         </div>
-                        <div className="relative">
-                          <select
-                            disabled={meal.status === "skipped" || isCutoffPassed}
-                            value={meal.portion === "CUSTOM" ? meal.customPortionId || "" : ""}
-                            onChange={(e) => {
-                              const selectedId = e.target.value;
-                              if (!selectedId) {
-                                handlePortionSelect(meal.id, "FULL");
-                                return;
-                              }
-                              const opt = meal.enabledCustomOptions?.find((o: any) => o.id === selectedId);
-                              if (opt) {
-                                handleCustomPortionSelect(meal.id, opt);
-                              }
-                            }}
-                            className={cn(
-                              "w-full h-10 px-3 pr-10 rounded-lg border text-xs font-semibold appearance-none [appearance:none] [-webkit-appearance:none] [-moz-appearance:none] bg-none [&::-ms-expand]:hidden bg-white transition-all cursor-pointer",
-                              meal.portion === "CUSTOM"
-                                ? "bg-[#ECFDF3] border-[#0F5132] text-[#0F5132] ring-1 ring-[#0F5132]"
-                                : "border-[#D0D5DD] text-[#344054] hover:border-[#98A2B3]",
-                              (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
-                            )}
-                          >
-                            <option value="">
-                              {meal.portion === "CUSTOM"
-                                ? `Selected: ${meal.customPortionName} (${formatPaise(meal.customPricePaise || 0)})`
-                                : "Choose a special option..."}
-                            </option>
-                            {meal.enabledCustomOptions.map((opt: any) => (
-                              <option key={opt.id} value={opt.id}>
-                                {opt.name} — {formatPaise(opt.pricePaise)}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="w-4 h-4 text-[#667085] absolute right-2.5 top-3 pointer-events-none" />
-                        </div>
-                        {meal.portion === "CUSTOM" && (
-                          <div className="mt-1 text-[11px] font-medium text-[#0F5132] flex items-center justify-between">
-                            <span>Active: {meal.customPortionName}</span>
-                            <span className="font-numeric font-bold">{formatPaise(meal.customPricePaise || 0)}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Full-Width Action Button (48px Touch Target) */}
                   <div className="pt-1 space-y-2">

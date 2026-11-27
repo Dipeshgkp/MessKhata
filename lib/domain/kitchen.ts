@@ -12,6 +12,7 @@ export interface KitchenMealRecord {
   customPortionName?: string;
   isSpecialOptIn?: boolean;
   isSpecial?: boolean;
+  specialChoice?: "paneer" | "chicken" | null;
   pricePaise: number;
   overrideNote?: string;
   isWalkIn?: boolean;
@@ -26,6 +27,8 @@ export interface KitchenHeadcountKPIs {
   skippedPlates: number;
   specialCount: number;
   specialOptIns: number;
+  paneerPlates: number;
+  chickenPlates: number;
   eatenPlates: number;
   expectedRevenuePaise: number;
   totalExpectedRevenuePaise: number;
@@ -43,6 +46,8 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
   const customBreakdown: Record<string, number> = {};
   let skippedPlates = 0;
   let specialCount = 0;
+  let paneerPlates = 0;
+  let chickenPlates = 0;
   let eatenPlates = 0;
   let expectedRevenuePaise = 0;
   let eatenRevenuePaise = 0;
@@ -64,7 +69,13 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
       customBreakdown[optionName] = (customBreakdown[optionName] || 0) + 1;
     }
 
-    if (record.isSpecialOptIn || record.isSpecial) {
+    if (record.specialChoice === "paneer") {
+      paneerPlates++;
+      specialCount++;
+    } else if (record.specialChoice === "chicken") {
+      chickenPlates++;
+      specialCount++;
+    } else if (record.isSpecialOptIn || record.isSpecial) {
       specialCount++;
     }
 
@@ -87,6 +98,8 @@ export function calculateKitchenKPIs(records: KitchenMealRecord[]): KitchenHeadc
     skippedPlates,
     specialCount,
     specialOptIns: specialCount,
+    paneerPlates,
+    chickenPlates,
     eatenPlates,
     expectedRevenuePaise,
     totalExpectedRevenuePaise: expectedRevenuePaise,
@@ -134,6 +147,13 @@ export function formatWhatsAppCookSlip(params: {
     const customLines = Object.entries(kpis.customBreakdown || {}).map(
       ([optionName, count]) => `- ${optionName}: ${count}`
     );
+    const specialLines = (kpis.paneerPlates > 0 || kpis.chickenPlates > 0)
+      ? [
+          `- पनीर विशेष थाली: ${kpis.paneerPlates}`,
+          `- चिकन विशेष थाली: ${kpis.chickenPlates}`,
+        ]
+      : (kpis.specialCount > 0 ? [`- विशेष दावत थाली${priceTag}: ${kpis.specialCount}`] : []);
+
     const lines = [
       `*${messName.toUpperCase()} - रसोईए की पर्ची (आज का खाना)*`,
       `तारीख: ${dateStr} | समय: ${slotName} (${servingTime})`,
@@ -143,7 +163,7 @@ export function formatWhatsAppCookSlip(params: {
       `- पूरी थाली: ${kpis.fullPlates}`,
       `- आधी थाली: ${kpis.halfPlates}`,
       ...customLines,
-      kpis.specialCount > 0 ? `- विशेष दावत थाली${priceTag}: ${kpis.specialCount}` : null,
+      ...specialLines,
       `- छुट्टी पर (खाना न बनाएं): ${kpis.skippedPlates}`,
       `----------------------------------------`,
       `आज के व्यंजन: ${menuSummary || "अभी दर्ज नहीं किए गए"}\n----------------------------------------`,
@@ -161,6 +181,13 @@ export function formatWhatsAppCookSlip(params: {
     const customLines = Object.entries(kpis.customBreakdown || {}).map(
       ([optionName, count]) => `- ${optionName}: ${count}`
     );
+    const specialLines = (kpis.paneerPlates > 0 || kpis.chickenPlates > 0)
+      ? [
+          `- पनीर विशेष ताट: ${kpis.paneerPlates}`,
+          `- चिकन विशेष ताट: ${kpis.chickenPlates}`,
+        ]
+      : (kpis.specialCount > 0 ? [`- विशेष मेजवानी ताट${priceTag}: ${kpis.specialCount}`] : []);
+
     const lines = [
       `*${messName.toUpperCase()} - स्वयंपाक्याची चिठ्ठी (आजचे जेवण)*`,
       `तारीख: ${dateStr} | वेळ: ${slotName} (${servingTime})`,
@@ -170,7 +197,7 @@ export function formatWhatsAppCookSlip(params: {
       `- पूर्ण थाळी: ${kpis.fullPlates}`,
       `- अर्धी थाळी: ${kpis.halfPlates}`,
       ...customLines,
-      kpis.specialCount > 0 ? `- विशेष मेजवानी ताट${priceTag}: ${kpis.specialCount}` : null,
+      ...specialLines,
       `- सुट्टीवर (जेवण बनवू नये): ${kpis.skippedPlates}`,
       `----------------------------------------`,
       `आजचे पदार्थ: ${menuSummary || "अद्याप नोंदवलेले नाहीत"}\n----------------------------------------`,
@@ -185,6 +212,13 @@ export function formatWhatsAppCookSlip(params: {
     ([optionName, count]) => `- ${optionName}: ${count}`
   );
 
+  const specialLines = (kpis.paneerPlates > 0 || kpis.chickenPlates > 0)
+    ? [
+        `- Paneer Special Plates: ${kpis.paneerPlates}`,
+        `- Chicken Special Plates: ${kpis.chickenPlates}`,
+      ]
+    : (kpis.specialCount > 0 ? [`- Special Feast Plates${priceTag}: ${kpis.specialCount}`] : []);
+
   const statusText = isCutoffPassed
     ? "Status: LOCKED (Cutoff passed in Asia/Kolkata)"
     : "Status: LIVE HEADCOUNT (Pre-Cutoff in Asia/Kolkata)";
@@ -198,7 +232,7 @@ export function formatWhatsAppCookSlip(params: {
     `- Full Thalis: ${kpis.fullPlates}`,
     `- Half Thalis: ${kpis.halfPlates}`,
     ...customLines,
-    kpis.specialCount > 0 ? `- Special Feast Plates${priceTag}: ${kpis.specialCount}` : null,
+    ...specialLines,
     `- Skipped (Do Not Cook): ${kpis.skippedPlates}`,
     `----------------------------------------`,
     `Menu: ${menuSummary || "Not published yet for this slot"}\n----------------------------------------`,
