@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Sparkles,
   Compass,
+  LogOut,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
@@ -150,10 +151,10 @@ export default function LandingPage() {
       {/* STICKY TOP NAVBAR                                         */}
       {/* ========================================================= */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC]">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-6 h-14 max-w-7xl mx-auto">
           <Link href="/" className="hover:opacity-95 transition-opacity shrink-0">
             <span className="sm:hidden">
-              <MessKhataLogo size="sm" withBadge={false} />
+              <MessKhataLogo size="sm" withBadge={false} className="gap-1.5" />
             </span>
             <span className="hidden sm:inline-flex">
               <MessKhataLogo size="md" withBadge />
@@ -185,7 +186,7 @@ export default function LandingPage() {
                       ? "/customer/pending"
                       : "/join"
                   }
-                  className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-2.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                  className="h-9 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 shadow-sm transition-colors select-none"
                 >
                   <span className="hidden sm:inline">
                     {userSession.role === "founder"
@@ -202,31 +203,32 @@ export default function LandingPage() {
                   </span>
                   <span className="sm:hidden">
                     {userSession.role === "founder"
-                      ? "Admin →"
+                      ? "Admin"
                       : userSession.hasOwnedMess
-                      ? "Kitchen →"
+                      ? "Kitchen"
                       : userSession.role === "owner"
-                      ? "Setup →"
+                      ? "Setup"
                       : userSession.hasApprovedMembership
-                      ? "My Khata →"
+                      ? "My Khata"
                       : userSession.hasPendingMembership
-                      ? "Pending →"
-                      : "Join →"}
+                      ? "Pending"
+                      : "Join"}
                   </span>
                 </Link>
 
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center justify-center font-semibold rounded-lg transition-colors text-xs text-[#667085] hover:text-[#B42318] hover:bg-[#FEF3F2] px-2 sm:px-3 h-10 min-h-[44px] select-none border border-transparent hover:border-[#FECDCA]"
+                  className="h-9 px-2 sm:px-2.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg whitespace-nowrap inline-flex items-center gap-1 transition-colors select-none cursor-pointer"
                 >
-                  {t("signOut")}
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden xs:inline">{t("signOut")}</span>
                 </button>
               </>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center font-bold rounded-lg transition-colors text-xs px-3.5 sm:px-4 h-10 min-h-[44px] whitespace-nowrap bg-[#0F5132] text-white hover:bg-[#0B3D26] shadow-sm select-none"
+                className="h-9 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 shadow-sm transition-colors select-none"
               >
                 {t("signIn")}
               </Link>

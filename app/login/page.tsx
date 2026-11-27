@@ -281,18 +281,25 @@ function LoginContent() {
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
       {/* Top Simple Header */}
-      <header className="px-4 py-4 sm:px-8 border-b border-[#E4E7EC] bg-white flex items-center justify-between gap-2">
-        <Link href="/" className="hover:opacity-95 transition-opacity">
-          <MessKhataLogo size="md" withBadge />
-        </Link>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <LanguageSwitcher />
-          <Link
-            href="/"
-            className="text-xs font-semibold text-[#475467] hover:text-[#101828]"
-          >
-            {t("homeLink")}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC]">
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-6 h-14 max-w-7xl mx-auto">
+          <Link href="/" className="hover:opacity-95 transition-opacity shrink-0">
+            <span className="sm:hidden">
+              <MessKhataLogo size="sm" withBadge={false} />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <MessKhataLogo size="md" withBadge />
+            </span>
           </Link>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <LanguageSwitcher />
+            <Link
+              href="/"
+              className="h-9 px-3 text-xs sm:text-sm font-semibold rounded-lg text-[#475467] hover:text-[#101828] hover:bg-slate-50 inline-flex items-center transition-colors"
+            >
+              {t("homeLink")}
+            </Link>
+          </div>
         </div>
       </header>
 

@@ -332,8 +332,8 @@ export function AppShell({
       {/* ========================================================= */}
       {/* MOBILE STICKY TOP BAR (< 768px)                           */}
       {/* ========================================================= */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-2 sm:px-4 h-14 flex items-center justify-between gap-1 sm:gap-2">
-        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 max-w-7xl mx-auto w-full">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 shrink-0">
           <Link href="/" className="hover:opacity-90 shrink-0">
             <div className="sm:hidden">
               <MessKhataLogo size="sm" withBadge={false} />
@@ -354,7 +354,7 @@ export function AppShell({
             className="min-w-0 flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
             title={role === "customer" ? "Manage Joined Messes" : "Manage Mess Settings"}
           >
-            <p className="text-xs font-bold text-[#101828] truncate max-w-[70px] xs:max-w-[100px] sm:max-w-[140px] leading-snug">
+            <p className="text-xs font-bold text-[#101828] truncate max-w-[80px] xs:max-w-[110px] sm:max-w-[140px] leading-snug">
               {messName}
             </p>
             <p className="text-[9px] sm:text-[10px] font-numeric font-medium text-[#0F5132] whitespace-nowrap leading-tight">
@@ -363,7 +363,7 @@ export function AppShell({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <LanguageSwitcher />
           <Badge
             variant={role === "customer" ? "emerald" : "amber"}
@@ -375,12 +375,12 @@ export function AppShell({
           </Badge>
           <button
             onClick={() => setIsNotifDrawerOpen(true)}
-            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#667085] hover:text-[#101828] rounded-full hover:bg-[#F2F4F7] transition-colors relative"
+            className="h-9 w-9 flex items-center justify-center p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
             aria-label="Notifications"
           >
             <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B45309]" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B45309]" />
             )}
           </button>
         </div>
