@@ -99,7 +99,9 @@ export function CookSlipModal({
               )
             }
           >
-            {copied ? "Copied for WhatsApp!" : "Copy for WhatsApp"}
+            {copied
+              ? (language === "hi" ? "कॉपी हो गया!" : language === "mr" ? "कॉपी झाले!" : "Copied for WhatsApp!")
+              : (language === "hi" ? "व्हाट्सएप के लिए कॉपी करें" : language === "mr" ? "व्हॉट्सॲपसाठी कॉपी करा" : "Copy for WhatsApp")}
           </Button>
 
           <Button
@@ -108,12 +110,16 @@ export function CookSlipModal({
             onClick={handlePrint}
             leftIcon={<Printer className="w-4 h-4" />}
           >
-            Print Slip
+            {language === "hi" ? "पर्ची प्रिंट करें" : language === "mr" ? "चिठ्ठी प्रिंट करा" : "Print Slip"}
           </Button>
         </div>
 
         <p className="text-[11px] text-[#667085] text-center">
-          Format is optimized for instant pasting into kitchen WhatsApp groups.
+          {language === "hi"
+            ? "यह प्रारूप व्हाट्सएप ग्रुप में सीधे भेजने के लिए तैयार किया गया है।"
+            : language === "mr"
+            ? "हे प्रारूप व्हॉट्सॲप ग्रुपवर थेट पाठवण्यासाठी तयार केले आहे."
+            : "Format is optimized for instant pasting into kitchen WhatsApp groups."}
         </p>
       </div>
     </BottomSheet>

@@ -502,12 +502,12 @@ function KitchenDashboardContent() {
             suppressHydrationWarning
           >
             {cutoffStatus.isPassed
-              ? "Final Count • Cutoff Passed"
-              : `${cutoffStatus.formattedRemaining} • Live Headcount`}
+              ? (language === "hi" ? "अंतिम गिनती • समय समाप्त" : language === "mr" ? "अंतिम मोजणी • वेळ संपली" : "Final Count • Cutoff Passed")
+              : `${cutoffStatus.formattedRemaining} • ${t("liveHeadcount")}`}
           </Badge>
 
           <span className="text-xs text-[#667085] font-numeric" suppressHydrationWarning>
-            Cutoff: {cutoffStatus.formattedCutoffTime}
+            {t("skipCutoffLabel")}: {cutoffStatus.formattedCutoffTime}
           </span>
         </div>
 
@@ -604,7 +604,7 @@ function KitchenDashboardContent() {
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <Input
-                placeholder="Search member by name..."
+                placeholder={t("searchMemberPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 leftIcon={<Search className="w-4 h-4 text-[#667085]" />}
@@ -624,10 +624,10 @@ function KitchenDashboardContent() {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs font-bold">
             {(
               [
-                { id: "all", label: "All Members" },
-                { id: "pending", label: "Pending Mark" },
-                { id: "eating", label: "All Eating" },
-                { id: "skipped", label: "Skipped" },
+                { id: "all", label: t("allMembers") },
+                { id: "pending", label: t("pendingMark") },
+                { id: "eating", label: t("allEating") },
+                { id: "skipped", label: t("skippedLabel") },
               ] as const
             ).map((filter) => {
               const isSelected = activeFilter === filter.id;
@@ -687,7 +687,7 @@ function KitchenDashboardContent() {
                       </span>
                       {member.isWalkIn && (
                         <span className="text-[10px] font-bold bg-[#FEF3C7] text-[#B45309] px-1.5 rounded">
-                          Walk-in
+                          {t("walkInGuest")}
                         </span>
                       )}
                     </div>
@@ -707,8 +707,8 @@ function KitchenDashboardContent() {
                         {member.portion === "CUSTOM"
                           ? member.customPortionName || "Custom Thali"
                           : member.portion === "FULL"
-                          ? "Full Thali"
-                          : "Half Thali"}
+                          ? t("fullDiet")
+                          : t("halfDiet")}
                       </span>
 
                       {member.isSpecial && (
@@ -751,7 +751,7 @@ function KitchenDashboardContent() {
                         onClick={() => handleToggleEaten(member.id)}
                         className="h-10 px-3 rounded-lg border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] text-xs font-bold flex items-center gap-1 hover:bg-[#FDE68A] transition-colors touch-target"
                       >
-                        <span>Skipped</span>
+                        <span>{t("skippedLabel")}</span>
                       </button>
                     ) : isEaten ? (
                       <button
@@ -760,7 +760,7 @@ function KitchenDashboardContent() {
                         className="h-10 px-3 rounded-lg bg-[#0F5132] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs touch-target select-none"
                       >
                         <CheckCircle2 className="w-4 h-4 text-[#A7F3D0]" />
-                        <span>Eaten</span>
+                        <span>{t("eatenLabel")}</span>
                       </button>
                     ) : (
                       <button
@@ -768,7 +768,7 @@ function KitchenDashboardContent() {
                         onClick={() => handleToggleEaten(member.id)}
                         className="h-10 px-3 rounded-lg border border-[#0F5132] text-[#0F5132] hover:bg-[#ECFDF3] text-xs font-bold flex items-center gap-1 touch-target select-none"
                       >
-                        <span>Mark Eaten</span>
+                        <span>{t("markEaten")}</span>
                       </button>
                     )}
                   </div>
@@ -789,7 +789,7 @@ function KitchenDashboardContent() {
             className="w-full h-12 text-sm font-bold border-[#0F5132] text-[#0F5132] hover:bg-[#ECFDF3]"
             leftIcon={<CheckCircle2 className="w-4 h-4 text-[#0F5132]" />}
           >
-            Mark All Remaining Expected as Eaten
+            {t("markAllExpectedEaten")}
           </Button>
         </div>
 
@@ -801,23 +801,23 @@ function KitchenDashboardContent() {
           <div className="flex items-center justify-between text-xs">
             <span className="text-[#667085] font-medium flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#0F5132] animate-pulse" />
-              <span>Realtime Kitchen Sync</span>
+              <span>{t("realtimeKitchenSync")}</span>
             </span>
             <span className="text-[11px] text-[#0F5132] font-semibold">
-              Updated just now
+              {t("updatedJustNow")}
             </span>
           </div>
 
           <div className="flex items-center justify-between pt-1 border-t border-[#F2F4F7] text-xs font-numeric">
             <div>
-              <span className="text-[#667085] block text-[11px]">Marked Eaten Revenue</span>
+              <span className="text-[#667085] block text-[11px]">{t("markedEatenRevenue")}</span>
               <span className="text-base font-black text-[#0F5132]">
                 {formatPaise(kpis.markedEatenRevenuePaise)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[#667085] block text-[11px]">Total Expected Slot Revenue</span>
+              <span className="text-[#667085] block text-[11px]">{t("totalExpectedRevenue")}</span>
               <span className="text-base font-black text-[#101828]">
                 {formatPaise(kpis.totalExpectedRevenuePaise)}
               </span>

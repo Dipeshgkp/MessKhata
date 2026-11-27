@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 interface WalkInModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function WalkInModal({
   defaultFullPricePaise = 8000,
   defaultHalfPricePaise = 6000,
 }: WalkInModalProps) {
+  const { t, language } = useLanguage();
   const [guestName, setGuestName] = useState("");
   const [portion, setPortion] = useState<"HALF" | "FULL">("FULL");
   const [customPriceRupees, setCustomPriceRupees] = useState("80");
@@ -42,7 +44,7 @@ export function WalkInModal({
     e.preventDefault();
     const finalPricePaise = rupeesToPaise(customPriceRupees);
     onAddWalkIn({
-      name: guestName.trim() || `Walk-in Guest (${portion === "FULL" ? "Full" : "Half"})`,
+      name: guestName.trim() || `${t("walkInGuest")} (${portion === "FULL" ? t("fullDiet") : t("halfDiet")})`,
       portion,
       pricePaise: finalPricePaise,
       paymentMode,
@@ -55,13 +57,31 @@ export function WalkInModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Add Walk-in Guest"
-      description="Record an immediate guest or walk-in plate without recurring membership."
+      title={t("addWalkIn")}
+      description={
+        language === "hi"
+          ? "बिना सदस्यता वाले अतिथि या ग्राहक का तुरंत खाना दर्ज करें।"
+          : language === "mr"
+          ? "सभासदत्व नसलेल्या पाहुण्याचे त्वरित जेवण नोंदवा."
+          : "Record an immediate guest or walk-in plate without recurring membership."
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
-          label="Guest Name / Note (Optional)"
-          placeholder="e.g. Cash Guest / Walk-in Friend"
+          label={
+            language === "hi"
+              ? "अतिथि का नाम / विवरण (वैकल्पिक)"
+              : language === "mr"
+              ? "पाहुण्याचे नाव / टीप (ऐच्छिक)"
+              : "Guest Name / Note (Optional)"
+          }
+          placeholder={
+            language === "hi"
+              ? "उदा. नकद अतिथि / मित्र"
+              : language === "mr"
+              ? "उदा. रोख पाहुणा / मित्र"
+              : "e.g. Cash Guest / Walk-in Friend"
+          }
           value={guestName}
           onChange={(e) => setGuestName(e.target.value)}
           autoFocus
@@ -77,7 +97,7 @@ export function WalkInModal({
                 : "bg-white border-[#D0D5DD] text-[#475467]"
             }`}
           >
-            <span className="text-xs font-bold block">Half Diet</span>
+            <span className="text-xs font-bold block">{t("halfDiet")}</span>
             <span className="text-sm font-black font-numeric text-[#0F5132]">
               {formatPaise(defaultHalfPricePaise)}
             </span>
@@ -92,7 +112,7 @@ export function WalkInModal({
                 : "bg-white border-[#D0D5DD] text-[#475467]"
             }`}
           >
-            <span className="text-xs font-bold block">Full Diet</span>
+            <span className="text-xs font-bold block">{t("fullDiet")}</span>
             <span className="text-sm font-black font-numeric text-[#0F5132]">
               {formatPaise(defaultFullPricePaise)}
             </span>
@@ -101,7 +121,13 @@ export function WalkInModal({
 
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Rate Charged (₹)"
+            label={
+              language === "hi"
+                ? "शुल्क दर (₹)"
+                : language === "mr"
+                ? "आकारलेला दर (₹)"
+                : "Rate Charged (₹)"
+            }
             value={customPriceRupees}
             onChange={(e) => setCustomPriceRupees(e.target.value)}
             leftIcon={<span className="font-bold text-xs">₹</span>}
@@ -110,23 +136,26 @@ export function WalkInModal({
           />
 
           <Select
-            label="Payment Mode"
+            label={t("paymentMode")}
             value={paymentMode}
             onChange={(e) => setPaymentMode(e.target.value as any)}
             className="appearance-none pr-10"
             options={[
-              { value: "upi", label: "UPI (PhonePe / GPay)" },
-              { value: "cash", label: "Cash Handover" },
+              { value: "upi", label: "UPI" },
+              {
+                value: "cash",
+                label: language === "hi" ? "नकद" : language === "mr" ? "रोख" : "Cash",
+              },
             ]}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-2">
           <Button type="button" variant="secondary" size="lg" onClick={onClose}>
-            Cancel
+            {language === "hi" ? "रद्द करें" : language === "mr" ? "रद्द करा" : "Cancel"}
           </Button>
           <Button type="submit" variant="primary" size="lg">
-            Record Plate
+            {t("addWalkIn")}
           </Button>
         </div>
       </form>

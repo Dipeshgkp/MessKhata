@@ -291,7 +291,7 @@ Thank you for your cooperation!
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-              Mess Holidays &amp; Scheduled Closures
+              {t("holidaysTitle")}
             </h1>
             <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
               Declare full-day or single-slot closures. On closed dates, students are charged ₹0 and kitchen prep is disabled.
@@ -304,7 +304,7 @@ Thank you for your cooperation!
             onClick={() => setIsAddModalOpen(true)}
             leftIcon={<Plus className="w-4 h-4" />}
           >
-            Add Holiday
+            {t("declareHoliday")}
           </Button>
         </div>
 
@@ -429,8 +429,14 @@ Thank you for your cooperation!
       <BottomSheet
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        title="Declare Mess Closure / Holiday"
-        description="Students will see this closure in their app. No late meal skips or food cooked."
+        title={t("declareHoliday")}
+        description={
+          language === "hi"
+            ? "विद्यार्थियों को उनके ऐप में छुट्टी दिखाई देगी और ₹0 शुल्क लगेगा।"
+            : language === "mr"
+            ? "विद्यार्थ्यांना त्यांच्या ॲपमध्ये सुट्टी दिसेल आणि ₹० शुल्क आकारले जाईल."
+            : "Students will see this closure in their app. No late meal skips or food cooked."
+        }
       >
         <form onSubmit={handleAddHoliday} className="space-y-4">
           <div className="space-y-1.5">
@@ -475,19 +481,49 @@ Thank you for your cooperation!
           </div>
 
           <Select
-            label="Which Slot is Closed?"
+            label={t("holidaySlot")}
             value={newSlot}
             onChange={(e) => setNewSlot(e.target.value as any)}
             options={[
-              { value: "ALL", label: "Full Day (All Lunch & Dinner Slots Closed)" },
-              { value: "LUNCH", label: "Lunch Only Closed (Dinner will be served)" },
-              { value: "DINNER", label: "Dinner Only Closed (Lunch will be served)" },
+              {
+                value: "ALL",
+                label:
+                  language === "hi"
+                    ? "पूरा दिन (दोपहर और रात दोनों बंद)"
+                    : language === "mr"
+                    ? "पूर्ण दिवस (दुपार आणि रात्र दोन्ही बंद)"
+                    : "Full Day (All Lunch & Dinner Slots Closed)",
+              },
+              {
+                value: "LUNCH",
+                label:
+                  language === "hi"
+                    ? "केवल दोपहर बंद (रात को खाना मिलेगा)"
+                    : language === "mr"
+                    ? "फक्त दुपार बंद (रात्री जेवण मिळेल)"
+                    : "Lunch Only Closed (Dinner will be served)",
+              },
+              {
+                value: "DINNER",
+                label:
+                  language === "hi"
+                    ? "केवल रात बंद (दोपहर को खाना मिलेगा)"
+                    : language === "mr"
+                    ? "फक्त रात्र बंद (दुपारी जेवण मिळेल)"
+                    : "Dinner Only Closed (Lunch will be served)",
+              },
             ]}
           />
 
           <Input
-            label="Reason for Closure"
-            placeholder="e.g. Diwali Festival / Sunday Kitchen Cleaning"
+            label={t("holidayReason")}
+            placeholder={
+              language === "hi"
+                ? "उदा. दिवाली का त्योहार / रसोई की सफाई"
+                : language === "mr"
+                ? "उदा. दिवाळी सण / स्वयंपाकघर स्वच्छता"
+                : "e.g. Diwali Festival / Sunday Kitchen Cleaning"
+            }
             value={newReason}
             onChange={(e) => setNewReason(e.target.value)}
             required
@@ -497,7 +533,11 @@ Thank you for your cooperation!
           <div className="p-3 bg-[#FEF3C7] border border-[#FDE68A] rounded-xl text-xs text-[#78350F] flex items-start gap-2">
             <Info className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
             <span>
-              All registered student accounts will automatically have ₹0 debited on this date.
+              {language === "hi"
+                ? "सभी पंजीकृत विद्यार्थियों के खाते से इस दिन स्वतः ₹0 काटे जाएंगे।"
+                : language === "mr"
+                ? "सर्व नोंदणीकृत विद्यार्थ्यांच्या खात्यातून या दिवशी आपोआप ₹० आकारले जातील."
+                : "All registered student accounts will automatically have ₹0 debited on this date."}
             </span>
           </div>
 
@@ -508,10 +548,10 @@ Thank you for your cooperation!
               size="lg"
               onClick={() => setIsAddModalOpen(false)}
             >
-              Cancel
+              {language === "hi" ? "रद्द करें" : language === "mr" ? "रद्द करा" : "Cancel"}
             </Button>
             <Button type="submit" variant="primary" size="lg">
-              Confirm Closure
+              {t("saveHoliday")}
             </Button>
           </div>
         </form>

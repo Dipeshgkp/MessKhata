@@ -197,6 +197,150 @@ export interface TranslationDictionary {
   viewAll: string;
   back: string;
   close: string;
+
+  // Owner Mess Setup Wizard & Stepper
+  ownerMessSetupWizard: string;
+  printQr: string;
+  printQrStandee: string;
+  setupProgress: string;
+  readyToPublish: string;
+  stepOfFiveCompleted: string;
+  stepBasicsTitle: string;
+  stepBasicsSubtitle: string;
+  stepScheduleTitle: string;
+  stepScheduleSubtitle: string;
+  stepPortionsTitle: string;
+  stepPortionsSubtitle: string;
+  stepPlansTitle: string;
+  stepPlansSubtitle: string;
+  stepRulesTitle: string;
+  stepRulesSubtitle: string;
+
+  // Step 1: Basics
+  step1Heading: string;
+  step1Subheading: string;
+  messNameLabel: string;
+  messNamePlaceholder: string;
+  messLocationLabel: string;
+  messLocationPlaceholder: string;
+  ownerContactPhoneLabel: string;
+  studentQuickJoinCode: string;
+  directLink: string;
+  viewQrStandee: string;
+  listInStudentDiscovery: string;
+  publicBadge: string;
+  inviteOnlyBadge: string;
+  discoveryDescription: string;
+  areaLandmarkLabel: string;
+  dietTypeLabel: string;
+  pureVeg: string;
+  vegNonVeg: string;
+
+  // Step 2: Schedule
+  step2Heading: string;
+  step2Subheading: string;
+  addCustomSlot: string;
+  quickPresets: string;
+  servingStartTime: string;
+  servingEndTime: string;
+  openWeekdays: string;
+  presetLunchOnly: string;
+  presetDinnerOnly: string;
+  presetLunchDinner: string;
+  presetThreeSlots: string;
+  morningBreakfast: string;
+  lunch: string;
+  eveningSnacks: string;
+  dinner: string;
+
+  // Step 3: Portions
+  step3Heading: string;
+  step3Subheading: string;
+  slotPortionsHeading: string;
+  primaryDietPortions: string;
+  defaultBadge: string;
+  customSpecialHeading: string;
+  customSpecialSub: string;
+  addCustomOption: string;
+  portionNamePlaceholder: string;
+  pricePlaceholder: string;
+  shortNotePlaceholder: string;
+
+  // Step 4: Plans
+  step4Heading: string;
+  step4Subheading: string;
+  payPerMealHeading: string;
+  mostFlexible: string;
+  payPerMealDesc: string;
+  monthlyFlatHeading: string;
+  predictableRevenue: string;
+  monthlyFlatDesc: string;
+  monthlyPackagePriceLabel: string;
+  enableSkipCredit: string;
+  creditPerSkipLabel: string;
+  maxSkipsCreditedLabel: string;
+
+  // Step 5: Rules & Cutoffs
+  step5Heading: string;
+  step5Subheading: string;
+  skipCutoffRuleSuffix: string;
+  servingPrefix: string;
+  cutoffDayLabel: string;
+  sameDayCutoffBadge: string;
+  previousDayCutoffBadge: string;
+  sameDayOption: string;
+  previousDayOption: string;
+  cutoffDeadlineTimeLabel: string;
+  studentsMustSkipBefore: string;
+  onThePreviousDay: string;
+  onTheSameDay: string;
+  afterCutoffLockedDesc: string;
+  walkInGuestHeading: string;
+  walkInGuestDesc: string;
+  allowSelfPauseHeading: string;
+  allowSelfPauseDesc: string;
+  ownerUpiIdLabel: string;
+  ownerUpiIdHint: string;
+
+  // Review & Navigation
+  configReview: string;
+  configReviewDesc: string;
+  editRules: string;
+  publishMessAndActivate: string;
+  previousStep: string;
+  reviewAndFinish: string;
+  stepPrefix: string;
+  stepOf: string;
+  openDaysWeek: string;
+  customSpecialsPrefix: string;
+  weekdayMon: string;
+  weekdayTue: string;
+  weekdayWed: string;
+  weekdayThu: string;
+  weekdayFri: string;
+  weekdaySat: string;
+  weekdaySun: string;
+
+  // Settings & Kitchen extras
+  settingsSubtitle: string;
+  messProfile: string;
+  copyLink: string;
+  copied: string;
+  upiPaymentTitle: string;
+  uploadQrImage: string;
+  manageHolidays: string;
+  deleteMessRequest: string;
+  needSupportHelp: string;
+  contactSupportDesk: string;
+  allMembers: string;
+  pendingMark: string;
+  allEating: string;
+  searchMemberPlaceholder: string;
+  markAllExpectedEaten: string;
+  realtimeKitchenSync: string;
+  updatedJustNow: string;
+  markedEatenRevenue: string;
+  totalExpectedRevenue: string;
 }
 
 export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
@@ -399,6 +543,151 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     viewAll: "View All",
     back: "Back",
     close: "Close",
+
+    // Owner Mess Setup Wizard & Stepper
+    ownerMessSetupWizard: "Owner Mess Setup Wizard",
+    printQr: "Print QR",
+    printQrStandee: "Print QR Standee",
+    setupProgress: "Setup Progress",
+    readyToPublish: "Ready to Publish",
+    stepOfFiveCompleted: "of 5 Completed",
+    stepBasicsTitle: "Basics",
+    stepBasicsSubtitle: "Name, address & QR standee",
+    stepScheduleTitle: "Schedule",
+    stepScheduleSubtitle: "Meal slots & 7-day timings",
+    stepPortionsTitle: "Portions & Rates",
+    stepPortionsSubtitle: "Half and Full plate pricing",
+    stepPlansTitle: "Billing Plans",
+    stepPlansSubtitle: "Pay-per-meal or monthly flat",
+    stepRulesTitle: "Rules & Cutoffs",
+    stepRulesSubtitle: "Skip cutoff, pause & UPI ID",
+
+    // Step 1: Basics
+    step1Heading: "Mess Basics & Quick Join",
+    step1Subheading: "Your unique mess identifier, address, and printable QR standee for hostel dining tables.",
+    messNameLabel: "Mess / Tiffin Name",
+    messNamePlaceholder: "e.g. Sai Krupa Tiffin & Mess",
+    messLocationLabel: "Mess Location / Campus Area",
+    messLocationPlaceholder: "e.g. Lane 4, Near MIT World Peace University, Kothrud, Pune",
+    ownerContactPhoneLabel: "Owner Contact Phone (WhatsApp)",
+    studentQuickJoinCode: "Student Quick-Join Code",
+    directLink: "Direct Link:",
+    viewQrStandee: "View QR Standee",
+    listInStudentDiscovery: "List my mess in student discovery",
+    publicBadge: "Public",
+    inviteOnlyBadge: "Invite-Only",
+    discoveryDescription:
+      "When ON, students can find your mess name, landmark, and veg/non-veg tag. Your phone number and UPI ID stay private until you approve them.",
+    areaLandmarkLabel: "Area / Campus Landmark",
+    dietTypeLabel: "Diet Type",
+    pureVeg: "Pure Veg",
+    vegNonVeg: "Veg / Non-Veg",
+
+    // Step 2: Schedule
+    step2Heading: "Meal Slots & Weekday Schedule",
+    step2Subheading: "Configure serving timings and days open. Supports 1, 2, or 3+ custom meal slots.",
+    addCustomSlot: "Add Custom Slot",
+    quickPresets: "Quick Preset Configurations",
+    servingStartTime: "Serving Start Time",
+    servingEndTime: "Serving End Time",
+    openWeekdays: "Open Weekdays",
+    presetLunchOnly: "Lunch Only",
+    presetDinnerOnly: "Dinner Only",
+    presetLunchDinner: "Lunch & Dinner",
+    presetThreeSlots: "Morning, Lunch & Dinner",
+    morningBreakfast: "Breakfast / Morning",
+    lunch: "Lunch",
+    eveningSnacks: "Evening Snacks",
+    dinner: "Dinner",
+
+    // Step 3: Portions
+    step3Heading: "Portion Types & Pricing",
+    step3Subheading: "Define Half ₹60, Full ₹80, or custom meal options for each configured slot.",
+    slotPortionsHeading: "Slot Portions",
+    primaryDietPortions: "Primary Diet Portions",
+    defaultBadge: "Default",
+    customSpecialHeading: "Custom Meal & Special Thalis (Optional)",
+    customSpecialSub: "Hidden by default. Toggle ON per day in the Daily Menu Manager.",
+    addCustomOption: "Add Custom Option",
+    portionNamePlaceholder: "Portion Name",
+    pricePlaceholder: "Price (₹)",
+    shortNotePlaceholder: "Short note (e.g. extra curry & sweet)",
+
+    // Step 4: Plans
+    step4Heading: "Billing Plan Styles",
+    step4Subheading: "Enable one or more customer billing options for your mess.",
+    payPerMealHeading: "Pay-Per-Meal (Actual Consumed)",
+    mostFlexible: "Most Flexible",
+    payPerMealDesc: "Billed per plate eaten or expected. ₹0 charged when student skips before cutoff.",
+    monthlyFlatHeading: "Monthly Flat Package (Fixed Advance)",
+    predictableRevenue: "Predictable Revenue",
+    monthlyFlatDesc: "Fixed monthly subscription fee paid at beginning of cycle.",
+    monthlyPackagePriceLabel: "Monthly Package Price (₹)",
+    enableSkipCredit: "Enable Skip Credit Deduction Rule",
+    creditPerSkipLabel: "Credit per meal skipped (₹)",
+    maxSkipsCreditedLabel: "Max skips credited / month",
+
+    // Step 5: Rules & Cutoffs
+    step5Heading: "Cutoff Rules & Operations",
+    step5Subheading: "Prevent food waste and late skip disputes with automated cutoff enforcement.",
+    skipCutoffRuleSuffix: "Skip Cutoff Rule",
+    servingPrefix: "Serving:",
+    cutoffDayLabel: "Cutoff Day",
+    sameDayCutoffBadge: "Same Day Cutoff",
+    previousDayCutoffBadge: "Previous Day Cutoff",
+    sameDayOption: "Same Day",
+    previousDayOption: "Previous Day",
+    cutoffDeadlineTimeLabel: "Cutoff Deadline Time",
+    studentsMustSkipBefore: "Students must skip before",
+    onThePreviousDay: "on the previous day",
+    onTheSameDay: "on the same day",
+    afterCutoffLockedDesc: "After cutoff, student app disables skip toggle and kitchen plate count is locked.",
+    walkInGuestHeading: "Walk-in Guest Mode",
+    walkInGuestDesc: "Allow one-time walk-ins or guest eaters without monthly membership.",
+    allowSelfPauseHeading: "Allow Student Self-Pause",
+    allowSelfPauseDesc: "Students can declare 3-15 day pauses during semester exams or vacation.",
+    ownerUpiIdLabel: "Owner UPI ID (for Auto QR Bill Payments)",
+    ownerUpiIdHint: "Students scan and pay dues directly to this VPA",
+
+    // Review & Navigation
+    configReview: "Configuration Review",
+    configReviewDesc: "Review your setup rules. Click \"Publish Mess\" to make your join code and live headcount active.",
+    editRules: "Edit Rules",
+    publishMessAndActivate: "Publish Mess & Activate",
+    previousStep: "Previous Step",
+    reviewAndFinish: "Review & Finish",
+    stepPrefix: "Step",
+    stepOf: "Step",
+    openDaysWeek: "Open 7 Days a week",
+    customSpecialsPrefix: "Custom Specials:",
+    weekdayMon: "Mon",
+    weekdayTue: "Tue",
+    weekdayWed: "Wed",
+    weekdayThu: "Thu",
+    weekdayFri: "Fri",
+    weekdaySat: "Sat",
+    weekdaySun: "Sun",
+
+    // Settings & Kitchen extras
+    settingsSubtitle: "Manage operating rules, portion prices, UPI QR code, and student cutoff enforcement.",
+    messProfile: "Mess Profile",
+    copyLink: "Copy Link",
+    copied: "Copied",
+    upiPaymentTitle: "UPI ID & Payment Collection",
+    uploadQrImage: "Upload New QR Image",
+    manageHolidays: "Manage Holidays",
+    deleteMessRequest: "Request Mess Deletion",
+    needSupportHelp: "Need assistance with your mess setup?",
+    contactSupportDesk: "Contact the dedicated MessKhata owner support desk",
+    allMembers: "All Members",
+    pendingMark: "Pending Mark",
+    allEating: "All Eating",
+    searchMemberPlaceholder: "Search member by name...",
+    markAllExpectedEaten: "Mark All Remaining Expected as Eaten",
+    realtimeKitchenSync: "Realtime Kitchen Sync",
+    updatedJustNow: "Updated just now",
+    markedEatenRevenue: "Marked Eaten Revenue",
+    totalExpectedRevenue: "Total Expected Slot Revenue",
   },
 
   hi: {
@@ -600,6 +889,151 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     viewAll: "सभी देखें",
     back: "वापस जाएं",
     close: "बंद करें",
+
+    // Owner Mess Setup Wizard & Stepper
+    ownerMessSetupWizard: "मेस सेटअप मार्गदर्शक",
+    printQr: "QR कार्ड प्रिंट करें",
+    printQrStandee: "QR कार्ड प्रिंट करें",
+    setupProgress: "सेटअप प्रगति",
+    readyToPublish: "प्रकाशित करने के लिए तैयार",
+    stepOfFiveCompleted: "5 में से चरण पूरे",
+    stepBasicsTitle: "बुनियादी जानकारी",
+    stepBasicsSubtitle: "नाम, पता और QR कार्ड",
+    stepScheduleTitle: "भोजन का समय",
+    stepScheduleSubtitle: "भोजन की पाली और साप्ताहिक समय",
+    stepPortionsTitle: "थाली और दर",
+    stepPortionsSubtitle: "आधी और पूरी थाली के दाम",
+    stepPlansTitle: "बिलिंग योजना",
+    stepPlansSubtitle: "प्रति थाली या मासिक शुल्क",
+    stepRulesTitle: "नियम और अंतिम समय",
+    stepRulesSubtitle: "भोजन रद्द समय, छुट्टी और UPI",
+
+    // Step 1: Basics
+    step1Heading: "मेस की बुनियादी जानकारी और त्वरित कोड",
+    step1Subheading: "आपकी मेस का विशिष्ट कोड, पता और भोजन टेबल हेतु प्रिंट करने योग्य QR कार्ड।",
+    messNameLabel: "मेस / टिफिन का नाम",
+    messNamePlaceholder: "उदा. साई कृपा टिफिन व मेस",
+    messLocationLabel: "मेस का पता / परिसर",
+    messLocationPlaceholder: "उदा. गली नंबर 4, कॉलेज के पास, पुणे",
+    ownerContactPhoneLabel: "मालिक का संपर्क फोन (व्हाट्सएप)",
+    studentQuickJoinCode: "छात्रों के जुड़ने का कोड",
+    directLink: "सीधा लिंक:",
+    viewQrStandee: "QR कार्ड देखें",
+    listInStudentDiscovery: "छात्र खोज में मेरी मेस दिखाएं",
+    publicBadge: "सार्वजनिक",
+    inviteOnlyBadge: "केवल आमंत्रण",
+    discoveryDescription:
+      "चालू करने पर छात्र आपकी मेस का नाम, मुख्य स्थान और शाकाहारी/मांसाहारी देख सकेंगे। आपका फोन नंबर और UPI मंज़ूरी मिलने तक निजी रहेंगे।",
+    areaLandmarkLabel: "क्षेत्र / मुख्य पहचान स्थान",
+    dietTypeLabel: "भोजन का प्रकार",
+    pureVeg: "शुद्ध शाकाहारी",
+    vegNonVeg: "शाकाहारी व मांसाहारी",
+
+    // Step 2: Schedule
+    step2Heading: "भोजन का समय और साप्ताहिक दिवस",
+    step2Subheading: "परोसने का समय और चालू दिन तय करें। 1, 2 या 3+ समय जोड़ सकते हैं।",
+    addCustomSlot: "नया भोजन समय जोड़ें",
+    quickPresets: "त्वरित पूर्व-निर्धारित समय",
+    servingStartTime: "परोसना शुरू होने का समय",
+    servingEndTime: "परोसना समाप्त होने का समय",
+    openWeekdays: "सप्ताह के खुले दिन",
+    presetLunchOnly: "केवल दोपहर का भोजन",
+    presetDinnerOnly: "केवल रात का भोजन",
+    presetLunchDinner: "दोपहर व रात का भोजन",
+    presetThreeSlots: "सुबह, दोपहर व रात",
+    morningBreakfast: "सुबह का नाश्ता",
+    lunch: "दोपहर का भोजन",
+    eveningSnacks: "शाम का नाश्ता",
+    dinner: "रात का भोजन",
+
+    // Step 3: Portions
+    step3Heading: "थाली के प्रकार और दाम",
+    step3Subheading: "प्रत्येक समय के लिए आधी थाली ₹60, पूरी थाली ₹80 या अन्य विकल्प तय करें।",
+    slotPortionsHeading: "थाली के प्रकार",
+    primaryDietPortions: "मुख्य थालियां",
+    defaultBadge: "मुख्य थाली",
+    customSpecialHeading: "विशेष थालियां व व्यंजन (वैकल्पिक)",
+    customSpecialSub: "दैनिक मेन्यू में आवश्यकतानुसार चालू कर सकते हैं।",
+    addCustomOption: "विशेष थाली जोड़ें",
+    portionNamePlaceholder: "थाली का नाम",
+    pricePlaceholder: "दाम (₹)",
+    shortNotePlaceholder: "संक्षिप्त विवरण (उदा. अतिरिक्त सब्ज़ी व मीठा)",
+
+    // Step 4: Plans
+    step4Heading: "बिलिंग और सदस्यता योजनाएं",
+    step4Subheading: "अपनी मेस के लिए एक या अधिक भुगतान योजनाएं चालू करें।",
+    payPerMealHeading: "प्रति थाली भुगतान (खाए अनुसार)",
+    mostFlexible: "सबसे सुविधाजनक",
+    payPerMealDesc: "जितनी थालियां खाई जाएं केवल उतना बिल। समय से पहले छुट्टी बताने पर ₹0 शुल्क।",
+    monthlyFlatHeading: "मासिक एकमुश्त पैकेज (निश्चित अग्रिम)",
+    predictableRevenue: "निश्चित मासिक आय",
+    monthlyFlatDesc: "महीने की शुरुआत में निश्चित शुल्क लिया जाता है।",
+    monthlyPackagePriceLabel: "मासिक पैकेज दर (₹)",
+    enableSkipCredit: "छुट्टी पर बिल में छूट (क्रेडिट) नियम चालू करें",
+    creditPerSkipLabel: "प्रति छुट्टी छूट राशि (₹)",
+    maxSkipsCreditedLabel: "महीने में अधिकतम छूट योग्य छुट्टियां",
+
+    // Step 5: Rules & Cutoffs
+    step5Heading: "अंतिम समय और संचालन नियम",
+    step5Subheading: "तय समय के बाद भोजन रद्द होने से रोकें और खाना बर्बाद होने से बचाएं।",
+    skipCutoffRuleSuffix: "रद्द करने का अंतिम समय",
+    servingPrefix: "परोसने का समय:",
+    cutoffDayLabel: "छुट्टी बताने का दिन",
+    sameDayCutoffBadge: "उसी दिन का अंतिम समय",
+    previousDayCutoffBadge: "एक दिन पहले का अंतिम समय",
+    sameDayOption: "उसी दिन",
+    previousDayOption: "एक दिन पहले",
+    cutoffDeadlineTimeLabel: "रद्द करने की अंतिम समय-सीमा",
+    studentsMustSkipBefore: "छात्रों को",
+    onThePreviousDay: "एक दिन पहले तक भोजन रद्द करना होगा।",
+    onTheSameDay: "उसी दिन तक भोजन रद्द करना होगा।",
+    afterCutoffLockedDesc: "अंतिम समय के बाद छात्र भोजन रद्द नहीं कर पाएंगे और रसोई की गिनती लॉक हो जाएगी।",
+    walkInGuestHeading: "अतिरिक्त अतिथि / मेहमान मोड",
+    walkInGuestDesc: "बिना मासिक सदस्यता वाले नए व कभी-कभार आने वाले मेहमानों की अनुमति दें।",
+    allowSelfPauseHeading: "छात्रों को लंबी छुट्टी (पॉज़) की अनुमति दें",
+    allowSelfPauseDesc: "परीक्षा या छुट्टियों के दौरान छात्र 3-15 दिनों की छुट्टी दर्ज कर सकते हैं।",
+    ownerUpiIdLabel: "मालिक का UPI ID (QR बिल भुगतान हेतु)",
+    ownerUpiIdHint: "छात्र QR कोड स्कैन करके सीधे इस पते पर बकाया राशि का भुगतान करेंगे",
+
+    // Review & Navigation
+    configReview: "नियम समीक्षा",
+    configReviewDesc: "अपने बनाए नियमों की जांच करें। मेस कोड और रसोई की गिनती चालू करने के लिए \"मेस प्रकाशित करें\" पर क्लिक करें।",
+    editRules: "नियम बदलें",
+    publishMessAndActivate: "मेस प्रकाशित करें और चालू करें",
+    previousStep: "पिछला चरण",
+    reviewAndFinish: "समीक्षा करें और पूरा करें",
+    stepPrefix: "चरण",
+    stepOf: "चरण",
+    openDaysWeek: "सप्ताह के सातों दिन खुला",
+    customSpecialsPrefix: "विशेष थालियां:",
+    weekdayMon: "सोम",
+    weekdayTue: "मंगल",
+    weekdayWed: "बुध",
+    weekdayThu: "गुरु",
+    weekdayFri: "शुक्र",
+    weekdaySat: "शनि",
+    weekdaySun: "रवि",
+
+    // Settings & Kitchen extras
+    settingsSubtitle: "नियम, थाली की दरें, UPI QR और अंतिम समय का प्रबंधन करें।",
+    messProfile: "मेस विवरण",
+    copyLink: "लिंक कॉपी करें",
+    copied: "कॉपी हो गया",
+    upiPaymentTitle: "UPI और भुगतान प्राप्ति",
+    uploadQrImage: "नया QR फोटो लगाएं",
+    manageHolidays: "छुट्टियों का प्रबंधन करें",
+    deleteMessRequest: "मेस हटाने का अनुरोध",
+    needSupportHelp: "मेस व्यवस्था में सहायता चाहिए?",
+    contactSupportDesk: "मेसखाता सहायता केंद्र से संपर्क करें",
+    allMembers: "सभी सदस्य",
+    pendingMark: "बाकी सदस्य",
+    allEating: "खाना खाने वाले",
+    searchMemberPlaceholder: "सदस्य का नाम खोजें...",
+    markAllExpectedEaten: "बाकी सभी को खाना खिलाया दर्ज करें",
+    realtimeKitchenSync: "रसोई का सीधा मिलान",
+    updatedJustNow: "अभी-अभी अपडेट हुआ",
+    markedEatenRevenue: "खाए गए भोजन की राशि",
+    totalExpectedRevenue: "अपेक्षित कुल राशि",
   },
 
   mr: {
@@ -801,6 +1235,151 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     viewAll: "सर्व पहा",
     back: "मागे जा",
     close: "बंद करा",
+
+    // Owner Mess Setup Wizard & Stepper
+    ownerMessSetupWizard: "मेस सेटअप मार्गदर्शक",
+    printQr: "QR कार्ड प्रिंट करा",
+    printQrStandee: "QR कार्ड प्रिंट करा",
+    setupProgress: "सेटअप प्रगती",
+    readyToPublish: "प्रकाशित करण्यासाठी तयार",
+    stepOfFiveCompleted: "५ पैकी टप्पे पूर्ण",
+    stepBasicsTitle: "प्राथमिक माहिती",
+    stepBasicsSubtitle: "नाव, पत्ता आणि QR कार्ड",
+    stepScheduleTitle: "जेवणाची वेळ",
+    stepScheduleSubtitle: "जेवणाच्या वेळा आणि साप्ताहिक दिवस",
+    stepPortionsTitle: "थाळी आणि दर",
+    stepPortionsSubtitle: "अर्धी आणि पूर्ण थाळीचे दर",
+    stepPlansTitle: "बिलिंग योजना",
+    stepPlansSubtitle: "प्रति थाळी किंवा मासिक शुल्क",
+    stepRulesTitle: "नियम आणि अंतिम वेळ",
+    stepRulesSubtitle: "जेवण रद्द वेळ, सुट्टी आणि UPI",
+
+    // Step 1: Basics
+    step1Heading: "मेसची प्राथमिक माहिती आणि कोड",
+    step1Subheading: "आपल्या मेसचा विशिष्ट कोड, पत्ता आणि टेबलवर ठेवण्यासाठी प्रिंट करण्यायोग्य QR कार्ड.",
+    messNameLabel: "मेस / टिफिनचे नाव",
+    messNamePlaceholder: "उदा. साई कृपा टिफिन व मेस",
+    messLocationLabel: "मेसचा पत्ता / परिसर",
+    messLocationPlaceholder: "उदा. गल्ली क्र. ४, कॉलेज जवळ, पुणे",
+    ownerContactPhoneLabel: "मालकाचा संपर्क फोन (व्हॉट्सॲप)",
+    studentQuickJoinCode: "विद्यार्थी जोडणी कोड",
+    directLink: "थेट लिंक:",
+    viewQrStandee: "QR कार्ड पहा",
+    listInStudentDiscovery: "विद्यार्थी शोधात माझी मेस दाखवा",
+    publicBadge: "सार्वजनिक",
+    inviteOnlyBadge: "फक्त निमंत्रण",
+    discoveryDescription:
+      "सुरू केल्यास विद्यार्थी मेसचे नाव, पत्ता आणि शाकाहारी/मांसाहारी पाहू शकतील. आपला फोन व UPI मंजूर करेपर्यंत गोपनीय राहील.",
+    areaLandmarkLabel: "परिसर / मुख्य ओळख",
+    dietTypeLabel: "जेवणाचा प्रकार",
+    pureVeg: "शुद्ध शाकाहारी",
+    vegNonVeg: "शाकाहारी व मांसाहारी",
+
+    // Step 2: Schedule
+    step2Heading: "जेवणाची वेळ आणि साप्ताहिक दिवस",
+    step2Subheading: "वाढण्याची वेळ आणि सुरू दिवस ठरवा. १, २ किंवा ३+ वेळा जोडता येतात.",
+    addCustomSlot: "नवीन जेवणाची वेळ जोडा",
+    quickPresets: "त्वरित पर्याय",
+    servingStartTime: "सुरू होण्याची वेळ",
+    servingEndTime: "समाप्त होण्याची वेळ",
+    openWeekdays: "आठवड्याचे सुरू दिवस",
+    presetLunchOnly: "फक्त दुपारचे जेवण",
+    presetDinnerOnly: "फक्त रात्रीचे जेवण",
+    presetLunchDinner: "दुपार आणि रात्रीचे जेवण",
+    presetThreeSlots: "सकाळ, दुपार आणि रात्र",
+    morningBreakfast: "सकाळचा नाश्ता",
+    lunch: "दुपारचे जेवण",
+    eveningSnacks: "संध्याकाळचा नाश्ता",
+    dinner: "रात्रीचे जेवण",
+
+    // Step 3: Portions
+    step3Heading: "थाळीचे प्रकार आणि दर",
+    step3Subheading: "प्रत्येक वेळेसाठी अर्धी थाळी ₹६०, पूर्ण थाळी ₹८० किंवा इतर दर ठरवा.",
+    slotPortionsHeading: "थाळीचे प्रकार",
+    primaryDietPortions: "मुख्य थाळ्या",
+    defaultBadge: "मुख्य थाळी",
+    customSpecialHeading: "विशेष थाळ्या व पदार्थ (ऐच्छिक)",
+    customSpecialSub: "दैनिक मेन्यूमध्ये गरजेनुसार सुरू करू शकता.",
+    addCustomOption: "विशेष थाळी जोडा",
+    portionNamePlaceholder: "थाळीचे नाव",
+    pricePlaceholder: "दर (₹)",
+    shortNotePlaceholder: "थोडक्यात माहिती (उदा. जास्तीची भाजी व गोड)",
+
+    // Step 4: Plans
+    step4Heading: "बिलिंग आणि सभासदत्व योजना",
+    step4Subheading: "आपल्या मेससाठी एक किंवा अधिक पेमेंट योजना सुरू करा.",
+    payPerMealHeading: "प्रति थाळी पेमेंट (खाल्ल्यानुसार)",
+    mostFlexible: "सर्वात सोपे",
+    payPerMealDesc: "जितक्या थाळ्या खाल तेवढेच बिल. वेळेपूर्वी सुट्टी कळवल्यास ₹० आकारणी.",
+    monthlyFlatHeading: "मासिक एकरकमी पॅकेज (निश्चित आगाऊ)",
+    predictableRevenue: "निश्चित मासिक उत्पन्न",
+    monthlyFlatDesc: "महिन्याच्या सुरुवातीला निश्चित शुल्क घेतले जाते.",
+    monthlyPackagePriceLabel: "मासिक पॅकेज दर (₹)",
+    enableSkipCredit: "सुट्टीवर बिलात सूट (क्रेडिट) नियम सुरू करा",
+    creditPerSkipLabel: "प्रति सुट्टी सूट रक्कम (₹)",
+    maxSkipsCreditedLabel: "महिन्यात जास्तीत जास्त सूट मिळणाऱ्या सुट्ट्या",
+
+    // Step 5: Rules & Cutoffs
+    step5Heading: "अंतिम वेळ आणि कामकाज नियम",
+    step5Subheading: "ठरलेल्या वेळेनंतर जेवण रद्द होणे थांबवा आणि अन्न वाया जाणे टाळा.",
+    skipCutoffRuleSuffix: "रद्द करण्याची अंतिम वेळ",
+    servingPrefix: "वाढण्याची वेळ:",
+    cutoffDayLabel: "सुट्टी कळवण्याचा दिवस",
+    sameDayCutoffBadge: "त्याच दिवसाची अंतिम वेळ",
+    previousDayCutoffBadge: "आदल्या दिवसाची अंतिम वेळ",
+    sameDayOption: "त्याच दिवशी",
+    previousDayOption: "आदल्या दिवशी",
+    cutoffDeadlineTimeLabel: "रद्द करण्याची अंतिम वेळ",
+    studentsMustSkipBefore: "विद्यार्थ्यांना",
+    onThePreviousDay: "आदल्या दिवशीपर्यंत जेवण रद्द करावे लागेल.",
+    onTheSameDay: "त्याच दिवशीपर्यंत जेवण रद्द करावे लागेल.",
+    afterCutoffLockedDesc: "अंतिम वेळेनंतर विद्यार्थ्यांना जेवण रद्द करता येणार नाही आणि स्वयंपाकघरातील मोजणी लॉक होईल.",
+    walkInGuestHeading: "बाहेरचे पाहुणे मोड",
+    walkInGuestDesc: "विना मासिक सभासदत्व असलेल्या पाहुण्यांची सोय करा.",
+    allowSelfPauseHeading: "विद्यार्थ्यांना लांब सुट्टीची मुभा द्या",
+    allowSelfPauseDesc: "परीक्षेच्या काळात किंवा सुट्ट्यांमध्ये विद्यार्थी ३-१५ दिवसांची सुट्टी नोंदवू शकतात.",
+    ownerUpiIdLabel: "मालकाचा UPI ID (QR बिल पेमेंटसाठी)",
+    ownerUpiIdHint: "विद्यार्थी QR कोड स्कॅन करून थेट या पत्त्यावर बाकी रक्कम भरतील",
+
+    // Review & Navigation
+    configReview: "नियम तपासणी",
+    configReviewDesc: "आपल्या नियमांची खात्री करा. मेस कोड आणि स्वयंपाकघरातील मोजणी सुरू करण्यासाठी \"मेस प्रकाशित करा\" वर क्लिक करा.",
+    editRules: "नियम बदला",
+    publishMessAndActivate: "मेस प्रकाशित करा आणि सुरू करा",
+    previousStep: "मागील टप्पा",
+    reviewAndFinish: "तपासा आणि पूर्ण करा",
+    stepPrefix: "टप्पा",
+    stepOf: "टप्पा",
+    openDaysWeek: "आठवड्याचे सातही दिवस सुरू",
+    customSpecialsPrefix: "विशेष थाळ्या:",
+    weekdayMon: "सोम",
+    weekdayTue: "मंगळ",
+    weekdayWed: "बुध",
+    weekdayThu: "गुरू",
+    weekdayFri: "शुक्र",
+    weekdaySat: "शनि",
+    weekdaySun: "रवि",
+
+    // Settings & Kitchen extras
+    settingsSubtitle: "नियम, ताटांचे दर, UPI QR आणि अंतिम वेळेचे व्यवस्थापन करा.",
+    messProfile: "मेस तपशील",
+    copyLink: "लिंक कॉपी करा",
+    copied: "कॉपी झाले",
+    upiPaymentTitle: "UPI आणि पैसे जमा",
+    uploadQrImage: "नवीन QR फोटो लावा",
+    manageHolidays: "सुट्ट्यांचे व्यवस्थापन करा",
+    deleteMessRequest: "मेस बंद करण्याची विनंती",
+    needSupportHelp: "मेस व्यवस्थेत मदत हवी आहे का?",
+    contactSupportDesk: "मेसखाता मदत केंद्राशी संपर्क साधा",
+    allMembers: "सर्व सदस्य",
+    pendingMark: "शिल्लक सदस्य",
+    allEating: "जेवणारे सर्व",
+    searchMemberPlaceholder: "सदस्याचे नाव शोधा...",
+    markAllExpectedEaten: "उर्वरित सर्वांना जेवले नोंदवा",
+    realtimeKitchenSync: "स्वयंपाकघर थेट ताळमेळ",
+    updatedJustNow: "आत्ताच ताजे केले",
+    markedEatenRevenue: "जेवलेल्या अन्नाची रक्कम",
+    totalExpectedRevenue: "अपेक्षित एकूण रक्कम",
   },
 };
 

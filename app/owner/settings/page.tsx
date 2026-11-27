@@ -69,7 +69,7 @@ interface SettingsPortion {
 }
 
 export default function OwnerSettingsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saveAlert, setSaveAlert] = useState(false);
@@ -427,7 +427,7 @@ export default function OwnerSettingsPage() {
             </Link>
             <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
             <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-              Owner Settings
+              {t("navSettings")}
             </span>
           </div>
 
@@ -446,9 +446,9 @@ export default function OwnerSettingsPage() {
               onClick={() => setIsQrModalOpen(true)}
               leftIcon={<QrCode className="w-3.5 h-3.5 shrink-0" />}
               className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
-              title="QR Standee"
+              title={t("printStandee")}
             >
-              <span className="hidden min-[380px]:inline">Standee</span>
+              <span className="hidden min-[380px]:inline">{t("printStandee")}</span>
             </Button>
           </div>
         </div>
@@ -458,7 +458,7 @@ export default function OwnerSettingsPage() {
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-6">
         {saveAlert && (
           <Alert variant="success" onDismiss={() => setSaveAlert(false)}>
-            Mess configuration updated successfully. All changes are live for students.
+            {t("savedSuccessfully")}
           </Alert>
         )}
 
@@ -466,10 +466,10 @@ export default function OwnerSettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-              Mess Configuration &amp; Settings
+              {t("settingsTitle")}
             </h1>
             <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-              Manage operating rules, portion prices, UPI QR code, and student cutoff enforcement.
+              {t("settingsSubtitle")}
             </p>
           </div>
 
@@ -479,7 +479,7 @@ export default function OwnerSettingsPage() {
               className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#101828] border border-[#E4E7EC] hover:bg-[#F9FAFB] h-11 px-4 text-sm gap-2 min-h-[44px] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
             >
               <Edit2 className="w-4 h-4" />
-              <span>Launch Setup Wizard</span>
+              <span>{t("ownerMessSetupWizard")}</span>
             </Link>
             <Button
               variant="primary"
@@ -488,7 +488,7 @@ export default function OwnerSettingsPage() {
               disabled={isSaving}
               isLoading={isSaving}
             >
-              Save Changes
+              {t("saveChanges")}
             </Button>
           </div>
         </div>
@@ -546,7 +546,7 @@ export default function OwnerSettingsPage() {
                 <Building2 className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-[#101828]">Mess Profile</h2>
+                <h2 className="text-base font-bold text-[#101828]">{t("messProfile")}</h2>
                 <p className="text-xs text-[#667085]">
                   Public details shown to students in their app
                 </p>
@@ -569,18 +569,18 @@ export default function OwnerSettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Mess Name"
+              label={t("messNameLabel")}
               value={messName}
               onChange={(e) => setMessName(e.target.value)}
             />
             <Input
-              label="Contact Phone"
+              label={t("ownerContactPhoneLabel")}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
             <div className="sm:col-span-2">
               <Input
-                label="Full Address / Campus Location"
+                label={t("messLocationLabel")}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
               />
@@ -591,7 +591,7 @@ export default function OwnerSettingsPage() {
           <div className="p-4 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                Your 6-Character Mess Code
+                {t("studentQuickJoinCode")}
               </span>
               <span className="text-2xl font-black font-numeric text-[#0F5132] tracking-widest mt-0.5 block">
                 {joinCode}
@@ -609,7 +609,7 @@ export default function OwnerSettingsPage() {
                 onClick={handleCopyLink}
                 leftIcon={copied ? <Check className="w-3.5 h-3.5 text-[#0F5132]" /> : <Copy className="w-3.5 h-3.5" />}
               >
-                {copied ? "Copied" : "Copy Link"}
+                {copied ? t("copied") : t("copyLink")}
               </Button>
               <Button
                 variant="primary"
@@ -618,7 +618,7 @@ export default function OwnerSettingsPage() {
                 onClick={() => setIsQrModalOpen(true)}
                 leftIcon={<QrCode className="w-3.5 h-3.5" />}
               >
-                QR Standee
+                {t("printStandee")}
               </Button>
             </div>
           </div>
@@ -634,14 +634,14 @@ export default function OwnerSettingsPage() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-bold text-[#101828]">
-                    List my mess in student discovery
+                    {t("listInStudentDiscovery")}
                   </h2>
                   <Badge variant={isPublic ? "emerald" : "neutral"} size="sm">
-                    {isPublic ? "Discovery Active" : "Invite-Only (Private)"}
+                    {isPublic ? t("publicBadge") : t("inviteOnlyBadge")}
                   </Badge>
                 </div>
                 <p className="text-xs text-[#475467] leading-relaxed max-w-xl">
-                  When ON, students can find your mess name, landmark, veg/non-veg tag, and starting price to send a join request. Your phone number, UPI ID, and daily menu stay private until you approve them.
+                  {t("discoveryDescription")}
                 </p>
               </div>
             </div>
@@ -668,7 +668,7 @@ export default function OwnerSettingsPage() {
             <div className="p-4 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in">
               <div className="sm:col-span-2">
                 <Input
-                  label="Area / Campus Landmark"
+                  label={t("areaLandmarkLabel")}
                   placeholder="e.g. Loni Kalbhor, Near MIT ADT Campus"
                   value={areaLandmark}
                   onChange={(e) => setAreaLandmark(e.target.value)}
@@ -678,7 +678,7 @@ export default function OwnerSettingsPage() {
 
               <div>
                 <label className="block text-xs font-bold text-[#344054] mb-1.5">
-                  Food / Diet Type
+                  {t("dietTypeLabel")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -691,7 +691,7 @@ export default function OwnerSettingsPage() {
                     }`}
                   >
                     <Leaf className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Pure Veg</span>
+                    <span>{t("pureVeg")}</span>
                   </button>
                   <button
                     type="button"
@@ -703,7 +703,7 @@ export default function OwnerSettingsPage() {
                     }`}
                   >
                     <Utensils className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Veg &amp; Non-Veg</span>
+                    <span>{t("vegNonVeg")}</span>
                   </button>
                 </div>
               </div>
@@ -717,7 +717,7 @@ export default function OwnerSettingsPage() {
                   isLoading={isSaving}
                   className="w-full sm:w-auto min-h-[44px] select-none"
                 >
-                  Save Discovery Profile
+                  {t("saveChanges")}
                 </Button>
               </div>
             </div>
@@ -733,7 +733,7 @@ export default function OwnerSettingsPage() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#101828]">
-                  Meal Slots &amp; Cutoff Rules
+                  {t("cutoffRules")}
                 </h2>
                 <p className="text-xs text-[#667085]">
                   Times when students can eat and manual deadline for skipping
@@ -748,13 +748,13 @@ export default function OwnerSettingsPage() {
                 leftIcon={<Plus className="w-3.5 h-3.5" />}
                 className="text-xs min-h-[40px] px-3 select-none"
               >
-                Add Meal Slot
+                {t("addCustomSlot")}
               </Button>
               <Link
                 href="/owner/setup"
                 className="inline-flex items-center justify-center font-medium rounded-lg transition-colors text-xs text-[#475467] hover:bg-[#F2F4F7] h-10 px-3 select-none"
               >
-                Setup Wizard
+                {t("ownerMessSetupWizard")}
               </Link>
               <Button
                 variant="primary"
@@ -764,7 +764,7 @@ export default function OwnerSettingsPage() {
                 isLoading={isSavingSlots}
                 className="text-xs min-h-[40px] px-4 select-none"
               >
-                Save Slot Rules
+                {t("saveChanges")}
               </Button>
             </div>
           </div>
@@ -862,7 +862,7 @@ export default function OwnerSettingsPage() {
                             : "bg-[#F2F4F7] text-[#667085] border-[#D0D5DD]"
                         )}
                       >
-                        {slot.isActive ? "Active" : "Inactive"}
+                        {slot.isActive ? (language === "hi" ? "सक्रिय" : language === "mr" ? "सक्रिय" : "Active") : (language === "hi" ? "निष्क्रिय" : language === "mr" ? "निष्क्रिय" : "Inactive")}
                       </button>
                       <button
                         type="button"
@@ -878,7 +878,7 @@ export default function OwnerSettingsPage() {
                   {/* Serving Timings (12-hour AM/PM format) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <TimePicker12h
-                      label="Serving Start Time"
+                      label={t("servingStartTime")}
                       value={slot.startTime}
                       onChange={(newTime24) => {
                         const newSlots = [...slots];
@@ -887,7 +887,7 @@ export default function OwnerSettingsPage() {
                       }}
                     />
                     <TimePicker12h
-                      label="Serving End Time"
+                      label={t("servingEndTime")}
                       value={slot.endTime}
                       onChange={(newTime24) => {
                         const newSlots = [...slots];
@@ -900,7 +900,7 @@ export default function OwnerSettingsPage() {
                   {/* Day Selector Pill Buttons */}
                   <div>
                     <label className="text-xs font-bold text-[#344054] block mb-1">
-                      Cutoff Day
+                      {t("cutoffDayLabel")}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -917,7 +917,7 @@ export default function OwnerSettingsPage() {
                             : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                         )}
                       >
-                        Same Day
+                        {t("sameDay")}
                       </button>
                       <button
                         type="button"
@@ -933,14 +933,14 @@ export default function OwnerSettingsPage() {
                             : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                         )}
                       >
-                        Previous Day
+                        {t("previousDay")}
                       </button>
                     </div>
                   </div>
 
                   {/* Manual 12-Hour Time Picker */}
                   <TimePicker12h
-                    label="Cutoff Deadline Time"
+                    label={t("cutoffDeadlineTimeLabel")}
                     value={currentCutoff}
                     onChange={(newTime24) => {
                       const newSlots = [...slots];
@@ -954,10 +954,10 @@ export default function OwnerSettingsPage() {
                     <Clock className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold">
-                        Students must skip before {formatTime12h(currentCutoff)} IST {isPrevDay ? "on the previous day" : "on the same day"}.
+                        {t("studentsMustSkipBefore")} {formatTime12h(currentCutoff)} IST ({isPrevDay ? t("onThePreviousDay") : t("onTheSameDay")}).
                       </span>
                       <p className="text-[11px] text-[#475467] mt-0.5">
-                        After cutoff, student app disables skip toggle and kitchen plate count is locked.
+                        {t("afterCutoffLockedDesc")}
                       </p>
                     </div>
                   </div>
@@ -976,7 +976,7 @@ export default function OwnerSettingsPage() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#101828]">
-                  Portion Pricing &amp; Custom Thalis
+                  {t("portionsPrices")}
                 </h2>
                 <p className="text-xs text-[#667085]">
                   Manage standard diet rates and custom thalis (e.g. Chicken/Paneer Thali)
@@ -990,7 +990,7 @@ export default function OwnerSettingsPage() {
               onClick={handleSaveSettings}
               className="text-xs min-h-[44px] px-3.5 select-none"
             >
-              Save Portion Rates
+              {t("saveChanges")}
             </Button>
           </div>
 
@@ -998,7 +998,7 @@ export default function OwnerSettingsPage() {
           <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5">
             <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-[#101828]">Lunch Slot Portions</span>
+                <span className="font-bold text-sm text-[#101828]">{t("lunch")} {t("slotPortionsHeading")}</span>
                 <Badge variant="neutral" size="sm">12:30 - 14:30</Badge>
               </div>
               <Button
@@ -1021,21 +1021,21 @@ export default function OwnerSettingsPage() {
                 }}
                 className="text-xs min-h-[44px] px-3 select-none"
               >
-                Add Custom Option
+                {t("addCustomOption")}
               </Button>
             </div>
 
             {/* Primary Rows */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                Primary Diet Options
+                {t("primaryDietPortions")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {lunchPortions.filter(p => !p.isCustom).map((p) => (
                   <div key={p.id || p.name} className="p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#101828]">{p.name}</span>
-                      {p.isDefault && <Badge variant="emerald" size="sm">Default</Badge>}
+                      {p.isDefault && <Badge variant="emerald" size="sm">{t("defaultBadge")}</Badge>}
                     </div>
                     <Input
                       label="Price (₹)"
@@ -1060,14 +1060,14 @@ export default function OwnerSettingsPage() {
             {lunchPortions.some(p => p.isCustom) && (
               <div className="space-y-2 pt-2 border-t border-[#F2F4F7]">
                 <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                  Custom Special Thalis (Toggle in Daily Menu)
+                  {t("customSpecialHeading")}
                 </span>
                 <div className="space-y-2">
                   {lunchPortions.filter(p => p.isCustom).map((p) => (
                     <div key={p.id || p.name} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40">
                       <div className="flex-1 w-full">
                         <Input
-                          placeholder="Option Name"
+                          placeholder={t("portionNamePlaceholder")}
                           value={p.name}
                           onChange={(e) => {
                             const updated = lunchPortions.map(item => item === p ? { ...item, name: e.target.value } : item);
@@ -1077,7 +1077,7 @@ export default function OwnerSettingsPage() {
                       </div>
                       <div className="w-full sm:w-32">
                         <Input
-                          placeholder="Price (₹)"
+                          placeholder={t("pricePlaceholder")}
                           value={p.priceRupees}
                           onChange={(e) => {
                             const updated = lunchPortions.map(item => item === p ? {
@@ -1110,7 +1110,7 @@ export default function OwnerSettingsPage() {
           <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3.5">
             <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-[#101828]">Dinner Slot Portions</span>
+                <span className="font-bold text-sm text-[#101828]">{t("dinner")} {t("slotPortionsHeading")}</span>
                 <Badge variant="neutral" size="sm">19:30 - 21:30</Badge>
               </div>
               <Button
@@ -1133,21 +1133,21 @@ export default function OwnerSettingsPage() {
                 }}
                 className="text-xs min-h-[44px] px-3 select-none"
               >
-                Add Custom Option
+                {t("addCustomOption")}
               </Button>
             </div>
 
             {/* Primary Rows */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                Primary Diet Options
+                {t("primaryDietPortions")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {dinnerPortions.filter(p => !p.isCustom).map((p) => (
                   <div key={p.id || p.name} className="p-3 rounded-lg border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-[#101828]">{p.name}</span>
-                      {p.isDefault && <Badge variant="emerald" size="sm">Default</Badge>}
+                      {p.isDefault && <Badge variant="emerald" size="sm">{t("defaultBadge")}</Badge>}
                     </div>
                     <Input
                       label="Price (₹)"
@@ -1172,14 +1172,14 @@ export default function OwnerSettingsPage() {
             {dinnerPortions.some(p => p.isCustom) && (
               <div className="space-y-2 pt-2 border-t border-[#F2F4F7]">
                 <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                  Custom Special Thalis (Toggle in Daily Menu)
+                  {t("customSpecialHeading")}
                 </span>
                 <div className="space-y-2">
                   {dinnerPortions.filter(p => p.isCustom).map((p) => (
                     <div key={p.id || p.name} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-2.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF3]/40">
                       <div className="flex-1 w-full">
                         <Input
-                          placeholder="Option Name"
+                          placeholder={t("portionNamePlaceholder")}
                           value={p.name}
                           onChange={(e) => {
                             const updated = dinnerPortions.map(item => item === p ? { ...item, name: e.target.value } : item);
@@ -1189,7 +1189,7 @@ export default function OwnerSettingsPage() {
                       </div>
                       <div className="w-full sm:w-32">
                         <Input
-                          placeholder="Price (₹)"
+                          placeholder={t("pricePlaceholder")}
                           value={p.priceRupees}
                           onChange={(e) => {
                             const updated = dinnerPortions.map(item => item === p ? {
@@ -1223,7 +1223,7 @@ export default function OwnerSettingsPage() {
         <Card elevated className="p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-3">
             <h2 className="text-base font-bold text-[#101828]">
-              UPI ID &amp; Payment Collection
+              {t("upiPaymentTitle")}
             </h2>
             <Badge variant="neutral" size="sm">
               Direct Bank UPI
@@ -1232,12 +1232,12 @@ export default function OwnerSettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Owner UPI ID (VPA)"
+              label={t("ownerUpiIdLabel")}
               value={upiId}
               onChange={(e) => setUpiId(e.target.value)}
               leftIcon={<span className="font-bold text-xs">UPI</span>}
               isMono
-              hint="Students pay monthly ledger dues directly to this VPA"
+              hint={t("ownerUpiIdHint")}
             />
             <div className="flex items-end">
               <Button
@@ -1246,7 +1246,7 @@ export default function OwnerSettingsPage() {
                 onClick={handleSaveSettings}
                 className="w-full sm:w-auto"
               >
-                Update UPI VPA
+                {t("saveChanges")}
               </Button>
             </div>
           </div>
@@ -1298,7 +1298,7 @@ export default function OwnerSettingsPage() {
                 />
                 <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F2F4F7] transition-colors shadow-xs">
                   <Upload className="w-3.5 h-3.5 text-[#0F5132]" />
-                  {isUploadingQr ? "Uploading..." : "Upload New QR Image"}
+                  {isUploadingQr ? "..." : t("uploadQrImage")}
                 </span>
               </label>
             </div>
@@ -1316,7 +1316,7 @@ export default function OwnerSettingsPage() {
             </div>
             <div>
               <h3 className="text-sm font-bold text-[#92400E]">
-                Holiday &amp; Festival Closures
+                {t("holidaysTitle")}
               </h3>
               <p className="text-xs text-[#78350F] mt-0.5">
                 Declare mess off for Diwali, Holi, or weekly kitchen maintenance. Skips are auto-applied with ₹0 charged.
@@ -1328,7 +1328,7 @@ export default function OwnerSettingsPage() {
             href="/owner/holidays"
             className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-[#B45309] text-white hover:bg-[#92400E] h-11 px-4 text-sm gap-2 min-h-[44px] shadow-sm select-none"
           >
-            <span>Manage Holidays</span>
+            <span>{t("manageHolidays")}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </Card>
@@ -1339,7 +1339,7 @@ export default function OwnerSettingsPage() {
             <div>
               <h3 className="text-sm font-bold text-[#B42318] flex items-center gap-1.5">
                 <Trash2 className="w-4 h-4 text-[#B42318]" />
-                Delete Mess / Data Removal Request
+                {t("deleteMessRequest")}
               </h3>
               <p className="text-xs text-[#667085] mt-1 max-w-xl">
                 In compliance with India&apos;s Digital Personal Data Protection (DPDP) Act, mess owners can request archival and deletion of their mess workspace. Note: All active student memberships and dues must be fully concluded before final deletion.
@@ -1353,7 +1353,7 @@ export default function OwnerSettingsPage() {
               onClick={handleRequestMessDeletion}
               className="text-xs font-bold text-[#B42318] border-[#FECDCA] hover:bg-[#FEE4E2] shrink-0 min-h-[44px] px-3.5 select-none"
             >
-              {isDeletingMess ? "Checking..." : "Request Mess Deletion"}
+              {isDeletingMess ? "..." : t("deleteMessRequest")}
             </Button>
           </div>
 
@@ -1371,15 +1371,15 @@ export default function OwnerSettingsPage() {
               <HelpCircle className="w-4 h-4 text-[#0F5132]" />
             </div>
             <div>
-              <span className="text-xs font-bold text-[#101828] block">Need assistance with your mess setup?</span>
-              <span className="text-[11px] text-[#667085]">Contact the dedicated MessKhata owner support desk</span>
+              <span className="text-xs font-bold text-[#101828] block">{t("needSupportHelp")}</span>
+              <span className="text-[11px] text-[#667085]">{t("contactSupportDesk")}</span>
             </div>
           </div>
           <Link
             href="/support"
             className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white border border-[#A7F3D0] hover:bg-[#F9FAFB] text-xs font-bold text-[#0F5132] h-9 px-3 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] select-none"
           >
-            Help &amp; Support
+            {t("supportLink")}
           </Link>
         </Card>
 
@@ -1390,7 +1390,7 @@ export default function OwnerSettingsPage() {
               <LogOut className="w-4 h-4 text-rose-600" />
             </div>
             <div>
-              <span className="text-xs font-bold text-[#101828] block">Sign Out of MessKhata</span>
+              <span className="text-xs font-bold text-[#101828] block">{t("signOut")}</span>
               <span className="text-[11px] text-[#667085]">Securely exit your owner session on this device</span>
             </div>
           </div>
@@ -1401,7 +1401,7 @@ export default function OwnerSettingsPage() {
               size="sm"
               className="text-xs font-bold text-[#B42318] hover:bg-[#FEF3F2] border border-[#FECDCA]"
             >
-              Sign Out
+              {t("signOut")}
             </Button>
           </form>
         </Card>

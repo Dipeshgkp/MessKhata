@@ -51,27 +51,28 @@ export interface SetupPortion {
   note?: string;
 }
 
-const STEPS = [
-  { id: 1, title: "Basics", subtitle: "Name, address & QR standee", icon: Building2 },
-  { id: 2, title: "Schedule", subtitle: "Meal slots & 7-day timings", icon: CalendarDays },
-  { id: 3, title: "Portions & Rates", subtitle: "Half and Full plate pricing", icon: IndianRupee },
-  { id: 4, title: "Billing Plans", subtitle: "Pay-per-meal or monthly flat", icon: Layers },
-  { id: 5, title: "Rules & Cutoffs", subtitle: "Skip cutoff, pause & UPI ID", icon: Clock },
-];
-
-const WEEKDAYS = [
-  { day: 1, label: "Mon" },
-  { day: 2, label: "Tue" },
-  { day: 3, label: "Wed" },
-  { day: 4, label: "Thu" },
-  { day: 5, label: "Fri" },
-  { day: 6, label: "Sat" },
-  { day: 0, label: "Sun" },
-];
-
 export default function OwnerSetupWizard() {
   const router = useRouter();
   const { t } = useLanguage();
+
+  const steps = [
+    { id: 1, title: t("stepBasicsTitle"), subtitle: t("stepBasicsSubtitle"), icon: Building2 },
+    { id: 2, title: t("stepScheduleTitle"), subtitle: t("stepScheduleSubtitle"), icon: CalendarDays },
+    { id: 3, title: t("stepPortionsTitle"), subtitle: t("stepPortionsSubtitle"), icon: IndianRupee },
+    { id: 4, title: t("stepPlansTitle"), subtitle: t("stepPlansSubtitle"), icon: Layers },
+    { id: 5, title: t("stepRulesTitle"), subtitle: t("stepRulesSubtitle"), icon: Clock },
+  ];
+
+  const weekdays = [
+    { day: 1, label: t("weekdayMon") },
+    { day: 2, label: t("weekdayTue") },
+    { day: 3, label: t("weekdayWed") },
+    { day: 4, label: t("weekdayThu") },
+    { day: 5, label: t("weekdayFri") },
+    { day: 6, label: t("weekdaySat") },
+    { day: 0, label: t("weekdaySun") },
+  ];
+
   const [currentStep, setCurrentStep] = useState(1);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
@@ -142,14 +143,14 @@ export default function OwnerSetupWizard() {
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
 
   // Quick Preset Configurations for Step 2
-  const SLOT_PRESETS = [
+  const slotPresets = [
     {
       id: "preset-lunch",
-      label: "Lunch Only",
+      label: t("presetLunchOnly"),
       slots: [
         {
           id: "slot-lunch",
-          name: "Lunch",
+          name: t("lunch"),
           startTime: "12:30",
           endTime: "14:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -161,11 +162,11 @@ export default function OwnerSetupWizard() {
     },
     {
       id: "preset-dinner",
-      label: "Dinner Only",
+      label: t("presetDinnerOnly"),
       slots: [
         {
           id: "slot-dinner",
-          name: "Dinner",
+          name: t("dinner"),
           startTime: "19:30",
           endTime: "21:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -177,11 +178,11 @@ export default function OwnerSetupWizard() {
     },
     {
       id: "preset-lunch-dinner",
-      label: "Lunch & Dinner",
+      label: t("presetLunchDinner"),
       slots: [
         {
           id: "slot-lunch",
-          name: "Lunch",
+          name: t("lunch"),
           startTime: "12:30",
           endTime: "14:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -191,7 +192,7 @@ export default function OwnerSetupWizard() {
         },
         {
           id: "slot-dinner",
-          name: "Dinner",
+          name: t("dinner"),
           startTime: "19:30",
           endTime: "21:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -203,11 +204,11 @@ export default function OwnerSetupWizard() {
     },
     {
       id: "preset-morning-lunch-dinner",
-      label: "Morning, Lunch & Dinner",
+      label: t("presetThreeSlots"),
       slots: [
         {
           id: "slot-morning",
-          name: "Breakfast / Morning",
+          name: t("morningBreakfast"),
           startTime: "07:30",
           endTime: "09:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -217,7 +218,7 @@ export default function OwnerSetupWizard() {
         },
         {
           id: "slot-lunch",
-          name: "Lunch",
+          name: t("lunch"),
           startTime: "12:30",
           endTime: "14:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -227,7 +228,7 @@ export default function OwnerSetupWizard() {
         },
         {
           id: "slot-dinner",
-          name: "Dinner",
+          name: t("dinner"),
           startTime: "19:30",
           endTime: "21:30",
           openWeekdays: [1, 2, 3, 4, 5, 6, 0],
@@ -239,7 +240,7 @@ export default function OwnerSetupWizard() {
     },
   ];
 
-  const COMMON_SLOT_NAMES = ["Breakfast / Morning", "Lunch", "Evening Snacks", "Dinner"];
+  const commonSlotNames = [t("morningBreakfast"), t("lunch"), t("eveningSnacks"), t("dinner")];
 
   // STEP 2: Schedule (Slots)
   const [slots, setSlots] = useState<MealSlotInput[]>([
@@ -466,7 +467,7 @@ export default function OwnerSetupWizard() {
             <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
             <span className="text-xs font-bold text-[#0F5132] hidden sm:inline-flex items-center gap-1.5 bg-[#ECFDF3] px-2.5 py-0.5 rounded-full border border-[#A7F3D0]">
               <Sparkles className="w-3.5 h-3.5" />
-              Owner Mess Setup Wizard
+              {t("ownerMessSetupWizard")}
             </span>
           </div>
 
@@ -479,11 +480,11 @@ export default function OwnerSetupWizard() {
               leftIcon={<QrCode className="w-3.5 h-3.5 text-[#0F5132]" />}
               className="whitespace-nowrap text-xs px-2.5 sm:px-3"
             >
-              <span className="hidden sm:inline">Print </span>QR
+              {t("printQr")}
             </Button>
             <Link href="/owner/settings">
               <Button variant="ghost" size="sm" leftIcon={<Sliders className="w-3.5 h-3.5" />} className="px-2 sm:px-3">
-                <span className="hidden xs:inline">Settings</span>
+                <span className="hidden xs:inline">{t("navSettings").split(" ")[0]}</span>
               </Button>
             </Link>
           </div>
@@ -494,14 +495,14 @@ export default function OwnerSetupWizard() {
       <div className="md:hidden sticky top-[57px] z-30 bg-white/95 backdrop-blur-md border-b border-[#E4E7EC] px-4 py-2.5 flex items-center justify-between">
         <div>
           <span className="text-xs font-bold font-numeric text-[#0F5132]">
-            Step {currentStep} of 5
+            {t("stepOf")} {currentStep} / 5
           </span>
           <span className="text-xs text-[#667085] ml-1.5">
-            • {STEPS[currentStep - 1].title}
+            • {steps[currentStep - 1]?.title}
           </span>
         </div>
         <div className="flex gap-1">
-          {STEPS.map((s) => (
+          {steps.map((s) => (
             <div
               key={s.id}
               className={cn(
@@ -527,14 +528,14 @@ export default function OwnerSetupWizard() {
             <Card elevated className="p-4 space-y-1">
               <div className="px-3 py-2 border-b border-[#F2F4F7] mb-2">
                 <h3 className="text-xs font-bold text-[#667085] uppercase tracking-wider">
-                  Setup Progress
+                  {t("setupProgress")}
                 </h3>
                 <p className="text-xs font-bold text-[#101828] mt-0.5">
-                  {isPublished ? "Ready to Publish" : `${currentStep} of 5 Completed`}
+                  {isPublished ? t("readyToPublish") : `${currentStep} ${t("stepOfFiveCompleted")}`}
                 </p>
               </div>
 
-              {STEPS.map((step) => {
+              {steps.map((step) => {
                 const Icon = step.icon;
                 const isCurrent = currentStep === step.id && !isPublished;
                 const isDone = currentStep > step.id || isPublished;
@@ -590,7 +591,7 @@ export default function OwnerSetupWizard() {
                   onClick={() => setIsQrModalOpen(true)}
                   leftIcon={<QrCode className="w-3.5 h-3.5" />}
                 >
-                  Print QR Standee
+                  {t("printQrStandee")}
                 </Button>
               </div>
             </Card>
@@ -619,35 +620,35 @@ export default function OwnerSetupWizard() {
               <Card elevated className="p-5 sm:p-7 space-y-6">
                 <div>
                   <Badge variant="emerald" size="sm" className="mb-1">
-                    Step 1 of 5
+                    {t("stepOf")} 1 / 5
                   </Badge>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
-                    Mess Basics &amp; Quick Join
+                    {t("step1Heading")}
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Your unique mess identifier, address, and printable QR standee for hostel dining tables.
+                    {t("step1Subheading")}
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   <Input
-                    label="Mess / Tiffin Name"
-                    placeholder="e.g. Sai Krupa Tiffin & Mess"
+                    label={t("messNameLabel")}
+                    placeholder={t("messNamePlaceholder")}
                     value={messName}
                     onChange={(e) => setMessName(e.target.value)}
                     required
                   />
 
                   <Input
-                    label="Mess Location / Campus Area"
-                    placeholder="e.g. Lane 4, Near MIT World Peace University, Kothrud, Pune"
+                    label={t("messLocationLabel")}
+                    placeholder={t("messLocationPlaceholder")}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     required
                   />
 
                   <Input
-                    label="Owner Contact Phone (WhatsApp)"
+                    label={t("ownerContactPhoneLabel")}
                     placeholder="98220 12345"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -659,7 +660,7 @@ export default function OwnerSetupWizard() {
                   <div className="p-4 bg-[#ECFDF3] border border-[#A7F3D0] rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                       <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                        Student Quick-Join Code
+                        {t("studentQuickJoinCode")}
                       </span>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="text-2xl font-black font-numeric text-[#0F5132] tracking-widest">
@@ -675,7 +676,7 @@ export default function OwnerSetupWizard() {
                         </button>
                       </div>
                       <p className="text-xs text-[#065F46] mt-1">
-                        Direct Link:{" "}
+                        {t("directLink")}{" "}
                         <span className="font-mono underline">
                           messkhata.in/join/{slug}
                         </span>
@@ -688,7 +689,7 @@ export default function OwnerSetupWizard() {
                       onClick={() => setIsQrModalOpen(true)}
                       leftIcon={<QrCode className="w-4 h-4" />}
                     >
-                      View QR Standee
+                      {t("viewQrStandee")}
                     </Button>
                   </div>
 
@@ -697,13 +698,13 @@ export default function OwnerSetupWizard() {
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#101828]">List my mess in student discovery</span>
+                          <span className="text-xs font-bold text-[#101828]">{t("listInStudentDiscovery")}</span>
                           <Badge variant={isPublic ? "emerald" : "neutral"} size="sm">
-                            {isPublic ? "Public" : "Invite-Only"}
+                            {isPublic ? t("publicBadge") : t("inviteOnlyBadge")}
                           </Badge>
                         </div>
                         <p className="text-[11px] text-[#475467] mt-1 leading-relaxed">
-                          When ON, students can find your mess name, landmark, and veg/non-veg tag. Your phone number and UPI ID stay private until you approve them.
+                          {t("discoveryDescription")}
                         </p>
                       </div>
 
@@ -727,13 +728,13 @@ export default function OwnerSetupWizard() {
                     {isPublic && (
                       <div className="pt-2 border-t border-[#F2F4F7] grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in">
                         <Input
-                          label="Area / Campus Landmark"
+                          label={t("areaLandmarkLabel")}
                           placeholder="e.g. Near MIT ADT Gate 2, Pune"
                           value={areaLandmark}
                           onChange={(e) => setAreaLandmark(e.target.value)}
                         />
                         <div>
-                          <label className="block text-xs font-bold text-[#344054] mb-1">Diet Type</label>
+                          <label className="block text-xs font-bold text-[#344054] mb-1">{t("dietTypeLabel")}</label>
                           <div className="grid grid-cols-2 gap-2">
                             <button
                               type="button"
@@ -745,7 +746,7 @@ export default function OwnerSetupWizard() {
                               }`}
                             >
                               <Leaf className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>Pure Veg</span>
+                              <span>{t("pureVeg")}</span>
                             </button>
                             <button
                               type="button"
@@ -757,7 +758,7 @@ export default function OwnerSetupWizard() {
                               }`}
                             >
                               <Utensils className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Veg / Non-Veg</span>
+                              <span>{t("vegNonVeg")}</span>
                             </button>
                           </div>
                         </div>
@@ -776,13 +777,13 @@ export default function OwnerSetupWizard() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <Badge variant="emerald" size="sm" className="mb-1">
-                      Step 2 of 5
+                      {t("stepOf")} 2 / 5
                     </Badge>
                     <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
-                      Meal Slots &amp; Weekday Schedule
+                      {t("step2Heading")}
                     </h2>
                     <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                      Configure serving timings and days open. Supports 1, 2, or 3+ custom meal slots.
+                      {t("step2Subheading")}
                     </p>
                   </div>
                   <Button
@@ -791,17 +792,17 @@ export default function OwnerSetupWizard() {
                     onClick={handleAddSlot}
                     leftIcon={<Plus className="w-3.5 h-3.5" />}
                   >
-                    Add Custom Slot
+                    {t("addCustomSlot")}
                   </Button>
                 </div>
 
                 {/* Quick Schedule Presets */}
                 <div className="p-3.5 bg-[#F9FAFB] rounded-xl border border-[#E4E7EC] space-y-2">
                   <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                    Quick Preset Configurations
+                    {t("quickPresets")}
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {SLOT_PRESETS.map((preset) => {
+                    {slotPresets.map((preset) => {
                       const isActivePreset =
                         slots.length === preset.slots.length &&
                         slots.every((s, i) => s.name.toLowerCase() === preset.slots[i]?.name.toLowerCase());
@@ -852,24 +853,24 @@ export default function OwnerSetupWizard() {
                           </div>
                           {/* Common Slot Name Chips */}
                           <div className="flex flex-wrap gap-1.5 pl-8">
-                            {COMMON_SLOT_NAMES.map((commonName) => (
+                            {commonSlotNames.map((commonName) => (
                               <button
                                 key={commonName}
                                 type="button"
                                 onClick={() => {
                                   const newSlots = [...slots];
                                   newSlots[index].name = commonName;
-                                  if (commonName.toLowerCase().includes("morning") || commonName.toLowerCase().includes("breakfast")) {
+                                  if (commonName.toLowerCase().includes("morning") || commonName.toLowerCase().includes("breakfast") || commonName.includes("सुबह") || commonName.includes("सकाळ")) {
                                     newSlots[index].startTime = "07:30";
                                     newSlots[index].endTime = "09:30";
                                     newSlots[index].cutoffTime = "22:00";
                                     newSlots[index].cutoffType = "previous_day_time";
-                                  } else if (commonName.toLowerCase().includes("dinner")) {
+                                  } else if (commonName.toLowerCase().includes("dinner") || commonName.includes("रात") || commonName.includes("रात्र")) {
                                     newSlots[index].startTime = "19:30";
                                     newSlots[index].endTime = "21:30";
                                     newSlots[index].cutoffTime = "17:30";
                                     newSlots[index].cutoffType = "hours_before";
-                                  } else if (commonName.toLowerCase().includes("snack")) {
+                                  } else if (commonName.toLowerCase().includes("snack") || commonName.includes("शाम") || commonName.includes("संध्याकाळ")) {
                                     newSlots[index].startTime = "16:30";
                                     newSlots[index].endTime = "18:00";
                                     newSlots[index].cutoffTime = "15:00";
@@ -909,7 +910,7 @@ export default function OwnerSetupWizard() {
                       {/* Start / End Time pickers (12-hour AM/PM format) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <TimePicker12h
-                          label="Serving Start Time"
+                          label={t("servingStartTime")}
                           value={slot.startTime}
                           onChange={(newTime24) => {
                             const newSlots = [...slots];
@@ -918,7 +919,7 @@ export default function OwnerSetupWizard() {
                           }}
                         />
                         <TimePicker12h
-                          label="Serving End Time"
+                          label={t("servingEndTime")}
                           value={slot.endTime}
                           onChange={(newTime24) => {
                             const newSlots = [...slots];
@@ -931,10 +932,10 @@ export default function OwnerSetupWizard() {
                       {/* 7-Day Toggle Grid */}
                       <div>
                         <label className="text-xs font-semibold text-[#344054] block mb-1.5">
-                          Open Weekdays
+                          {t("openWeekdays")}
                         </label>
                         <div className="grid grid-cols-7 gap-1 sm:gap-2">
-                          {WEEKDAYS.map((w) => {
+                          {weekdays.map((w) => {
                             const isSelected = slot.openWeekdays.includes(w.day);
                             return (
                               <button
@@ -967,13 +968,13 @@ export default function OwnerSetupWizard() {
               <Card elevated className="p-5 sm:p-7 space-y-6">
                 <div>
                   <Badge variant="emerald" size="sm" className="mb-1">
-                    Step 3 of 5
+                    {t("stepOf")} 3 / 5
                   </Badge>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
-                    Portion Types &amp; Pricing
+                    {t("step3Heading")}
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Define Half ₹60, Full ₹80, or custom meal options for each configured slot.
+                    {t("step3Subheading")}
                   </p>
                 </div>
 
@@ -989,7 +990,7 @@ export default function OwnerSetupWizard() {
                       >
                         <div className="flex items-center justify-between border-b border-[#F2F4F7] pb-2">
                           <h3 className="text-sm font-bold text-[#101828] flex items-center gap-1.5">
-                            <span>{slot.name} Slot Portions</span>
+                            <span>{slot.name} {t("slotPortionsHeading")}</span>
                             <Badge variant="neutral" size="sm">
                               {formatTime12h(slot.startTime)} - {formatTime12h(slot.endTime)}
                             </Badge>
@@ -999,7 +1000,7 @@ export default function OwnerSetupWizard() {
                         {/* Primary Diets */}
                         <div className="space-y-2.5">
                           <span className="text-[11px] font-bold text-[#475467] uppercase tracking-wider block">
-                            Primary Diet Portions
+                            {t("primaryDietPortions")}
                           </span>
                           {currentPortions.filter((p) => !p.isCustom).map((p, idx) => (
                             <div
@@ -1008,7 +1009,7 @@ export default function OwnerSetupWizard() {
                             >
                               <div className="flex-1">
                                 <Input
-                                  placeholder="Portion Name"
+                                  placeholder={t("portionNamePlaceholder")}
                                   value={p.name}
                                   onChange={(e) => {
                                     const updated = currentPortions.map((item) =>
@@ -1020,7 +1021,7 @@ export default function OwnerSetupWizard() {
                               </div>
                               <div className="w-32">
                                 <Input
-                                  placeholder="Price (₹)"
+                                  placeholder={t("pricePlaceholder")}
                                   value={p.priceRupees}
                                   onChange={(e) => {
                                     const updated = currentPortions.map((item) =>
@@ -1052,7 +1053,7 @@ export default function OwnerSetupWizard() {
                                   }}
                                   className="text-[#0F5132] focus:ring-[#0F5132]"
                                 />
-                                <span className="font-medium">Default</span>
+                                <span className="font-medium">{t("defaultBadge")}</span>
                               </label>
                             </div>
                           ))}
@@ -1063,10 +1064,10 @@ export default function OwnerSetupWizard() {
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                               <span className="text-[11px] font-bold text-[#0F5132] uppercase tracking-wider block">
-                                Custom Meal &amp; Special Thalis (Optional)
+                                {t("customSpecialHeading")}
                               </span>
                               <p className="text-[11px] text-[#667085]">
-                                Hidden by default. Toggle ON per day in the Daily Menu Manager.
+                                {t("customSpecialSub")}
                               </p>
                             </div>
                             <Button
@@ -1075,18 +1076,18 @@ export default function OwnerSetupWizard() {
                               size="sm"
                               onClick={() => {
                                 const newCustom: SetupPortion = {
-                                  name: "Chicken Thali",
+                                  name: "Special Thali",
                                   priceRupees: "120",
                                   pricePaise: 12000,
                                   isDefault: false,
                                   isCustom: true,
-                                  note: "Special thali with non-veg / paneer",
+                                  note: "Special meal option",
                                 };
                                 updatePortionsForSlot(slotKey, [...currentPortions, newCustom]);
                               }}
                               className="text-xs shrink-0 self-start sm:self-auto"
                             >
-                              Add Custom Option
+                              {t("addCustomOption")}
                             </Button>
                           </div>
 
@@ -1097,7 +1098,7 @@ export default function OwnerSetupWizard() {
                             >
                               <div className="flex-1 w-full">
                                 <Input
-                                  placeholder="Option Name (e.g. Chicken Thali, Paneer Feast)"
+                                  placeholder={t("portionNamePlaceholder")}
                                   value={p.name}
                                   onChange={(e) => {
                                     const updated = currentPortions.map((item) =>
@@ -1109,7 +1110,7 @@ export default function OwnerSetupWizard() {
                               </div>
                               <div className="w-full sm:w-32">
                                 <Input
-                                  placeholder="Price (₹)"
+                                  placeholder={t("pricePlaceholder")}
                                   value={p.priceRupees}
                                   onChange={(e) => {
                                     const updated = currentPortions.map((item) =>
@@ -1129,7 +1130,7 @@ export default function OwnerSetupWizard() {
                               </div>
                               <div className="flex-1 w-full">
                                 <Input
-                                  placeholder="Short note (e.g. extra curry & sweet)"
+                                  placeholder={t("shortNotePlaceholder")}
                                   value={p.note || ""}
                                   onChange={(e) => {
                                     const updated = currentPortions.map((item) =>
@@ -1169,13 +1170,13 @@ export default function OwnerSetupWizard() {
               <Card elevated className="p-5 sm:p-7 space-y-6">
                 <div>
                   <Badge variant="emerald" size="sm" className="mb-1">
-                    Step 4 of 5
+                    {t("stepOf")} 4 / 5
                   </Badge>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
-                    Billing Plan Styles
+                    {t("step4Heading")}
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Enable one or more customer billing options for your mess.
+                    {t("step4Subheading")}
                   </p>
                 </div>
 
@@ -1199,14 +1200,14 @@ export default function OwnerSetupWizard() {
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-bold text-[#101828]">
-                          Pay-Per-Meal (Actual Consumed)
+                          {t("payPerMealHeading")}
                         </h4>
                         <Badge variant="emerald" size="sm">
-                          Most Flexible
+                          {t("mostFlexible")}
                         </Badge>
                       </div>
                       <p className="text-xs text-[#475467] mt-1">
-                        Billed per plate eaten or expected. ₹0 charged when student skips before cutoff.
+                        {t("payPerMealDesc")}
                       </p>
                     </div>
                   </div>
@@ -1233,14 +1234,14 @@ export default function OwnerSetupWizard() {
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
                           <h4 className="text-sm font-bold text-[#101828]">
-                            Monthly Flat Package (Fixed Advance)
+                            {t("monthlyFlatHeading")}
                           </h4>
                           <Badge variant="amber" size="sm">
-                            Predictable Revenue
+                            {t("predictableRevenue")}
                           </Badge>
                         </div>
                         <p className="text-xs text-[#475467] mt-1">
-                          Fixed monthly subscription fee paid at beginning of cycle.
+                          {t("monthlyFlatDesc")}
                         </p>
                       </div>
                     </div>
@@ -1249,7 +1250,7 @@ export default function OwnerSetupWizard() {
                       <div className="pt-2 pl-7 space-y-3 border-t border-[#A7F3D0]/60">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <Input
-                            label="Monthly Package Price (₹)"
+                            label={t("monthlyPackagePriceLabel")}
                             value={monthlyPriceRupees}
                             onChange={(e) => setMonthlyPriceRupees(e.target.value)}
                             leftIcon={<span className="font-bold text-xs">₹</span>}
@@ -1267,20 +1268,20 @@ export default function OwnerSetupWizard() {
                               className="w-4 h-4 rounded text-[#0F5132]"
                             />
                             <span className="text-xs font-bold text-[#101828]">
-                              Enable Skip Credit Deduction Rule
+                              {t("enableSkipCredit")}
                             </span>
                           </label>
 
                           {enableMonthlySkipCredit && (
                             <div className="grid grid-cols-2 gap-3 pt-1">
                               <Input
-                                label="Credit per meal skipped (₹)"
+                                label={t("creditPerSkipLabel")}
                                 value={monthlyCreditPerSkipRupees}
                                 onChange={(e) => setMonthlyCreditPerSkipRupees(e.target.value)}
                                 isMono
                               />
                               <Input
-                                label="Max skips credited / month"
+                                label={t("maxSkipsCreditedLabel")}
                                 value={monthlyMaxSkips}
                                 onChange={(e) => setMonthlyMaxSkips(e.target.value)}
                                 isMono
@@ -1302,20 +1303,20 @@ export default function OwnerSetupWizard() {
               <Card elevated className="p-5 sm:p-7 space-y-6">
                 <div>
                   <Badge variant="emerald" size="sm" className="mb-1">
-                    Step 5 of 5
+                    {t("stepOf")} 5 / 5
                   </Badge>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#101828]">
-                    Cutoff Rules &amp; Operations
+                    {t("step5Heading")}
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
-                    Prevent food waste and late skip disputes with automated cutoff enforcement.
+                    {t("step5Subheading")}
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   {/* Dynamic Slot Cutoff Rules */}
                   {slots.map((slot, index) => {
-                    const defaultCutoff = slot.name.toLowerCase().includes("dinner") ? "17:30" : "10:30";
+                    const defaultCutoff = slot.name.toLowerCase().includes("dinner") || slot.name.includes("रात") || slot.name.includes("रात्र") ? "17:30" : "10:30";
                     const currentCutoff = slot.cutoffTime || defaultCutoff;
                     const isPrevDay = slot.cutoffType === "previous_day_time";
 
@@ -1327,21 +1328,21 @@ export default function OwnerSetupWizard() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[#F2F4F7] pb-2">
                           <div>
                             <span className="font-bold text-sm text-[#101828]">
-                              {slot.name} Skip Cutoff Rule
+                              {slot.name} {t("skipCutoffRuleSuffix")}
                             </span>
                             <p className="text-xs text-[#667085]">
-                              Serving: {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
+                              {t("servingPrefix")} {formatTime12h(slot.startTime)} – {formatTime12h(slot.endTime)}
                             </p>
                           </div>
                           <Badge variant="neutral" size="sm">
-                            {isPrevDay ? "Previous Day Cutoff" : "Same Day Cutoff"}
+                            {isPrevDay ? t("previousDayCutoffBadge") : t("sameDayCutoffBadge")}
                           </Badge>
                         </div>
 
                         {/* Day Selector Pill Buttons */}
                         <div>
                           <label className="text-xs font-bold text-[#344054] block mb-1.5">
-                            Cutoff Day
+                            {t("cutoffDayLabel")}
                           </label>
                           <div className="grid grid-cols-2 gap-2">
                             <button
@@ -1358,7 +1359,7 @@ export default function OwnerSetupWizard() {
                                   : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                               )}
                             >
-                              Same Day
+                              {t("sameDayOption")}
                             </button>
                             <button
                               type="button"
@@ -1374,14 +1375,14 @@ export default function OwnerSetupWizard() {
                                   : "bg-[#F9FAFB] text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]"
                               )}
                             >
-                              Previous Day
+                              {t("previousDayOption")}
                             </button>
                           </div>
                         </div>
 
                         {/* Manual 12-Hour Time Picker */}
                         <TimePicker12h
-                          label="Cutoff Deadline Time"
+                          label={t("cutoffDeadlineTimeLabel")}
                           value={currentCutoff}
                           onChange={(newTime24) => {
                             const newSlots = [...slots];
@@ -1395,10 +1396,10 @@ export default function OwnerSetupWizard() {
                           <Clock className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
                           <div>
                             <span className="font-semibold">
-                              Students must skip before {formatTime12h(currentCutoff)} IST {isPrevDay ? "on the previous day" : "on the same day"}.
+                              {t("studentsMustSkipBefore")} {formatTime12h(currentCutoff)} IST {isPrevDay ? t("onThePreviousDay") : t("onTheSameDay")}.
                             </span>
                             <p className="text-[11px] text-[#475467] mt-0.5">
-                              After cutoff, student app disables skip toggle and kitchen plate count is locked.
+                              {t("afterCutoffLockedDesc")}
                             </p>
                           </div>
                         </div>
@@ -1410,10 +1411,10 @@ export default function OwnerSetupWizard() {
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white flex items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-bold text-[#101828]">
-                        Walk-in Guest Mode
+                        {t("walkInGuestHeading")}
                       </h4>
                       <p className="text-xs text-[#475467] mt-0.5">
-                        Allow one-time walk-ins or guest eaters without monthly membership.
+                        {t("walkInGuestDesc")}
                       </p>
                     </div>
                     <input
@@ -1428,10 +1429,10 @@ export default function OwnerSetupWizard() {
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white flex items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-bold text-[#101828]">
-                        Allow Student Self-Pause
+                        {t("allowSelfPauseHeading")}
                       </h4>
                       <p className="text-xs text-[#475467] mt-0.5">
-                        Students can declare 3-15 day pauses during semester exams or vacation.
+                        {t("allowSelfPauseDesc")}
                       </p>
                     </div>
                     <input
@@ -1445,7 +1446,7 @@ export default function OwnerSetupWizard() {
                   {/* UPI ID for Customer Payments */}
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-2">
                     <label className="text-xs font-bold text-[#101828] block">
-                      Owner UPI ID (for Auto QR Bill Payments)
+                      {t("ownerUpiIdLabel")}
                     </label>
                     <Input
                       placeholder="e.g. yourname@okaxis"
@@ -1453,7 +1454,7 @@ export default function OwnerSetupWizard() {
                       onChange={(e) => setUpiId(e.target.value)}
                       leftIcon={<IndianRupee className="w-4 h-4 text-[#0F5132]" />}
                       isMono
-                      hint="Students scan and pay dues directly to this VPA"
+                      hint={t("ownerUpiIdHint")}
                     />
                   </div>
                 </div>
@@ -1470,28 +1471,28 @@ export default function OwnerSetupWizard() {
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <h2 className="text-2xl font-extrabold text-[#101828]">
-                    Configuration Review
+                    {t("configReview")}
                   </h2>
                   <p className="text-xs sm:text-sm text-[#475467]">
-                    Review your setup rules. Click &quot;Publish Mess&quot; to make your join code and live headcount active.
+                    {t("configReviewDesc")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
-                      Basics
+                      {t("stepBasicsTitle")}
                     </span>
                     <p className="font-bold text-sm text-[#101828]">{messName}</p>
                     <p className="text-[#475467]">{address}</p>
                     <p className="font-numeric font-bold text-[#101828]">
-                      Join Code: <span className="text-[#0F5132]">{joinCode}</span>
+                      {t("studentQuickJoinCode")}: <span className="text-[#0F5132]">{joinCode}</span>
                     </p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
-                      Slots &amp; Portions
+                      {t("stepScheduleTitle")} &amp; {t("stepPortionsTitle")}
                     </span>
                     {slots.map((s) => {
                       const portions = getPortionsForSlot(s);
@@ -1501,38 +1502,38 @@ export default function OwnerSetupWizard() {
                       return (
                         <div key={s.id || s.name} className="space-y-0.5">
                           <p className="font-semibold text-[#101828]">
-                            {s.name}: Half ₹{half} / Full ₹{full} ({formatTime12h(s.startTime)} – {formatTime12h(s.endTime)})
+                            {s.name}: ₹{half} / ₹{full} ({formatTime12h(s.startTime)} – {formatTime12h(s.endTime)})
                           </p>
                           {customs.length > 0 && (
                             <p className="text-[11px] text-[#0F5132] font-medium">
-                              Custom Specials: {customs.map(c => `${c.name} (₹${c.priceRupees})`).join(", ")}
+                              {t("customSpecialsPrefix")} {customs.map(c => `${c.name} (₹${c.priceRupees})`).join(", ")}
                             </p>
                           )}
                         </div>
                       );
                     })}
-                    <p className="text-[#667085] pt-0.5">Open 7 Days a week</p>
+                    <p className="text-[#667085] pt-0.5">{t("openDaysWeek")}</p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
-                      Active Plans
+                      {t("stepPlansTitle")}
                     </span>
-                    {enablePayPerMeal && <p className="font-medium">• Pay-Per-Meal (Per plate consumed)</p>}
+                    {enablePayPerMeal && <p className="font-medium">• {t("payPerMealHeading")}</p>}
                     {enableMonthly && (
                       <p className="font-medium font-numeric">
-                        • Monthly Flat ₹{monthlyPriceRupees} (Skip credit: ₹{monthlyCreditPerSkipRupees})
+                        • {t("monthlyFlatHeading")} ₹{monthlyPriceRupees}
                       </p>
                     )}
                   </div>
 
                   <div className="p-4 rounded-xl border border-[#E4E7EC] bg-[#F9FAFB] space-y-1.5">
                     <span className="font-bold text-[#0F5132] uppercase tracking-wider text-[10px]">
-                      Cutoff &amp; UPI
+                      {t("stepRulesTitle")}
                     </span>
                     {slots.map((s) => (
                       <p key={s.id || s.name} className="font-numeric">
-                        {s.name} Cutoff: {formatTime12h(s.cutoffTime || (s.name.toLowerCase().includes("dinner") ? "17:30" : "10:30"))} IST ({s.cutoffType === "previous_day_time" ? "Previous Day" : "Same Day"})
+                        {s.name}: {formatTime12h(s.cutoffTime || (s.name.toLowerCase().includes("dinner") || s.name.includes("रात") ? "17:30" : "10:30"))} IST ({s.cutoffType === "previous_day_time" ? t("previousDayOption") : t("sameDayOption")})
                       </p>
                     ))}
                     <p className="font-mono text-[#0F5132]">UPI: {upiId || "Not set"}</p>
@@ -1546,7 +1547,7 @@ export default function OwnerSetupWizard() {
                     onClick={() => setIsPublished(false)}
                     className="w-full sm:w-auto"
                   >
-                    Edit Rules
+                    {t("editRules")}
                   </Button>
 
                   <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -1558,7 +1559,7 @@ export default function OwnerSetupWizard() {
                       onClick={handlePublishMess}
                       leftIcon={<ShieldCheck className="w-5 h-5" />}
                     >
-                      Publish Mess &amp; Activate
+                      {t("publishMessAndActivate")}
                     </Button>
                   </div>
                 </div>
@@ -1575,7 +1576,7 @@ export default function OwnerSetupWizard() {
                   disabled={currentStep === 1}
                   leftIcon={<ArrowLeft className="w-4 h-4" />}
                 >
-                  Previous Step
+                  {t("previousStep")}
                 </Button>
 
                 <Button
@@ -1584,7 +1585,7 @@ export default function OwnerSetupWizard() {
                   onClick={handleNextStep}
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  {currentStep === 5 ? "Review & Finish" : "Save & Continue"}
+                  {currentStep === 5 ? t("reviewAndFinish") : t("saveAndContinue")}
                 </Button>
               </div>
             )}
@@ -1605,7 +1606,7 @@ export default function OwnerSetupWizard() {
               disabled={currentStep === 1}
               className="px-3"
             >
-              Back
+              {t("back")}
             </Button>
 
             <Button
@@ -1615,7 +1616,7 @@ export default function OwnerSetupWizard() {
               onClick={handleNextStep}
               rightIcon={<ArrowRight className="w-4 h-4" />}
             >
-              {currentStep === 5 ? "Review & Finish" : "Save & Continue"}
+              {currentStep === 5 ? t("reviewAndFinish") : t("saveAndContinue")}
             </Button>
           </div>
         </div>
