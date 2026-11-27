@@ -108,11 +108,73 @@ function LoginContent() {
 
   const supabase = createClient();
 
-  const getDestinationUrl = () => {
+  const resolvePostLoginDestination = async (userId?: string, role: "student" | "owner" = selectedRole): Promise<string> => {
+    if (role === "owner" && userId) {
+      try {
+        const { data: ownedMesses } = await supabase
+          .from("messes")
+          .select("id")
+          .eq("owner_id", userId)
+          .limit(1);
+
+        const hasMess = ownedMesses && ownedMesses.length > 0;
+        if (hasMess) {
+          // Existing owner with an active mess -> ALWAYS route to kitchen dashboard
+          // Ignore stale ?redirect=/owner/setup unless user requested specific subpage
+          if (
+            redirectParam &&
+            redirectParam.startsWith("/owner") &&
+            redirectParam !== "/owner/setup" &&
+            !redirectParam.startsWith("/owner/setup?")
+          ) {
+            return redirectParam;
+          }
+          return "/owner/kitchen";
+        }
+      } catch (e) {
+        console.warn("Could not determine owner mess status:", e);
+      }
+      return "/owner/setup";
+    }
+
     if (redirectParam) return redirectParam;
-    if (selectedRole === "owner") return "/owner/setup";
+    return role === "owner" ? "/owner/setup" : "/join";
+  };
+
+  const getDestinationUrl = () => {
+    if (redirectParam && redirectParam !== "/owner/setup") return redirectParam;
+    if (selectedRole === "owner") return "/owner/kitchen";
     return "/join";
   };
+
+  // Redirect already authenticated users away from /login
+  React.useEffect(() => {
+    let isMounted = true;
+    async function checkExistingSession() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && isMounted) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("active_role")
+            .eq("id", session.user.id)
+            .maybeSingle();
+
+          const activeRole = (profile as any)?.active_role === "owner" ? "owner" : selectedRole;
+          const target = await resolvePostLoginDestination(session.user.id, activeRole);
+          if (isMounted) {
+            router.replace(target);
+          }
+        }
+      } catch (err) {
+        // Continue displaying login form if session check fails
+      }
+    }
+    checkExistingSession();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handlePasswordAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,13 +209,14 @@ function LoginContent() {
         }
 
         if (data.session) {
-          router.push(getDestinationUrl());
+          const dest = await resolvePostLoginDestination(data.session.user.id, selectedRole);
+          router.push(dest);
         } else {
           setSuccessMessage("Account created successfully! You can now sign in.");
           setIsSignUp(false);
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data: signInData, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
         });
@@ -163,7 +226,8 @@ function LoginContent() {
           return;
         }
 
-        router.push(getDestinationUrl());
+        const dest = await resolvePostLoginDestination(signInData.user?.id, selectedRole);
+        router.push(dest);
       }
     } catch (err: any) {
       setErrorMessage(err?.message || "Authentication failed. Please try again.");
@@ -244,7 +308,7 @@ function LoginContent() {
     setIsSubmitting(true);
 
     try {
-      const { error } = await supabase.auth.verifyOtp({
+      const { data: verifyData, error } = await supabase.auth.verifyOtp({
         email: email.trim().toLowerCase(),
         token: otpCode,
         type: "email",
@@ -257,7 +321,8 @@ function LoginContent() {
       }
 
       // Success -> navigate to destination
-      router.push(getDestinationUrl());
+      const dest = await resolvePostLoginDestination(verifyData.user?.id, selectedRole);
+      router.push(dest);
     } catch {
       setErrorMessage("Unable to verify code right now. Please try again.");
     } finally {
@@ -364,8 +429,9 @@ function LoginContent() {
                 <GoogleSignInButton
                   role={selectedRole}
                   next={
-                    redirectParam ||
-                    (selectedRole === "owner" ? "/owner/setup" : "/join")
+                    (redirectParam && redirectParam !== "/owner/setup" && !redirectParam.startsWith("/owner/setup?"))
+                      ? redirectParam
+                      : (selectedRole === "owner" ? "/owner/kitchen" : "/join")
                   }
                   label={
                     selectedRole === "owner"

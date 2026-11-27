@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import {
   Building2,
   CalendarDays,
@@ -52,8 +53,65 @@ export interface SetupPortion {
 }
 
 export default function OwnerSetupWizard() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] flex flex-col items-center justify-center gap-3">
+          <div className="w-8 h-8 border-3 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-semibold text-[#475467]">Loading mess setup...</p>
+        </div>
+      }
+    >
+      <OwnerSetupWizardContent />
+    </Suspense>
+  );
+}
+
+function OwnerSetupWizardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useLanguage();
+
+  const isExplicitEdit = searchParams.get("mode") === "edit" || searchParams.get("edit") === "true";
+  const isExplicitNew = searchParams.get("new") === "true";
+  const [isCheckingOwner, setIsCheckingOwner] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function checkOwnerStatus() {
+      if (isExplicitEdit || isExplicitNew) {
+        setIsCheckingOwner(false);
+        return;
+      }
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          setIsCheckingOwner(false);
+          return;
+        }
+        const { data: messes } = await supabase
+          .from("messes")
+          .select("id")
+          .eq("owner_id", user.id)
+          .limit(1);
+
+        if (isMounted) {
+          if (messes && messes.length > 0) {
+            router.replace("/owner/kitchen");
+            return;
+          }
+          setIsCheckingOwner(false);
+        }
+      } catch {
+        if (isMounted) setIsCheckingOwner(false);
+      }
+    }
+    checkOwnerStatus();
+    return () => {
+      isMounted = false;
+    };
+  }, [isExplicitEdit, isExplicitNew, router]);
 
   const steps = [
     { id: 1, title: t("stepBasicsTitle"), subtitle: t("stepBasicsSubtitle"), icon: Building2 },
@@ -454,6 +512,15 @@ export default function OwnerSetupWizard() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
+
+  if (isCheckingOwner) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F9] flex flex-col items-center justify-center gap-3">
+        <div className="w-8 h-8 border-3 border-[#0F5132] border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-semibold text-[#475467] animate-pulse">Checking kitchen setup status...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">

@@ -129,11 +129,22 @@ export async function GET(request: NextRequest) {
       .limit(1);
 
     const hasMess = ownedMesses && ownedMesses.length > 0;
-    if (safeNext && isSafeNext && safeNext.startsWith("/owner")) {
-      redirectPath = safeNext;
-    } else if (hasMess) {
-      redirectPath = "/owner/kitchen";
+    if (hasMess) {
+      // Returning owner with active mess -> always route to /owner/kitchen,
+      // ignoring any stale ?redirect=/owner/setup unless user requested specific subpage like /owner/members
+      if (
+        safeNext &&
+        isSafeNext &&
+        safeNext.startsWith("/owner") &&
+        safeNext !== "/owner/setup" &&
+        !safeNext.startsWith("/owner/setup?")
+      ) {
+        redirectPath = safeNext;
+      } else {
+        redirectPath = "/owner/kitchen";
+      }
     } else {
+      // New owner with 0 registered messes -> initial setup wizard
       redirectPath = "/owner/setup";
     }
   } else {

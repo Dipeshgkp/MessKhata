@@ -82,6 +82,18 @@ export async function middleware(request: NextRequest) {
 
     const activeRole = profile?.active_role;
 
+    // Logged-in user visiting /login directly -> route to their active dashboard
+    if (pathname === "/login") {
+      const url = request.nextUrl.clone();
+      if (activeRole === "owner") {
+        url.pathname = "/owner/kitchen";
+        return NextResponse.redirect(url);
+      } else if (activeRole === "customer" || activeRole === "student") {
+        url.pathname = "/customer/today";
+        return NextResponse.redirect(url);
+      }
+    }
+
     // Student accounts cannot access any /owner/* routes
     if (pathname.startsWith("/owner") && (activeRole === "customer" || activeRole === "student")) {
       const url = request.nextUrl.clone();
