@@ -80,11 +80,118 @@ function KitchenDashboardContent() {
     specialLabel?: string;
   }>({ isSpecial: false });
   const [isMounted, setIsMounted] = useState(false);
+
+  // Fetch live attendance data for given date and slot
+  const fetchAttendance = React.useCallback(async (targetDateStr: string, slotName: string, messId: string) => {
+    try {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("meal_entries")
+        .select("id, date, status, price_paise_snapshot, override_note, is_special_opt_in, special_choice, portion_type_id, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, default_portions, profiles:customer_id(full_name, phone))")
+        .eq("mess_id", messId)
+        .eq("date", targetDateStr)
+        .limit(1000);
+
+      if (data && data.length > 0) {
+        const liveMeals: KitchenMealRecord[] = (data as any[])
+          .filter((entry) => {
+            if (entry.meal_slots?.name && entry.meal_slots.name.toLowerCase() !== slotName.toLowerCase()) {
+              return false;
+            }
+            if (!entry.membership_id) return true;
+            const memStatus = entry.memberships?.status;
+            return memStatus !== "pending" && memStatus !== "left";
+          })
+          .map((entry, idx) => {
+            const isWalkIn = !entry.membership_id;
+            let walkInName = "Walk-in Guest";
+            if (isWalkIn && entry.override_note) {
+              const match = entry.override_note.match(/Walk-in Guest \(([^,]+)/);
+              if (match) walkInName = match[1];
+            }
+
+            const specialChoice = (entry.special_choice as "paneer" | "chicken") ||
+              (entry.override_note?.toLowerCase().includes("chicken") ? "chicken" :
+               entry.override_note?.toLowerCase().includes("paneer") ? "paneer" : null);
+
+            const isSpecial = Boolean(
+              specialChoice ||
+              entry.is_special_opt_in ||
+              (entry.price_paise_snapshot && entry.price_paise_snapshot > 8000) ||
+              (entry.override_note && entry.override_note.toLowerCase().includes("special"))
+            );
+
+            let portion: "HALF" | "FULL" | "CUSTOM" = "FULL";
+            if (entry.override_note && entry.override_note.includes("HALF")) {
+              portion = "HALF";
+            } else if (entry.override_note && entry.override_note.includes("FULL")) {
+              portion = "FULL";
+            } else if (entry.memberships?.default_portions?.[slotName] === "Half Diet") {
+              portion = "HALF";
+            } else if (entry.price_paise_snapshot && entry.price_paise_snapshot < 8000 && !isSpecial) {
+              portion = "HALF";
+            } else {
+              portion = "FULL";
+            }
+
+            return {
+              id: entry.id,
+              name: isWalkIn ? walkInName : (entry.memberships?.profiles?.full_name || `Member ${idx + 1}`),
+              phone: isWalkIn ? "Walk-in Guest" : (entry.memberships?.profiles?.phone || ""),
+              portion,
+              isSpecial,
+              isSpecialOptIn: isSpecial,
+              specialChoice,
+              status: entry.status || "expected",
+              pricePaise: entry.price_paise_snapshot || (portion === "HALF" ? 6000 : 8000),
+              isWalkIn,
+              overrideNote: entry.override_note || undefined,
+            };
+          });
+        setMeals(liveMeals);
+      } else {
+        setMeals([]);
+      }
+
+      // Fetch published menu for cook slip
+      const { data: menuData } = await supabase
+        .from("menus")
+        .select("items, is_special, special_price, special_price_paise, special_label, meal_slots!inner(name)")
+        .eq("mess_id", messId)
+        .eq("date", targetDateStr);
+
+      if (menuData && menuData.length > 0) {
+        const match = (menuData as any[]).find((m) => m.meal_slots?.name?.toLowerCase() === slotName.toLowerCase());
+        if (match) {
+          if (match.items && match.items.length > 0) {
+            setMenuSummary(match.items.join(", "));
+          } else {
+            setMenuSummary("");
+          }
+          const isSpecial = !!match.is_special;
+          const price = match.special_price != null ? Number(match.special_price) : (match.special_price_paise ? match.special_price_paise / 100 : 120);
+          setSpecialMenuInfo({
+            isSpecial,
+            specialPriceRupees: isSpecial ? price : undefined,
+            specialLabel: match.special_label,
+          });
+        } else {
+          setMenuSummary("");
+          setSpecialMenuInfo({ isSpecial: false });
+        }
+      } else {
+        setMenuSummary("");
+        setSpecialMenuInfo({ isSpecial: false });
+      }
+    } catch (err) {
+      console.warn("Failed to fetch live kitchen attendance:", err);
+    }
+  }, []);
+
+  // 1. Initial auth & slot setup effect
   useEffect(() => {
     setIsMounted(true);
-
     const supabase = createClient();
-    let channel: any = null;
 
     resolveOwnerMess(supabase, router).then(async (ctx) => {
       if (!ctx) return;
@@ -114,154 +221,84 @@ function KitchenDashboardContent() {
           return loadedSlots[0].name;
         });
       }
-
-      // Supabase Realtime channel subscription for meal_entries (unique per mount to avoid post-subscribe attach error)
-      const channelName = `realtime-kitchen-${activeMessId}-${Date.now()}`;
-      channel = supabase
-        .channel(channelName)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "meal_entries",
-            filter: `mess_id=eq.${activeMessId}`,
-          },
-          (payload: any) => {
-            if (payload.eventType === "UPDATE" && payload.new) {
-              const updated = payload.new as {
-                id: string;
-                status: "expected" | "eaten" | "skipped" | "no_show";
-                override_note?: string;
-              };
-              setMeals((prev) =>
-                prev.map((m) =>
-                  m.id === updated.id
-                    ? {
-                        ...m,
-                        status: updated.status,
-                        overrideNote: updated.override_note || m.overrideNote,
-                      }
-                    : m
-                )
-              );
-            }
-          }
-        )
-        .subscribe();
-
-      try {
-        const targetDateStr = selectedDate;
-
-        const { data } = await supabase
-          .from("meal_entries")
-          .select("id, date, status, price_paise_snapshot, override_note, is_special_opt_in, special_choice, portion_type_id, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, default_portions, profiles:customer_id(full_name, phone))")
-          .eq("mess_id", activeMessId)
-          .eq("date", targetDateStr)
-          .limit(1000);
-
-        if (data && data.length > 0) {
-          const liveMeals: KitchenMealRecord[] = (data as any[])
-            .filter((entry) => {
-              if (entry.meal_slots?.name && entry.meal_slots.name.toLowerCase() !== selectedSlot.toLowerCase()) {
-                return false;
-              }
-              if (!entry.membership_id) return true;
-              const memStatus = entry.memberships?.status;
-              return memStatus !== "pending" && memStatus !== "left";
-            })
-            .map((entry, idx) => {
-              const isWalkIn = !entry.membership_id;
-              let walkInName = "Walk-in Guest";
-              if (isWalkIn && entry.override_note) {
-                const match = entry.override_note.match(/Walk-in Guest \(([^,]+)/);
-                if (match) walkInName = match[1];
-              }
-
-              const specialChoice = (entry.special_choice as "paneer" | "chicken") ||
-                (entry.override_note?.toLowerCase().includes("chicken") ? "chicken" :
-                 entry.override_note?.toLowerCase().includes("paneer") ? "paneer" : null);
-
-              const isSpecial = Boolean(
-                specialChoice ||
-                entry.is_special_opt_in ||
-                (entry.price_paise_snapshot && entry.price_paise_snapshot > 8000) ||
-                (entry.override_note && entry.override_note.toLowerCase().includes("special"))
-              );
-
-              let portion: "HALF" | "FULL" | "CUSTOM" = "FULL";
-              if (entry.override_note && entry.override_note.includes("HALF")) {
-                portion = "HALF";
-              } else if (entry.override_note && entry.override_note.includes("FULL")) {
-                portion = "FULL";
-              } else if (entry.memberships?.default_portions?.[selectedSlot] === "Half Diet") {
-                portion = "HALF";
-              } else if (entry.price_paise_snapshot && entry.price_paise_snapshot < 8000 && !isSpecial) {
-                portion = "HALF";
-              } else {
-                portion = "FULL";
-              }
-
-              return {
-                id: entry.id,
-                name: isWalkIn ? walkInName : (entry.memberships?.profiles?.full_name || `Member ${idx + 1}`),
-                phone: isWalkIn ? "Walk-in Guest" : (entry.memberships?.profiles?.phone || ""),
-                portion,
-                isSpecial,
-                isSpecialOptIn: isSpecial,
-                specialChoice,
-                status: entry.status || "expected",
-                pricePaise: entry.price_paise_snapshot || (portion === "HALF" ? 6000 : 8000),
-                isWalkIn,
-                overrideNote: entry.override_note || undefined,
-              };
-            });
-          setMeals(liveMeals);
-        } else {
-          setMeals([]);
-        }
-
-        // Fetch published menu for cook slip
-        const { data: menuData } = await supabase
-          .from("menus")
-          .select("items, is_special, special_price, special_price_paise, special_label, meal_slots!inner(name)")
-          .eq("mess_id", activeMessId)
-          .eq("date", targetDateStr);
-
-        if (menuData && menuData.length > 0) {
-          const match = (menuData as any[]).find((m) => m.meal_slots?.name?.toLowerCase() === selectedSlot.toLowerCase());
-          if (match) {
-            if (match.items && match.items.length > 0) {
-              setMenuSummary(match.items.join(", "));
-            } else {
-              setMenuSummary("");
-            }
-            const isSpecial = !!match.is_special;
-            const price = match.special_price != null ? Number(match.special_price) : (match.special_price_paise ? match.special_price_paise / 100 : 120);
-            setSpecialMenuInfo({
-              isSpecial,
-              specialPriceRupees: isSpecial ? price : undefined,
-              specialLabel: match.special_label,
-            });
-          } else {
-            setMenuSummary("");
-            setSpecialMenuInfo({ isSpecial: false });
-          }
-        } else {
-          setMenuSummary("");
-          setSpecialMenuInfo({ isSpecial: false });
-        }
-      } catch (err) {
-        console.warn("Failed to fetch live kitchen attendance:", err);
-      }
     });
+  }, [router]);
+
+  // 2. Fetch attendance on date or slot changes
+  useEffect(() => {
+    if (!ownerCtx?.activeMess.id) return;
+    fetchAttendance(selectedDate, selectedSlot, ownerCtx.activeMess.id);
+  }, [selectedDate, selectedSlot, ownerCtx?.activeMess.id, fetchAttendance]);
+
+  // 3. Supabase Realtime live subscriptions for meal_entries and memberships
+  useEffect(() => {
+    if (!ownerCtx?.activeMess.id) return;
+    const activeMessId = ownerCtx.activeMess.id;
+    const supabase = createClient();
+
+    const channelName = `realtime-kitchen-${activeMessId}-${Date.now()}`;
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "meal_entries",
+          filter: `mess_id=eq.${activeMessId}`,
+        },
+        (payload: any) => {
+          if (payload.eventType === "UPDATE" && payload.new) {
+            const updated = payload.new as any;
+            setMeals((prev) =>
+              prev.map((m) => {
+                if (m.id !== updated.id) return m;
+                const specialChoice = (updated.special_choice as "paneer" | "chicken") ||
+                  (updated.override_note?.toLowerCase().includes("chicken") ? "chicken" :
+                   updated.override_note?.toLowerCase().includes("paneer") ? "paneer" : null);
+                const isSpecial = Boolean(
+                  specialChoice ||
+                  updated.is_special_opt_in ||
+                  (updated.price_paise_snapshot && updated.price_paise_snapshot > 8000) ||
+                  (updated.override_note && updated.override_note.toLowerCase().includes("special"))
+                );
+                return {
+                  ...m,
+                  status: updated.status || m.status,
+                  specialChoice: specialChoice ?? m.specialChoice,
+                  isSpecial,
+                  isSpecialOptIn: isSpecial,
+                  pricePaise: updated.price_paise_snapshot || m.pricePaise,
+                  overrideNote: updated.override_note !== undefined ? updated.override_note : m.overrideNote,
+                };
+              })
+            );
+            // Re-fetch to guarantee joined names, totals, and counts stay completely fresh
+            fetchAttendance(selectedDate, selectedSlot, activeMessId);
+          } else if (payload.eventType === "INSERT" || payload.eventType === "DELETE") {
+            fetchAttendance(selectedDate, selectedSlot, activeMessId);
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "memberships",
+          filter: `mess_id=eq.${activeMessId}`,
+        },
+        () => {
+          // Re-fetch when a new member joins or is approved
+          fetchAttendance(selectedDate, selectedSlot, activeMessId);
+        }
+      )
+      .subscribe();
 
     return () => {
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
+      supabase.removeChannel(channel);
     };
-  }, [router, selectedDate, selectedSlot]);
+  }, [ownerCtx?.activeMess.id, selectedDate, selectedSlot, fetchAttendance]);
 
   const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "17:30";
   const cutoffStatus = getMealCutoffStatus(

@@ -790,7 +790,7 @@ export async function updateSpecialDishChoiceAction(input: {
     // 1. Fetch meal entry with slot & membership info
     const { data: entry } = await admin
       .from("meal_entries")
-      .select("id, mess_id, slot_id, date, status, membership_id, memberships(id, customer_id, default_special_choice, plans(type))")
+      .select("id, mess_id, slot_id, date, status, membership_id, meal_slots(name), memberships(id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name))")
       .eq("id", input.mealEntryId)
       .maybeSingle();
 
@@ -850,6 +850,24 @@ export async function updateSpecialDishChoiceAction(input: {
         .from("memberships")
         .update({ default_special_choice: input.choice })
         .eq("id", entry.membership_id);
+    }
+
+    // 5. Always notify mess owner of special dish choice (RLS-safe admin client)
+    if (entry.mess_id) {
+      const studentName = (entry as any).memberships?.profiles?.full_name || "A student";
+      const slotName = (entry as any).meal_slots?.name || "meal";
+      const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      const isToday = entry.date === todayIST;
+      const timeReference = isToday ? `Today's ${slotName}` : `${slotName} for ${entry.date}`;
+
+      await sendOwnerNotification({
+        messId: entry.mess_id,
+        type: "special_choice_changed",
+        title: "Special Dish Choice",
+        message: `${studentName} selected ${dishLabel} for ${timeReference}.`,
+        actionUrl: "/owner/kitchen",
+        metadata: { studentName, dateStr: entry.date, slotName, choice: input.choice, membershipId: entry.membership_id },
+      });
     }
 
     return {

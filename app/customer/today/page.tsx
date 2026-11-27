@@ -492,6 +492,43 @@ function CustomerTodayContent() {
       }
     }
     loadDayData();
+
+    // Supabase Realtime live sync for student meal entries with debounce
+    let channel: any = null;
+    let debounceTimer: any = null;
+    try {
+      const supabase = createClient();
+      channel = supabase
+        .channel(`customer-today-meals-${activeMembershipId}-${selectedDate}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "meal_entries",
+            filter: `membership_id=eq.${activeMembershipId}`,
+          },
+          () => {
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+              loadDayData();
+            }, 300);
+          }
+        )
+        .subscribe();
+    } catch (err) {
+      console.warn("Realtime meal subscription error:", err);
+    }
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (channel) {
+        try {
+          const supabase = createClient();
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
   }, [selectedDate, activeMembershipId, activeMessId]);
 
   // Meals for Today
@@ -513,55 +550,79 @@ function CustomerTodayContent() {
     setIsSkipDrawerOpen(true);
   };
 
-  // Confirm Skip Action (Server Enforced)
+  // Confirm Skip Action (0ms Optimistic UI)
   const handleConfirmSkip = async () => {
     if (!skipTargetMeal) return;
-    setIsSkipping(true);
+    const targetMeal = skipTargetMeal;
+    const prevStatus = targetMeal.status;
+
+    // 0ms instant UI flip & drawer dismissal
+    setIsSkipDrawerOpen(false);
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === targetMeal.id || (m.slotId && m.slotId === (targetMeal as any).slotId)
+          ? { ...m, status: "skipped" }
+          : m
+      )
+    );
+    setSkipsSavedCount((prev) => prev + 1);
 
     try {
       const res = await toggleMealSkipAction({
-        mealEntryId: skipTargetMeal.id,
-        currentStatus: skipTargetMeal.status === "eaten" ? "expected" : skipTargetMeal.status,
-        cutoffTime24h: skipTargetMeal.cutoffTime24h,
+        mealEntryId: targetMeal.id,
+        currentStatus: prevStatus === "eaten" ? "expected" : prevStatus,
+        cutoffTime24h: targetMeal.cutoffTime24h,
         dateStr: selectedDate,
         membershipId: activeMembershipId,
-        slotName: skipTargetMeal.slotName,
-        slotId: (skipTargetMeal as any).slotId,
-        isPreviousDay: skipTargetMeal.isPreviousDay,
+        slotName: targetMeal.slotName,
+        slotId: (targetMeal as any).slotId,
+        isPreviousDay: targetMeal.isPreviousDay,
       });
 
       if (!res.success) {
+        // Rollback on server rejection
+        setMeals((prev) =>
+          prev.map((m) =>
+            m.id === targetMeal.id || (m.slotId && m.slotId === (targetMeal as any).slotId)
+              ? { ...m, status: prevStatus }
+              : m
+          )
+        );
+        setSkipsSavedCount((prev) => Math.max(0, prev - 1));
         setErrorMessage(res.message);
         setTimeout(() => setErrorMessage(""), 4500);
-        setIsSkipDrawerOpen(false);
         return;
       }
 
+      setFeedbackNotice(res.message);
+      setTimeout(() => setFeedbackNotice(""), 3500);
+    } catch (err: any) {
+      // Rollback on network exception
       setMeals((prev) =>
         prev.map((m) =>
-          m.id === skipTargetMeal.id || (m.slotId && m.slotId === (skipTargetMeal as any).slotId)
-            ? { ...m, status: res.newStatus || "skipped" }
+          m.id === targetMeal.id || (m.slotId && m.slotId === (targetMeal as any).slotId)
+            ? { ...m, status: prevStatus }
             : m
         )
       );
-
-      // Increment skips saved count
-      setSkipsSavedCount((prev) => prev + 1);
-
-      setFeedbackNotice(res.message);
-      setTimeout(() => setFeedbackNotice(""), 3500);
-      setIsSkipDrawerOpen(false);
-    } catch (err: any) {
+      setSkipsSavedCount((prev) => Math.max(0, prev - 1));
       setErrorMessage(err?.message || "Failed to skip meal. Please try again.");
       setTimeout(() => setErrorMessage(""), 4500);
-      setIsSkipDrawerOpen(false);
-    } finally {
-      setIsSkipping(false);
     }
   };
 
-  // Undo Skip Action
+  // Undo Skip Action (0ms Optimistic UI)
   const handleUndoSkip = async (meal: (typeof meals)[0]) => {
+    // 0ms instant UI flip
+    setMeals((prev) =>
+      prev.map((m) =>
+        m.id === meal.id || (m.slotId && m.slotId === (meal as any).slotId)
+          ? { ...m, status: "expected" }
+          : m
+      )
+    );
+    setSkipsSavedCount((prev) => Math.max(0, prev - 1));
+
     try {
       const res = await toggleMealSkipAction({
         mealEntryId: meal.id,
@@ -575,48 +636,47 @@ function CustomerTodayContent() {
       });
 
       if (!res.success) {
+        // Rollback on failure
+        setMeals((prev) =>
+          prev.map((m) =>
+            m.id === meal.id || (m.slotId && m.slotId === (meal as any).slotId)
+              ? { ...m, status: "skipped" }
+              : m
+          )
+        );
+        setSkipsSavedCount((prev) => prev + 1);
         setErrorMessage(res.message);
         setTimeout(() => setErrorMessage(""), 4500);
         return;
       }
 
-      setMeals((prev) =>
-        prev.map((m) =>
-          m.id === meal.id || (m.slotId && m.slotId === (meal as any).slotId)
-            ? { ...m, status: res.newStatus || "expected" }
-            : m
-        )
-      );
-      setSkipsSavedCount((prev) => Math.max(0, prev - 1));
       setFeedbackNotice(res.message);
       setTimeout(() => setFeedbackNotice(""), 3500);
     } catch (err: any) {
+      // Rollback
+      setMeals((prev) =>
+        prev.map((m) =>
+          m.id === meal.id || (m.slotId && m.slotId === (meal as any).slotId)
+            ? { ...m, status: "skipped" }
+            : m
+        )
+      );
+      setSkipsSavedCount((prev) => prev + 1);
       setErrorMessage(err?.message || "Failed to undo skip.");
       setTimeout(() => setErrorMessage(""), 4500);
     }
   };
 
-  // Change Portion Action (Half vs Full)
+  // Change Portion Action (Half vs Full) (0ms Optimistic UI)
   const handlePortionSelect = async (mealId: string, portion: "HALF" | "FULL") => {
     const target = meals.find((m) => m.id === mealId);
     if (!target) return;
+    const prevPortion = target.portion;
+    const prevCustomId = target.customPortionId;
+    const prevCustomName = target.customPortionName;
+    const prevPricePaise = target.customPricePaise;
 
-    const res = await changeMealPortionAction({
-      mealEntryId: mealId,
-      newPortion: portion,
-      cutoffTime24h: target.cutoffTime24h,
-      dateStr: selectedDate,
-      membershipId: activeMembershipId,
-      slotName: target.slotName,
-      slotId: (target as any).slotId,
-    });
-
-    if (!res.success) {
-      setErrorMessage(res.message);
-      setTimeout(() => setErrorMessage(""), 4500);
-      return;
-    }
-
+    // 0ms instant UI flip
     setMeals((prev) =>
       prev.map((m) =>
         m.id === mealId
@@ -630,6 +690,37 @@ function CustomerTodayContent() {
           : m
       )
     );
+
+    const res = await changeMealPortionAction({
+      mealEntryId: mealId,
+      newPortion: portion,
+      cutoffTime24h: target.cutoffTime24h,
+      dateStr: selectedDate,
+      membershipId: activeMembershipId,
+      slotName: target.slotName,
+      slotId: (target as any).slotId,
+    });
+
+    if (!res.success) {
+      // Rollback
+      setMeals((prev) =>
+        prev.map((m) =>
+          m.id === mealId
+            ? {
+                ...m,
+                portion: prevPortion,
+                customPortionId: prevCustomId,
+                customPortionName: prevCustomName,
+                customPricePaise: prevPricePaise,
+              }
+            : m
+        )
+      );
+      setErrorMessage(res.message);
+      setTimeout(() => setErrorMessage(""), 4500);
+      return;
+    }
+
     setFeedbackNotice(res.message);
     setTimeout(() => setFeedbackNotice(""), 2500);
   };
@@ -1074,15 +1165,17 @@ function CustomerTodayContent() {
                                 disabled={meal.status === "skipped" || isCutoffPassed}
                                 onClick={() => handleSpecialChoiceSelect(meal, "paneer", true)}
                                 className={cn(
-                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
+                                  "p-3 rounded-xl text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
                                   meal.specialChoice === "paneer" && meal.status !== "skipped"
-                                    ? "bg-[#ECFDF3] border-[#0F5132] ring-1 ring-[#0F5132] shadow-xs"
-                                    : "bg-white border-slate-200 hover:border-slate-300",
+                                    ? "bg-[#ECFDF3] border-2 border-[#0F5132] ring-1 ring-[#0F5132] shadow-xs"
+                                    : "bg-white border border-slate-200 hover:border-slate-300",
                                   (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
                                 )}
                               >
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="font-extrabold text-xs text-[#0F5132]">{t("paneerSpecial") || "Paneer Special"}</span>
+                                  <span className={cn("text-xs", meal.specialChoice === "paneer" && meal.status !== "skipped" ? "font-black text-[#0F5132]" : "font-semibold text-slate-700")}>
+                                    {t("paneerSpecial") || "Paneer Special"}
+                                  </span>
                                   {meal.specialChoice === "paneer" && meal.status !== "skipped" && (
                                     <Check className="w-4 h-4 text-[#0F5132]" />
                                   )}
@@ -1104,15 +1197,17 @@ function CustomerTodayContent() {
                                 disabled={meal.status === "skipped" || isCutoffPassed}
                                 onClick={() => handleSpecialChoiceSelect(meal, "chicken", true)}
                                 className={cn(
-                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
+                                  "p-3 rounded-xl text-left transition-all touch-target select-none min-h-[64px] flex flex-col justify-between",
                                   meal.specialChoice === "chicken" && meal.status !== "skipped"
-                                    ? "bg-amber-50 border-amber-600 ring-1 ring-amber-600 shadow-xs"
-                                    : "bg-white border-slate-200 hover:border-slate-300",
+                                    ? "bg-amber-50 border-2 border-amber-600 ring-1 ring-amber-600 shadow-xs"
+                                    : "bg-white border border-slate-200 hover:border-slate-300",
                                   (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
                                 )}
                               >
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="font-extrabold text-xs text-amber-900">{t("chickenSpecial") || "Chicken Special"}</span>
+                                  <span className={cn("text-xs", meal.specialChoice === "chicken" && meal.status !== "skipped" ? "font-black text-amber-900" : "font-semibold text-slate-700")}>
+                                    {t("chickenSpecial") || "Chicken Special"}
+                                  </span>
                                   {meal.specialChoice === "chicken" && meal.status !== "skipped" && (
                                     <Check className="w-4 h-4 text-amber-700" />
                                   )}
@@ -1150,15 +1245,15 @@ function CustomerTodayContent() {
                                 disabled={meal.status === "skipped" || isCutoffPassed}
                                 onClick={() => handleSpecialChoiceSelect(meal, "paneer", false)}
                                 className={cn(
-                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
+                                  "p-3 rounded-xl text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
                                   meal.specialChoice === "paneer" && meal.status !== "skipped"
-                                    ? "bg-[#ECFDF3] border-[#0F5132] shadow-sm ring-1 ring-[#0F5132]"
-                                    : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]",
+                                    ? "bg-[#ECFDF3] border-2 border-[#0F5132] shadow-sm ring-1 ring-[#0F5132]"
+                                    : "bg-white border border-[#E4E7EC] hover:bg-[#F9FAFB]",
                                   (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
                                 )}
                               >
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="text-xs font-black text-[#0F5132]">
+                                  <span className={cn("text-xs", meal.specialChoice === "paneer" && meal.status !== "skipped" ? "font-black text-[#0F5132]" : "font-semibold text-slate-700")}>
                                     {t("paneerSpecial") || "Paneer Special"}
                                   </span>
                                   {meal.specialChoice === "paneer" && meal.status !== "skipped" && (
@@ -1185,15 +1280,15 @@ function CustomerTodayContent() {
                                 disabled={meal.status === "skipped" || isCutoffPassed}
                                 onClick={() => handleSpecialChoiceSelect(meal, "chicken", false)}
                                 className={cn(
-                                  "p-3 rounded-xl border-2 text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
+                                  "p-3 rounded-xl text-left transition-all touch-target select-none flex flex-col justify-between min-h-[64px]",
                                   meal.specialChoice === "chicken" && meal.status !== "skipped"
-                                    ? "bg-amber-50 border-amber-600 shadow-sm ring-1 ring-amber-600"
+                                    ? "bg-amber-50 border-2 border-amber-600 shadow-sm ring-1 ring-amber-600"
                                     : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]",
                                   (meal.status === "skipped" || isCutoffPassed) && "opacity-50 cursor-not-allowed"
                                 )}
                               >
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="text-xs font-black text-amber-900">
+                                  <span className={cn("text-xs", meal.specialChoice === "chicken" && meal.status !== "skipped" ? "font-black text-amber-900" : "font-semibold text-slate-700")}>
                                     {t("chickenSpecial") || "Chicken Special"}
                                   </span>
                                   {meal.specialChoice === "chicken" && meal.status !== "skipped" && (

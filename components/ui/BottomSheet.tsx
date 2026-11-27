@@ -55,7 +55,10 @@ export function BottomSheet({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-0 portal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4"
+      style={{ zIndex: 99999 }}
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-[#0C111D]/60 backdrop-blur-[2px] transition-opacity animate-in fade-in"
@@ -68,9 +71,10 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-[10000] w-full max-w-[calc(100vw-24px)] sm:max-w-lg bg-white rounded-t-2xl sm:rounded-xl shadow-2xl border border-[#E4E7EC] overflow-hidden animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-2 duration-200 text-left max-h-[85vh] flex flex-col mx-auto",
+          "relative portal-dialog w-full max-w-[calc(100vw-24px)] sm:max-w-lg bg-white rounded-t-2xl sm:rounded-xl shadow-2xl border border-[#E4E7EC] overflow-hidden animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-2 duration-200 text-left max-h-[85vh] flex flex-col mx-auto",
           className
         )}
+        style={{ zIndex: 100000 }}
       >
         {/* Mobile Drag Indicator Handle */}
         <div className="flex sm:hidden justify-center pt-3 pb-1 shrink-0">

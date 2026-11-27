@@ -108,7 +108,34 @@ export function NotificationBell({
         .on(
           "postgres_changes",
           {
-            event: "*",
+            event: "INSERT",
+            schema: "public",
+            table: "notifications",
+          },
+          (payload) => {
+            const row = payload.new as any;
+            if (row) {
+              const newItem: NotificationItem = {
+                id: row.id,
+                type: row.type,
+                title: row.title,
+                message: row.body || row.message || "",
+                actionUrl: row.payload?.action_url || row.action_url || null,
+                isRead: Boolean(row.read_at),
+                createdAt: formatNotificationRelativeTime(row.created_at),
+                rawCreatedAt: row.created_at,
+                metadata: row.payload || {},
+              };
+              setNotifications((prev) => [newItem, ...prev.filter((n) => n.id !== row.id)]);
+              setUnreadCount((c) => c + 1);
+            }
+            loadNotifications();
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
             schema: "public",
             table: "notifications",
           },
@@ -273,7 +300,10 @@ export function NotificationBell({
 
       {/* Notification Center Modal / Drawer Portaled to document.body */}
       {isOpen && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+        <div
+          className="fixed inset-0 portal-backdrop flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+          style={{ zIndex: 99999 }}
+        >
           {/* Backdrop click to close */}
           <div
             className="fixed inset-0"
@@ -285,7 +315,8 @@ export function NotificationBell({
           <div
             role="dialog"
             aria-modal="true"
-            className="relative z-[10000] w-full max-w-md max-h-[85vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col animate-in zoom-in-95 duration-150 text-left"
+            className="relative portal-dialog w-full max-w-md max-h-[85vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col animate-in zoom-in-95 duration-150 text-left"
+            style={{ zIndex: 100000 }}
           >
             {/* Header */}
             <div className="flex items-start justify-between p-4 sm:p-5 border-b border-slate-100 shrink-0 sticky top-0 bg-white z-10">

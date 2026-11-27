@@ -79,6 +79,83 @@ function OwnerDuesContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "overdue" | "clear" | "advance">("all");
 
+  const fetchDues = React.useCallback(async (activeMessId: string) => {
+    const supabase = createClient();
+    const { data: mems } = await supabase
+      .from("memberships")
+      .select("id, status, join_note, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
+      .eq("mess_id", activeMessId);
+
+    if (mems && mems.length > 0) {
+      const [ledgerRes, mealsRes] = await Promise.all([
+        supabase.from("ledger_entries").select("*").eq("mess_id", activeMessId),
+        supabase
+          .from("meal_entries")
+          .select("id, membership_id, date, status, price_paise_snapshot, override_note")
+          .eq("mess_id", activeMessId)
+          .in("status", ["eaten"]),
+      ]);
+      const allLedger = ledgerRes.data || [];
+      const allMeals = mealsRes.data || [];
+
+      const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
+        const memberLedger: LedgerItem[] = allLedger
+          .filter((tx: any) => tx.membership_id === m.id)
+          .map((tx: any) => ({
+            id: tx.id,
+            membershipId: tx.membership_id,
+            type: tx.type,
+            amountPaise: tx.amount_paise,
+            date: tx.date,
+            note: tx.note || "",
+            method: tx.method,
+            createdAt: tx.created_at,
+          }));
+
+        // If pay-per-meal, synthesize eaten meals as charges only if no explicit charges exist in ledger_entries
+        const isPayPerMeal = m.plans?.type === "pay_per_meal";
+        const hasExistingCharges = memberLedger.some((tx) => tx.type === "charge");
+        if (isPayPerMeal && !hasExistingCharges) {
+          const memberMeals = allMeals.filter((me: any) => me.membership_id === m.id);
+          memberMeals.forEach((me: any) => {
+            memberLedger.push({
+              id: `meal-charge-${me.id}`,
+              membershipId: m.id,
+              type: "charge",
+              amountPaise: me.price_paise_snapshot || 8000,
+              date: me.date,
+              note: me.override_note || "Daily Meal Consumption",
+              createdAt: me.date,
+            });
+          });
+        }
+
+        // Sort newest first
+        memberLedger.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+        const lastPay = memberLedger.find((l) => l.type === "payment");
+
+        return {
+          id: m.id,
+          name: m.profiles?.full_name || "Student Member",
+          phone: m.profiles?.phone || "",
+          roomNote: m.join_note || undefined,
+          planName: m.plans?.name || "Pay As You Eat",
+          planType: (m.plans?.type as any) || "monthly",
+          cyclePricePaise: m.plans?.price_paise || 280000,
+          lastPaymentDate: lastPay?.date,
+          lastPaymentAmountPaise: lastPay?.amountPaise,
+          lastPaymentMethod: lastPay?.method,
+          ledger: memberLedger,
+        };
+      });
+
+      if (liveDues.length > 0) setMembers(liveDues);
+    } else {
+      setMembers([]);
+    }
+  }, []);
+
   useEffect(() => {
     const supabase = createClient();
     resolveOwnerMess(supabase, router).then((ctx) => {
@@ -100,82 +177,37 @@ function OwnerDuesContent() {
           }
         });
 
-      supabase
-        .from("memberships")
-        .select("id, status, join_note, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
-        .eq("mess_id", activeMessId)
-        .then(async ({ data: mems }) => {
-          if (mems && mems.length > 0) {
-            const [ledgerRes, mealsRes] = await Promise.all([
-              supabase.from("ledger_entries").select("*").eq("mess_id", activeMessId),
-              supabase
-                .from("meal_entries")
-                .select("id, membership_id, date, status, price_paise_snapshot, override_note")
-                .eq("mess_id", activeMessId)
-                .in("status", ["eaten"]),
-            ]);
-            const allLedger = ledgerRes.data || [];
-            const allMeals = mealsRes.data || [];
-
-            const liveDues: MemberDuesRecord[] = (mems as any[]).map((m) => {
-              const memberLedger: LedgerItem[] = allLedger
-                .filter((tx: any) => tx.membership_id === m.id)
-                .map((tx: any) => ({
-                  id: tx.id,
-                  membershipId: tx.membership_id,
-                  type: tx.type,
-                  amountPaise: tx.amount_paise,
-                  date: tx.date,
-                  note: tx.note || "",
-                  method: tx.method,
-                  createdAt: tx.created_at,
-                }));
-
-              // If pay-per-meal, synthesize eaten meals as charges only if no explicit charges exist in ledger_entries
-              const isPayPerMeal = m.plans?.type === "pay_per_meal";
-              const hasExistingCharges = memberLedger.some((tx) => tx.type === "charge");
-              if (isPayPerMeal && !hasExistingCharges) {
-                const memberMeals = allMeals.filter((me: any) => me.membership_id === m.id);
-                memberMeals.forEach((me: any) => {
-                  memberLedger.push({
-                    id: `meal-charge-${me.id}`,
-                    membershipId: m.id,
-                    type: "charge",
-                    amountPaise: me.price_paise_snapshot || 8000,
-                    date: me.date,
-                    note: me.override_note || "Daily Meal Consumption",
-                    createdAt: me.date,
-                  });
-                });
-              }
-
-              // Sort newest first
-              memberLedger.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-              const lastPay = memberLedger.find((l) => l.type === "payment");
-
-              return {
-                id: m.id,
-                name: m.profiles?.full_name || "Student Member",
-                phone: m.profiles?.phone || "",
-                roomNote: m.join_note || undefined,
-                planName: m.plans?.name || "Pay As You Eat",
-                planType: (m.plans?.type as any) || "monthly",
-                cyclePricePaise: m.plans?.price_paise || 280000,
-                lastPaymentDate: lastPay?.date,
-                lastPaymentAmountPaise: lastPay?.amountPaise,
-                lastPaymentMethod: lastPay?.method,
-                ledger: memberLedger,
-              };
-            });
-
-            if (liveDues.length > 0) setMembers(liveDues);
-          } else {
-            setMembers([]);
-          }
-        });
+      fetchDues(activeMessId);
     });
-  }, []);
+  }, [router, fetchDues]);
+
+  // Realtime subscription for ledger_entries and memberships
+  useEffect(() => {
+    if (!authCtx?.activeMess.id) return;
+    const activeMessId = authCtx.activeMess.id;
+    const supabase = createClient();
+
+    const channelName = `realtime-dues-${activeMessId}-${Date.now()}`;
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "ledger_entries",
+          filter: `mess_id=eq.${activeMessId}`,
+        },
+        () => {
+          fetchDues(activeMessId);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [authCtx?.activeMess.id, fetchDues]);
 
   // Record Payment Modal State
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);

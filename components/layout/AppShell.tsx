@@ -185,8 +185,12 @@ export function AppShell({
       await fetch("/auth/signout", { method: "POST" });
     } catch {}
 
-    router.refresh();
-    router.push("/login");
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    } else {
+      router.refresh();
+      router.push("/login");
+    }
   };
 
   return (
@@ -305,15 +309,14 @@ export function AppShell({
             </Badge>
           </div>
 
-          <form onSubmit={handleSignOut} action="/auth/signout" method="post" className="w-full">
-            <button
-              type="submit"
-              className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5 text-rose-600" />
-              <span>{t("signOut")}</span>
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 text-rose-600" />
+            <span>{t("signOut")}</span>
+          </button>
         </div>
       </aside>
 

@@ -134,6 +134,8 @@ export async function toggleMealSkipAction(params: {
     }
 
     let updated = false;
+    let studentName = "";
+    let effectiveSlotName = slotName || "";
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
     if (isUuid) {
       const { data: updatedRows, error } = await admin
@@ -145,10 +147,15 @@ export async function toggleMealSkipAction(params: {
           updated_at: new Date().toISOString(),
         })
         .eq("id", mealEntryId)
-        .select("id");
+        .select("id, mess_id, slot_id, membership_id, meal_slots(name), memberships(customer_id, profiles:customer_id(full_name))");
 
       if (!error && updatedRows && updatedRows.length > 0) {
         updated = true;
+        const row = updatedRows[0] as any;
+        if (!targetMessId && row.mess_id) targetMessId = row.mess_id;
+        if (!targetMemId && row.membership_id) targetMemId = row.membership_id;
+        if (!effectiveSlotName && row.meal_slots?.name) effectiveSlotName = row.meal_slots.name;
+        if (row.memberships?.profiles?.full_name) studentName = row.memberships.profiles.full_name;
       } else if (error) {
         console.warn("Supabase meal skip update warning:", error.message);
       }
@@ -215,33 +222,41 @@ export async function toggleMealSkipAction(params: {
             override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
           });
       }
+    }
 
-      // Notify mess owner of student skip or unskip
-      if (targetMessId) {
-        let studentName = "A student";
+    // Always reliably notify mess owner of student skip or unskip (RLS-safe admin client)
+    if (targetMessId) {
+      if (!studentName) {
         if (user) {
           const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
           if (prof?.full_name) studentName = prof.full_name;
-        } else if (targetMemId) {
+        }
+        if (!studentName && targetMemId) {
           const { data: memProf } = await admin.from("memberships").select("profiles:customer_id(full_name)").eq("id", targetMemId).maybeSingle();
           if ((memProf as any)?.profiles?.full_name) studentName = (memProf as any).profiles.full_name;
         }
-
-        const notifType = nextStatus === "skipped" ? "meal_skipped" : "meal_unskipped";
-        const notifTitle = nextStatus === "skipped" ? "Meal Skipped" : "Skip Cancelled";
-        const notifMsg = nextStatus === "skipped"
-          ? `${studentName} skipped ${slotName || "meal"} for ${dateStr}. Kitchen notified.`
-          : `${studentName} cancelled skip for ${slotName || "meal"} on ${dateStr}. Hot thali scheduled.`;
-
-        await sendOwnerNotification({
-          messId: targetMessId,
-          type: notifType,
-          title: notifTitle,
-          message: notifMsg,
-          actionUrl: "/owner/kitchen",
-          metadata: { studentName, dateStr, slotName, nextStatus, membershipId: targetMemId },
-        });
       }
+      if (!studentName) studentName = "A student";
+
+      const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      const isToday = dateStr === todayIST;
+      const slotDisplay = effectiveSlotName ? `${effectiveSlotName}` : "meal";
+      const timeReference = isToday ? `Today's ${slotDisplay}` : `${slotDisplay} for ${dateStr}`;
+
+      const notifType = nextStatus === "skipped" ? "meal_skipped" : "meal_unskipped";
+      const notifTitle = nextStatus === "skipped" ? "Meal Skipped" : "Skip Cancelled";
+      const notifMsg = nextStatus === "skipped"
+        ? `${studentName} skipped ${timeReference}. Kitchen notified.`
+        : `${studentName} cancelled skip for ${timeReference}. Hot thali scheduled.`;
+
+      await sendOwnerNotification({
+        messId: targetMessId,
+        type: notifType,
+        title: notifTitle,
+        message: notifMsg,
+        actionUrl: "/owner/kitchen",
+        metadata: { studentName, dateStr, slotName, nextStatus, membershipId: targetMemId },
+      });
     }
   } catch (err) {
     console.warn("DB update exception in toggleMealSkipAction:", err);

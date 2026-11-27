@@ -63,54 +63,84 @@ export default function OwnerMembersPage() {
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [successAlert, setSuccessAlert] = useState("");
 
+  const fetchMembers = React.useCallback(async (activeMessId: string) => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("memberships")
+      .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
+      .eq("mess_id", activeMessId);
+
+    if (data && data.length > 0) {
+      const liveMembers: MemberRecord[] = (data as any[]).map((m) => {
+        const def = m.default_portions || {};
+        const hasPrefs = Object.keys(def).length > 0;
+        const lunchPortion = def.lunch || (hasPrefs ? "NONE" : "FULL");
+        const dinnerPortion = def.dinner || (hasPrefs ? "NONE" : "FULL");
+
+        return {
+          id: m.id,
+          name: m.profiles?.full_name || "Student Member",
+          phone: m.profiles?.phone || "",
+          status: m.status === "approved" ? "active" : m.status || "pending",
+          planName: m.plans?.name || "Pay As You Eat (Per Meal)",
+          planId: m.plan_id || "ppm",
+          defaultLunchPortion: lunchPortion as any,
+          defaultDinnerPortion: dinnerPortion as any,
+          note: m.join_note || undefined,
+          balancePaise: 0,
+          joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+        };
+      });
+      setMembers(liveMembers);
+      const pendingCount = liveMembers.filter((m) => m.status === "pending").length;
+      if (pendingCount === 0) {
+        setActiveTab((prev) => (prev === "pending" ? "active" : prev));
+      }
+    } else {
+      setMembers([]);
+    }
+  }, []);
+
   useEffect(() => {
     const supabase = createClient();
     resolveOwnerMess(supabase, router).then((ctx) => {
       if (!ctx) return;
       setOwnerCtx(ctx);
-      const activeMessId = ctx.activeMess.id;
-
-      supabase
-        .from("memberships")
-        .select("id, status, plan_id, default_portions, join_note, joined_at, plans(name), profiles:customer_id(full_name, phone)")
-        .eq("mess_id", activeMessId)
-        .then(({ data }) => {
-          if (data && data.length > 0) {
-            const liveMembers: MemberRecord[] = (data as any[]).map((m) => {
-              const def = m.default_portions || {};
-              const hasPrefs = Object.keys(def).length > 0;
-              const lunchPortion = def.lunch || (hasPrefs ? "NONE" : "FULL");
-              const dinnerPortion = def.dinner || (hasPrefs ? "NONE" : "FULL");
-
-              return {
-                id: m.id,
-                name: m.profiles?.full_name || "Student Member",
-                phone: m.profiles?.phone || "",
-                status: m.status === "approved" ? "active" : m.status || "pending",
-                planName: m.plans?.name || "Pay As You Eat (Per Meal)",
-                planId: m.plan_id || "ppm",
-                defaultLunchPortion: lunchPortion as any,
-                defaultDinnerPortion: dinnerPortion as any,
-                note: m.join_note || undefined,
-                balancePaise: 0,
-                joinedAt: new Date((m as any).joined_at || (m as any).created_at || Date.now()).toLocaleDateString("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                }),
-              };
-            });
-            setMembers(liveMembers);
-            const pendingCount = liveMembers.filter((m) => m.status === "pending").length;
-            if (pendingCount === 0) {
-              setActiveTab("active");
-            }
-          } else {
-            setMembers([]);
-          }
-        });
+      fetchMembers(ctx.activeMess.id);
     });
-  }, [router]);
+  }, [router, fetchMembers]);
+
+  // Realtime subscription for memberships
+  useEffect(() => {
+    if (!ownerCtx?.activeMess.id) return;
+    const activeMessId = ownerCtx.activeMess.id;
+    const supabase = createClient();
+
+    const channelName = `realtime-members-${activeMessId}-${Date.now()}`;
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "memberships",
+          filter: `mess_id=eq.${activeMessId}`,
+        },
+        () => {
+          fetchMembers(activeMessId);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [ownerCtx?.activeMess.id, fetchMembers]);
 
   // Edit & Approve Drawer State
   const [editMember, setEditMember] = useState<MemberRecord | null>(null);
