@@ -484,114 +484,112 @@ function KitchenDashboardContent() {
         <h1 className="sr-only">Kitchen Live Headcount &amp; Cook Slip</h1>
 
         {/* ======================================================= */}
-        {/* 1. STICKY DATE & SLOT CONTROLS BAR                      */}
+        {/* 1. COMPACT STICKY DATE CONTROLS BAR (Single h-14 row)   */}
         {/* ======================================================= */}
-        <div className="sticky top-14 md:top-0 z-30 bg-white/95 backdrop-blur-md -mx-3 sm:-mx-6 px-3 sm:px-6 py-2.5 border-b border-[#E4E7EC] shadow-xs">
-          <div className="flex items-center justify-between gap-2">
-            {/* Date Switcher */}
-            <div className="flex items-center gap-1 bg-[#F2F4F7] p-1 rounded-lg border border-[#E4E7EC]">
-              <button
-                type="button"
-                onClick={() => setSelectedDate((prev) => addDaysIST(prev, -1))}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
-                title="Previous Day"
-                aria-label="Previous day"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-bold text-[#101828] px-2 select-none">
-                {(() => {
-                  const today = getTodayIST();
-                  const yesterday = addDaysIST(today, -1);
-                  const tomorrow = addDaysIST(today, 1);
-                  const parts = formatDatePartsIST(selectedDate);
-                  if (selectedDate === today) {
-                    return `${language === "hi" ? "आज" : language === "mr" ? "आज" : "Today"}, ${parts.dayNum} ${parts.monthShort}`;
-                  }
-                  if (selectedDate === yesterday) {
-                    return `${language === "hi" ? "कल" : language === "mr" ? "काल" : "Yesterday"}, ${parts.dayNum} ${parts.monthShort}`;
-                  }
-                  if (selectedDate === tomorrow) {
-                    return `${language === "hi" ? "कल" : language === "mr" ? "उद्या" : "Tomorrow"}, ${parts.dayNum} ${parts.monthShort}`;
-                  }
-                  return `${parts.dayShort}, ${parts.dayNum} ${parts.monthShort}`;
-                })()}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedDate((prev) => addDaysIST(prev, 1))}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
-                title="Next Day"
-                aria-label="Next day"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+        <div className="sticky top-14 md:top-0 z-20 h-14 bg-[#F8FAFC]/95 backdrop-blur-sm -mx-3 sm:-mx-6 px-3 sm:px-6 mb-4 border-b border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+          {/* Date Switcher */}
+          <div className="flex items-center gap-1 bg-[#F2F4F7] p-1 rounded-lg border border-[#E4E7EC]">
+            <button
+              type="button"
+              onClick={() => setSelectedDate((prev) => addDaysIST(prev, -1))}
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+              title="Previous Day"
+              aria-label="Previous day"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-xs font-bold text-[#101828] px-2 select-none">
+              {(() => {
+                const today = getTodayIST();
+                const yesterday = addDaysIST(today, -1);
+                const tomorrow = addDaysIST(today, 1);
+                const parts = formatDatePartsIST(selectedDate);
+                if (selectedDate === today) {
+                  return `${language === "hi" ? "आज" : language === "mr" ? "आज" : "Today"}, ${parts.dayNum} ${parts.monthShort}`;
+                }
+                if (selectedDate === yesterday) {
+                  return `${language === "hi" ? "कल" : language === "mr" ? "काल" : "Yesterday"}, ${parts.dayNum} ${parts.monthShort}`;
+                }
+                if (selectedDate === tomorrow) {
+                  return `${language === "hi" ? "कल" : language === "mr" ? "उद्या" : "Tomorrow"}, ${parts.dayNum} ${parts.monthShort}`;
+                }
+                return `${parts.dayShort}, ${parts.dayNum} ${parts.monthShort}`;
+              })()}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedDate((prev) => addDaysIST(prev, 1))}
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1.5 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
+              title="Next Day"
+              aria-label="Next day"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
 
-            {/* Action Buttons: Declare Holiday & Share Cook Slip */}
-            <div className="flex items-center gap-1.5">
-              <Link href="/owner/holidays">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
-                  className="text-xs font-bold border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7] min-h-[44px] px-2.5 sm:px-3 select-none"
-                  title={t("declareHoliday")}
-                >
-                  <span className="hidden xs:inline">{t("declareHoliday")}</span>
-                  <span className="xs:hidden">Holiday</span>
-                </Button>
-              </Link>
-
+          {/* Action Buttons: Declare Holiday & Share Cook Slip */}
+          <div className="flex items-center gap-1.5">
+            <Link href="/owner/holidays">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => setIsCookSlipModalOpen(true)}
-                leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
-                className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] min-h-[44px] px-2.5 sm:px-3 select-none"
+                leftIcon={<CalendarOff className="w-3.5 h-3.5 text-[#B45309]" />}
+                className="text-xs font-bold border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7] h-9 px-2.5 sm:px-3 select-none"
+                title={t("declareHoliday")}
               >
-                {t("cookSlip")}
+                <span className="hidden xs:inline">{t("declareHoliday")}</span>
+                <span className="xs:hidden">Holiday</span>
               </Button>
-            </div>
+            </Link>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsCookSlipModalOpen(true)}
+              leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0F5132]" />}
+              className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3] h-9 px-2.5 sm:px-3 select-none"
+            >
+              {t("cookSlip")}
+            </Button>
           </div>
-
-          {/* Dynamic Slot Tabs (Morning | Lunch | Dinner or custom) */}
-          {(() => {
-            const displaySlots =
-              activeSlots.length > 0
-                ? activeSlots.map((s) => s.name)
-                : ["Morning", "Lunch", "Dinner"];
-            const colClass =
-              displaySlots.length === 1
-                ? "grid-cols-1"
-                : displaySlots.length === 2
-                ? "grid-cols-2"
-                : "grid-cols-3";
-
-            return (
-              <div className={cn("grid gap-1 p-1 bg-[#EAECF0] rounded-lg mt-2 border border-[#D0D5DD]/70 text-xs font-bold", colClass)}>
-                {displaySlots.map((slotName) => {
-                  const isSelected = selectedSlot.toLowerCase() === slotName.toLowerCase();
-                  return (
-                    <button
-                      key={slotName}
-                      type="button"
-                      onClick={() => setSelectedSlot(slotName)}
-                      className={cn(
-                        "py-1.5 rounded-md transition-all text-center touch-target select-none",
-                        isSelected
-                          ? "bg-white text-[#0F5132] shadow-xs"
-                          : "text-[#475467] hover:text-[#101828]"
-                      )}
-                    >
-                      {getSlotLabel(slotName)}
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })()}
         </div>
+
+        {/* Dynamic Slot Tabs (Morning | Lunch | Dinner or custom) - NON-STICKY, scrolls naturally */}
+        {(() => {
+          const displaySlots =
+            activeSlots.length > 0
+              ? activeSlots.map((s) => s.name)
+              : ["Morning", "Lunch", "Dinner"];
+          const colClass =
+            displaySlots.length === 1
+              ? "grid-cols-1"
+              : displaySlots.length === 2
+              ? "grid-cols-2"
+              : "grid-cols-3";
+
+          return (
+            <div className={cn("grid gap-1 p-1 bg-[#EAECF0] rounded-xl border border-[#D0D5DD]/70 text-xs font-bold", colClass)}>
+              {displaySlots.map((slotName) => {
+                const isSelected = selectedSlot.toLowerCase() === slotName.toLowerCase();
+                return (
+                  <button
+                    key={slotName}
+                    type="button"
+                    onClick={() => setSelectedSlot(slotName)}
+                    className={cn(
+                      "py-2 sm:py-2.5 rounded-lg transition-all text-center select-none",
+                      isSelected
+                        ? "bg-white text-[#0F5132] shadow-xs font-black"
+                        : "text-[#475467] hover:text-[#101828]"
+                    )}
+                  >
+                    {getSlotLabel(slotName)}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Cutoff Status Indicator */}
         <div className="flex items-center justify-between" suppressHydrationWarning>
