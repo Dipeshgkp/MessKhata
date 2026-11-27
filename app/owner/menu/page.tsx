@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -35,6 +35,7 @@ import { formatTime12h, formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { saveDailyMenuAction } from "@/app/actions/ownerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { getTodayIST, addDaysIST, formatDatePartsIST } from "@/lib/utils/date";
 import { cn } from "@/lib/utils";
 
 interface SlotMenu {
@@ -57,35 +58,31 @@ export interface CustomPortionOption {
   pricePaise: number;
 }
 
-// 7-day strip generator starting from current date
-const DAYS_OF_WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
+// 7-day strip generator starting from current date in Asia/Kolkata IST
 function generateSevenDays() {
+  const todayStr = getTodayIST();
   const list = [];
-  const today = new Date("2026-11-26T00:00:00Z");
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = addDaysIST(todayStr, i);
+    const parts = formatDatePartsIST(dateStr);
     list.push({
       dateStr,
-      dayName: DAYS_OF_WEEK[d.getDay()],
-      dayNum: d.getDate(),
-      monthName: MONTHS[d.getMonth()],
+      dayName: parts.dayShort,
+      dayNum: parseInt(parts.dayNum, 10),
+      monthName: parts.monthShort,
       isToday: i === 0,
     });
   }
   return list;
 }
 
-export default function OwnerMenuManagerPage() {
+function OwnerMenuContent() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const [activeMessId, setActiveMessId] = useState("");
-  const dateStrip = generateSevenDays();
-  const [selectedDate, setSelectedDate] = useState(dateStrip[0].dateStr);
+  const [dateStrip, setDateStrip] = useState(() => generateSevenDays());
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIST());
   const [successAlert, setSuccessAlert] = useState("");
 
   const [availableCustomPortions, setAvailableCustomPortions] = useState<CustomPortionOption[]>([]);
@@ -496,7 +493,7 @@ export default function OwnerMenuManagerPage() {
                       isSelected ? "text-[#A7F3D0]" : "text-[#667085]"
                     )}
                   >
-                    {day.isToday ? "Today" : day.dayName}
+                    {day.isToday ? (language === "hi" ? "आज" : language === "mr" ? "आज" : "Today") : day.dayName}
                   </span>
                   <span className="text-lg font-black font-numeric leading-tight mt-0.5">
                     {day.dayNum}
@@ -884,5 +881,19 @@ export default function OwnerMenuManagerPage() {
       </div>
       </div>
     </AppShell>
+  );
+}
+
+export default function OwnerMenuManagerPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] p-8 text-center text-xs text-[#667085]">
+          Loading menu...
+        </div>
+      }
+    >
+      <OwnerMenuContent />
+    </Suspense>
   );
 }

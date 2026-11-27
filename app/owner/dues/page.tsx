@@ -23,6 +23,7 @@ import {
 } from "@/lib/domain/billing";
 import { recordPaymentAction } from "@/app/actions/ownerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { getTodayIST } from "@/lib/utils/date";
 import {
   Search,
   Download,
@@ -180,7 +181,7 @@ function OwnerDuesContent() {
   const [selectedMemberForPayment, setSelectedMemberForPayment] = useState<MemberDuesRecord | null>(null);
   const [paymentAmountRupees, setPaymentAmountRupees] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
-  const [paymentDate, setPaymentDate] = useState("2026-11-26");
+  const [paymentDate, setPaymentDate] = useState(() => getTodayIST());
   const [paymentNote, setPaymentNote] = useState("");
 
   // Ledger Detail Drawer State
@@ -281,7 +282,7 @@ function OwnerDuesContent() {
         : ""
     );
     setPaymentMethod("upi");
-    setPaymentDate("2026-11-26");
+    setPaymentDate(getTodayIST());
     setPaymentNote("");
     setIsPaymentModalOpen(true);
   };

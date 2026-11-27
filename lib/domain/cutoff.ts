@@ -3,6 +3,8 @@
  * Enforces zero late skips once kitchen cooking preparation begins.
  */
 
+import { addDaysIST, getTodayIST } from "@/lib/utils/date";
+
 export interface CutoffStatus {
   isPassed: boolean;
   timeRemainingMinutes: number;
@@ -26,18 +28,9 @@ export function getMealCutoffStatus(
   isPreviousDay: boolean = false
 ): CutoffStatus {
   // Use Asia/Kolkata reference time (safe fallback for Next.js prerender)
-  const now =
-    referenceDateIST ||
-    (typeof window !== "undefined"
-      ? new Date()
-      : new Date("2026-11-26T18:48:00+05:30"));
+  const now = referenceDateIST || new Date();
 
-  const todayIST = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  const todayIST = getTodayIST();
 
   const [cutoffH, cutoffM] = (cutoffTime24h || "10:30").split(":").map(Number);
   const period = (cutoffH || 0) >= 12 ? "PM" : "AM";
@@ -48,9 +41,7 @@ export function getMealCutoffStatus(
   // Compute the effective date in IST when this cutoff elapses
   let effectiveCutoffDateStr = targetDateStr || todayIST;
   if (isPreviousDay && targetDateStr) {
-    const [y, m, d] = targetDateStr.split("-").map(Number);
-    const prevDate = new Date(Date.UTC(y, m - 1, d - 1));
-    effectiveCutoffDateStr = prevDate.toISOString().split("T")[0];
+    effectiveCutoffDateStr = addDaysIST(targetDateStr, -1);
   }
 
   const formattedCutoffTime = isPreviousDay ? `Previous Day • ${timeFormatted}` : timeFormatted;

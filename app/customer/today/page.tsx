@@ -763,7 +763,7 @@ function CustomerTodayContent() {
             meals.map((meal) => {
             const cutoff = getMealCutoffStatus(
               meal.cutoffTime24h,
-              isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30"),
+              undefined,
               selectedDate,
               meal.isPreviousDay
             );

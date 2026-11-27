@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { getTodayIST, addDaysIST, formatDatePartsIST } from "@/lib/utils/date";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
 import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
 import {
@@ -69,7 +70,7 @@ function KitchenDashboardContent() {
   };
 
   // Date & Slot state
-  const [selectedDate, setSelectedDate] = useState("Today");
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIST());
   const [selectedSlot, setSelectedSlot] = useState<string>("Lunch");
   const [activeSlots, setActiveSlots] = useState<{ id: string; name: string; startTime: string; endTime: string }[]>([]);
   const [menuSummary, setMenuSummary] = useState<string>("");
@@ -140,10 +141,7 @@ function KitchenDashboardContent() {
         .subscribe();
 
       try {
-        const todayDateStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-        const targetDateStr = selectedDate === "Tomorrow"
-          ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000))
-          : todayDateStr;
+        const targetDateStr = selectedDate;
 
         const { data } = await supabase
           .from("meal_entries")
@@ -218,7 +216,8 @@ function KitchenDashboardContent() {
   const cutoffTime24h = selectedSlot === "Morning" ? "06:00" : selectedSlot === "Lunch" ? "10:30" : "17:30";
   const cutoffStatus = getMealCutoffStatus(
     cutoffTime24h,
-    isMounted ? undefined : new Date("2026-11-26T18:48:00+05:30")
+    undefined,
+    selectedDate
   );
 
   // Search & Filter state
@@ -406,21 +405,36 @@ function KitchenDashboardContent() {
             <div className="flex items-center gap-1 bg-[#F2F4F7] p-1 rounded-lg border border-[#E4E7EC]">
               <button
                 type="button"
-                onClick={() => setSelectedDate("Yesterday, 25 Nov 2026")}
+                onClick={() => setSelectedDate((prev) => addDaysIST(prev, -1))}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
-                title="Yesterday"
+                title="Previous Day"
                 aria-label="Previous day"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <span className="text-xs font-bold text-[#101828] px-2 select-none">
-                {selectedDate}
+                {(() => {
+                  const today = getTodayIST();
+                  const yesterday = addDaysIST(today, -1);
+                  const tomorrow = addDaysIST(today, 1);
+                  const parts = formatDatePartsIST(selectedDate);
+                  if (selectedDate === today) {
+                    return `${language === "hi" ? "आज" : language === "mr" ? "आज" : "Today"}, ${parts.dayNum} ${parts.monthShort}`;
+                  }
+                  if (selectedDate === yesterday) {
+                    return `${language === "hi" ? "कल" : language === "mr" ? "काल" : "Yesterday"}, ${parts.dayNum} ${parts.monthShort}`;
+                  }
+                  if (selectedDate === tomorrow) {
+                    return `${language === "hi" ? "कल" : language === "mr" ? "उद्या" : "Tomorrow"}, ${parts.dayNum} ${parts.monthShort}`;
+                  }
+                  return `${parts.dayShort}, ${parts.dayNum} ${parts.monthShort}`;
+                })()}
               </span>
               <button
                 type="button"
-                onClick={() => setSelectedDate("Tomorrow, 27 Nov 2026")}
+                onClick={() => setSelectedDate((prev) => addDaysIST(prev, 1))}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 hover:bg-white rounded text-[#667085] hover:text-[#101828] transition-colors"
-                title="Tomorrow"
+                title="Next Day"
                 aria-label="Next day"
               >
                 <ChevronRight className="w-4 h-4" />

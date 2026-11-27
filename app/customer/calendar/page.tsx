@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatPaise } from "@/lib/domain/currency";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { getTodayIST } from "@/lib/utils/date";
 import { cn } from "@/lib/utils";
 
 type DayStatus = "eaten" | "skipped" | "holiday" | "expected" | "none";
@@ -39,6 +40,8 @@ interface CalendarDayRecord {
 
 // Generate November 2026 data (30 days, starts on Sunday)
 function generateNovember2026(): CalendarDayRecord[] {
+  const todayIST = getTodayIST();
+  const todayDayNum = parseInt(todayIST.split("-")[2], 10);
   const days: CalendarDayRecord[] = [];
   for (let i = 1; i <= 30; i++) {
     const dayPadded = String(i).padStart(2, "0");
@@ -61,12 +64,12 @@ function generateNovember2026(): CalendarDayRecord[] {
       dinnerStatus = "skipped";
       amountPaise = 8000;
       note = "Dinner skipped before cutoff";
-    } else if (i < 26) {
+    } else if (i < todayDayNum) {
       status = "eaten";
       lunchStatus = "eaten";
       dinnerStatus = "eaten";
       amountPaise = 16000; // 2 meals * ₹80
-    } else if (i === 26) {
+    } else if (i === todayDayNum) {
       status = "expected";
       lunchStatus = "eaten";
       dinnerStatus = "expected";
@@ -92,12 +95,15 @@ function generateNovember2026(): CalendarDayRecord[] {
   return days;
 }
 
-export default function CustomerCalendarPage() {
+function CustomerCalendarContent() {
   const router = useRouter();
   const { t } = useLanguage();
   const days = generateNovember2026();
   const [calendarDays, setCalendarDays] = useState<CalendarDayRecord[]>(days);
-  const [selectedDay, setSelectedDay] = useState<CalendarDayRecord>(days[25]); // Nov 26 (Today)
+  const todayStr = getTodayIST();
+  const [selectedDay, setSelectedDay] = useState<CalendarDayRecord>(
+    () => days.find((d) => d.dateStr === todayStr) || days[days.length - 1]
+  );
 
   // Running totals
   const [totalEatenMeals, setTotalEatenMeals] = useState(0);
@@ -338,5 +344,19 @@ export default function CustomerCalendarPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+export default function CustomerCalendarPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F6F7F9] p-8 text-center text-xs text-[#667085]">
+          Loading calendar...
+        </div>
+      }
+    >
+      <CustomerCalendarContent />
+    </Suspense>
   );
 }

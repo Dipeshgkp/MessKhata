@@ -59,11 +59,11 @@ function OwnerHolidaysContent() {
   const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
   const [holidays, setHolidays] = useState<HolidayItem[]>([]);
 
-  const [todayIST, setTodayIST] = useState("2026-11-27");
-  const [tomorrowIST, setTomorrowIST] = useState("2026-11-28");
+  const [todayIST, setTodayIST] = useState(() => getTodayIST());
+  const [tomorrowIST, setTomorrowIST] = useState(() => addDaysToDateStr(getTodayIST(), 1));
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newDate, setNewDate] = useState("2026-11-27");
+  const [newDate, setNewDate] = useState(() => getTodayIST());
   const [newSlot, setNewSlot] = useState<"ALL" | "LUNCH" | "DINNER">("ALL");
   const [newReason, setNewReason] = useState("");
   const [successAlert, setSuccessAlert] = useState("");
