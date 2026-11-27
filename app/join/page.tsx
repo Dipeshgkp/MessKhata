@@ -22,6 +22,7 @@ import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery"
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { createClient } from "@/lib/supabase/client";
+import { MessJoinSkeleton } from "@/components/join/MessJoinSkeleton";
 
 function JoinFinderContent() {
   const router = useRouter();
@@ -139,9 +140,13 @@ function JoinFinderContent() {
 
   useEffect(() => {
     if (codeParam) {
-      handleLookup(codeParam);
+      router.replace(`/join/${codeParam.trim().toUpperCase()}`);
     }
-  }, [codeParam]);
+  }, [codeParam, router]);
+
+  if (codeParam) {
+    return <MessJoinSkeleton />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col justify-between antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
@@ -340,13 +345,7 @@ function JoinFinderContent() {
 
 export default function JoinDefaultPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#F6F7F9] flex items-center justify-center text-xs text-[#667085]">
-          Loading mess lookup...
-        </div>
-      }
-    >
+    <Suspense fallback={<MessJoinSkeleton />}>
       <JoinFinderContent />
     </Suspense>
   );
