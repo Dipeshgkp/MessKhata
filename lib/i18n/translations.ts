@@ -199,6 +199,7 @@ export interface TranslationDictionary {
   retry: string;
   viewAll: string;
   back: string;
+  backToKitchen: string;
   close: string;
 
   // Owner Mess Setup Wizard & Stepper
@@ -548,6 +549,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     retry: "Retry",
     viewAll: "View All",
     back: "Back",
+    backToKitchen: "Back to Kitchen",
     close: "Close",
 
     // Owner Mess Setup Wizard & Stepper
@@ -897,6 +899,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     retry: "पुनः प्रयास करें",
     viewAll: "सभी देखें",
     back: "वापस जाएं",
+    backToKitchen: "रसोई पर वापस जाएं",
     close: "बंद करें",
 
     // Owner Mess Setup Wizard & Stepper
@@ -1246,6 +1249,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     retry: "पुन्हा प्रयत्न करा",
     viewAll: "सर्व पहा",
     back: "मागे जा",
+    backToKitchen: "स्वयंपाकघराकडे परत जा",
     close: "बंद करा",
 
     // Owner Mess Setup Wizard & Stepper

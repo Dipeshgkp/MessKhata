@@ -4,7 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { resolveOwnerMess } from "@/lib/domain/authGuards";
+import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
+import { AppShell } from "@/components/layout/AppShell";
 import {
   Building2,
   CalendarDays,
@@ -20,6 +21,7 @@ import {
   Check,
   ShieldCheck,
   ArrowRight,
+  ArrowLeft,
   Sliders,
   Plus,
   Trash2,
@@ -117,11 +119,14 @@ export default function OwnerSettingsPage() {
   const [isSavingSlots, setIsSavingSlots] = useState(false);
   const [slotsSaveAlert, setSlotsSaveAlert] = useState(false);
 
+  const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
+
   const router = useRouter();
   useEffect(() => {
     const supabase = createClient();
     resolveOwnerMess(supabase, router).then((ctx) => {
       if (!ctx) return;
+      setOwnerCtx(ctx);
       const resolvedId = ctx.activeMess.id;
       setActiveMessId(resolvedId);
       supabase
@@ -417,45 +422,25 @@ export default function OwnerSettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-3 py-2.5 sm:px-6 sm:py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <Link href="/" className="hover:opacity-90">
-              <MessKhataLogo size="sm" withBadge />
-            </Link>
-            <div className="h-4 w-[1px] bg-[#E4E7EC] hidden sm:block" />
-            <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-              {t("navSettings")}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <Link
-              href="/owner/holidays"
-              className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-white text-[#B45309] border border-[#FDE68A] hover:bg-[#FEF3C7] text-[11px] sm:text-xs whitespace-nowrap px-2.5 sm:px-3 h-8 gap-1.5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] select-none"
-              title={t("declareHoliday")}
-            >
-              <CalendarOff className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
-              <span>{t("declareHoliday")}</span>
-            </Link>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsQrModalOpen(true)}
-              leftIcon={<QrCode className="w-3.5 h-3.5 shrink-0" />}
-              className="text-[11px] sm:text-xs whitespace-nowrap px-2 sm:px-3 h-8"
-              title={t("printStandee")}
-            >
-              <span className="hidden min-[380px]:inline">{t("printStandee")}</span>
-            </Button>
-          </div>
+    <AppShell
+      role="owner"
+      activeTab="settings"
+      messName={ownerCtx?.activeMess.name || messName}
+      messCode={ownerCtx?.activeMess.joinCode || joinCode}
+      userName={ownerCtx?.profile.fullName}
+    >
+      <div className="space-y-6 max-w-5xl mx-auto w-full">
+        {/* Prominent Back Button linking to Kitchen */}
+        <div>
+          <Link
+            href="/owner/kitchen"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#0F5132] mb-3 transition-colors select-none group"
+          >
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>{t("backToKitchen")}</span>
+          </Link>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-6">
         {saveAlert && (
           <Alert variant="success" onDismiss={() => setSaveAlert(false)}>
             {t("savedSuccessfully")}
@@ -1308,32 +1293,7 @@ export default function OwnerSettingsPage() {
           )}
         </Card>
 
-        {/* 5. Holidays & Closures Fast Link */}
-        <Card className="p-5 border-[#FDE68A] bg-[#FEF3C7]/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white border border-[#FDE68A] flex items-center justify-center text-[#B45309] shrink-0">
-              <CalendarOff className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[#92400E]">
-                {t("holidaysTitle")}
-              </h3>
-              <p className="text-xs text-[#78350F] mt-0.5">
-                Declare mess off for Diwali, Holi, or weekly kitchen maintenance. Skips are auto-applied with ₹0 charged.
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/owner/holidays"
-            className="inline-flex items-center justify-center font-medium rounded-lg transition-colors bg-[#B45309] text-white hover:bg-[#92400E] h-11 px-4 text-sm gap-2 min-h-[44px] shadow-sm select-none"
-          >
-            <span>{t("manageHolidays")}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </Card>
-
-        {/* 6. Account & Mess Deletion (DPDP Act Compliance) */}
+        {/* 5. Account & Mess Deletion (DPDP Act Compliance) */}
         <Card className="p-5 border-[#FECDCA] bg-[#FEF3F2]/30 space-y-3">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -1364,7 +1324,7 @@ export default function OwnerSettingsPage() {
           )}
         </Card>
 
-        {/* 7. Dedicated Support & Grievance Link */}
+        {/* 6. Dedicated Support & Grievance Link */}
         <Card className="p-4 bg-white border-[#E4E7EC] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] shrink-0">
@@ -1383,7 +1343,7 @@ export default function OwnerSettingsPage() {
           </Link>
         </Card>
 
-        {/* 8. Owner Sign Out */}
+        {/* 7. Owner Sign Out */}
         <Card className="p-4 bg-white border-[#FECDCA] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
@@ -1405,7 +1365,7 @@ export default function OwnerSettingsPage() {
             </Button>
           </form>
         </Card>
-      </main>
+      </div>
 
       {/* QR Standee Modal */}
       <QrStandeeModal
@@ -1447,6 +1407,6 @@ export default function OwnerSettingsPage() {
           </div>
         </div>
       </BottomSheet>
-    </div>
+    </AppShell>
   );
 }
