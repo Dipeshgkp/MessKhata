@@ -131,9 +131,10 @@ function OwnerDuesContent() {
                   createdAt: tx.created_at,
                 }));
 
-              // If pay-per-meal, synthesize eaten meals as charges in dues ledger
+              // If pay-per-meal, synthesize eaten meals as charges only if no explicit charges exist in ledger_entries
               const isPayPerMeal = m.plans?.type === "pay_per_meal";
-              if (isPayPerMeal) {
+              const hasExistingCharges = memberLedger.some((tx) => tx.type === "charge");
+              if (isPayPerMeal && !hasExistingCharges) {
                 const memberMeals = allMeals.filter((me: any) => me.membership_id === m.id);
                 memberMeals.forEach((me: any) => {
                   memberLedger.push({

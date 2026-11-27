@@ -148,7 +148,7 @@ function KitchenDashboardContent() {
           .select("id, date, status, price_paise_snapshot, override_note, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
           .eq("date", targetDateStr)
-          .limit(100);
+          .limit(1000);
 
         if (data && data.length > 0) {
           const liveMeals: KitchenMealRecord[] = (data as any[])

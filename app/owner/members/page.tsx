@@ -101,6 +101,10 @@ export default function OwnerMembersPage() {
               };
             });
             setMembers(liveMembers);
+            const pendingCount = liveMembers.filter((m) => m.status === "pending").length;
+            if (pendingCount === 0) {
+              setActiveTab("active");
+            }
           } else {
             setMembers([]);
           }
