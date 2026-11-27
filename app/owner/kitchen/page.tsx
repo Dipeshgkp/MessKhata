@@ -107,7 +107,12 @@ function KitchenDashboardContent() {
           endTime: (s.end_time || "14:30").substring(0, 5),
         }));
         setActiveSlots(loadedSlots);
-        setSelectedSlot(loadedSlots[0].name);
+        setSelectedSlot((current) => {
+          if (current && loadedSlots.some((s) => s.name.toLowerCase() === current.toLowerCase())) {
+            return current;
+          }
+          return loadedSlots[0].name;
+        });
       }
 
       // Supabase Realtime channel subscription for meal_entries (unique per mount to avoid post-subscribe attach error)
@@ -150,7 +155,7 @@ function KitchenDashboardContent() {
 
         const { data } = await supabase
           .from("meal_entries")
-          .select("id, date, status, price_paise_snapshot, override_note, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, profiles:customer_id(full_name, phone))")
+          .select("id, date, status, price_paise_snapshot, override_note, is_special_opt_in, portion_type_id, membership_id, slot_id, meal_slots:slot_id(name), memberships(status, customer_id, default_portions, profiles:customer_id(full_name, phone))")
           .eq("mess_id", activeMessId)
           .eq("date", targetDateStr)
           .limit(1000);
@@ -172,14 +177,35 @@ function KitchenDashboardContent() {
                 const match = entry.override_note.match(/Walk-in Guest \(([^,]+)/);
                 if (match) walkInName = match[1];
               }
+
+              const isSpecial = Boolean(
+                entry.is_special_opt_in ||
+                (entry.price_paise_snapshot && entry.price_paise_snapshot > 8000) ||
+                (entry.override_note && entry.override_note.toLowerCase().includes("special"))
+              );
+
+              let portion: "HALF" | "FULL" | "CUSTOM" = "FULL";
+              if (entry.override_note && entry.override_note.includes("HALF")) {
+                portion = "HALF";
+              } else if (entry.override_note && entry.override_note.includes("FULL")) {
+                portion = "FULL";
+              } else if (entry.memberships?.default_portions?.[selectedSlot] === "Half Diet") {
+                portion = "HALF";
+              } else if (entry.price_paise_snapshot && entry.price_paise_snapshot < 8000 && !isSpecial) {
+                portion = "HALF";
+              } else {
+                portion = "FULL";
+              }
+
               return {
                 id: entry.id,
                 name: isWalkIn ? walkInName : (entry.memberships?.profiles?.full_name || `Member ${idx + 1}`),
                 phone: isWalkIn ? "Walk-in Guest" : (entry.memberships?.profiles?.phone || ""),
-                portion: (entry.override_note && entry.override_note.includes("HALF")) ? "HALF" : (entry.price_paise_snapshot >= 8000 ? "FULL" : "HALF"),
-                isSpecial: entry.price_paise_snapshot > 8000,
-                status: entry.status || "eaten",
-                pricePaise: entry.price_paise_snapshot || 8000,
+                portion,
+                isSpecial,
+                isSpecialOptIn: isSpecial,
+                status: entry.status || "expected",
+                pricePaise: entry.price_paise_snapshot || (portion === "HALF" ? 6000 : 8000),
                 isWalkIn,
                 overrideNote: entry.override_note || undefined,
               };
