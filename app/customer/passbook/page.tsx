@@ -405,6 +405,11 @@ function CustomerPassbookContent() {
             {filteredLedger.map((tx) => {
               const isCreditOrPayment =
                 tx.type === "payment" || tx.type === "credit";
+              const isSpecial =
+                tx.type === "charge" &&
+                (tx.note?.toLowerCase().includes("special") ||
+                  tx.note?.includes("विशेष") ||
+                  tx.amountPaise === 12000);
 
               return (
                 <Card
@@ -456,19 +461,30 @@ function CustomerPassbookContent() {
                         {isCreditOrPayment ? "-" : "+"}
                         {formatPaise(tx.amountPaise)}
                       </div>
-                      <Badge
-                        variant={
-                          tx.type === "payment"
-                            ? "emerald"
-                            : tx.type === "credit"
-                            ? "blue"
-                            : "neutral"
-                        }
-                        size="sm"
-                        className="text-[9px] uppercase tracking-wider font-bold mt-0.5"
-                      >
-                        {tx.type}
-                      </Badge>
+                      <div className="flex items-center justify-end gap-1 mt-0.5">
+                        {isSpecial && (
+                          <Badge
+                            variant="amber"
+                            size="sm"
+                            className="text-[9px] uppercase tracking-wider font-bold"
+                          >
+                            {t("specialMealBadge")}
+                          </Badge>
+                        )}
+                        <Badge
+                          variant={
+                            tx.type === "payment"
+                              ? "emerald"
+                              : tx.type === "credit"
+                              ? "blue"
+                              : "neutral"
+                          }
+                          size="sm"
+                          className="text-[9px] uppercase tracking-wider font-bold"
+                        >
+                          {tx.type}
+                        </Badge>
+                      </div>
                     </div>
                   </div>
                 </Card>

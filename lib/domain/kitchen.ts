@@ -110,6 +110,7 @@ export function formatWhatsAppCookSlip(params: {
   menuSummary?: string;
   isCutoffPassed?: boolean;
   language?: Language;
+  specialPriceRupees?: number;
 }): string {
   const {
     messName,
@@ -121,7 +122,10 @@ export function formatWhatsAppCookSlip(params: {
     menuSummary,
     isCutoffPassed = false,
     language = "en",
+    specialPriceRupees,
   } = params;
+
+  const priceTag = specialPriceRupees ? ` (₹${specialPriceRupees})` : "";
 
   if (language === "hi") {
     const statusText = isCutoffPassed
@@ -139,7 +143,7 @@ export function formatWhatsAppCookSlip(params: {
       `- पूरी थाली: ${kpis.fullPlates}`,
       `- आधी थाली: ${kpis.halfPlates}`,
       ...customLines,
-      kpis.specialCount > 0 ? `- विशेष दावत थाली: ${kpis.specialCount}` : null,
+      kpis.specialCount > 0 ? `- विशेष दावत थाली${priceTag}: ${kpis.specialCount}` : null,
       `- छुट्टी पर (खाना न बनाएं): ${kpis.skippedPlates}`,
       `----------------------------------------`,
       `आज के व्यंजन: ${menuSummary || "अभी दर्ज नहीं किए गए"}\n----------------------------------------`,
@@ -166,7 +170,7 @@ export function formatWhatsAppCookSlip(params: {
       `- पूर्ण थाळी: ${kpis.fullPlates}`,
       `- अर्धी थाळी: ${kpis.halfPlates}`,
       ...customLines,
-      kpis.specialCount > 0 ? `- विशेष मेजवानी ताट: ${kpis.specialCount}` : null,
+      kpis.specialCount > 0 ? `- विशेष मेजवानी ताट${priceTag}: ${kpis.specialCount}` : null,
       `- सुट्टीवर (जेवण बनवू नये): ${kpis.skippedPlates}`,
       `----------------------------------------`,
       `आजचे पदार्थ: ${menuSummary || "अद्याप नोंदवलेले नाहीत"}\n----------------------------------------`,
@@ -194,7 +198,7 @@ export function formatWhatsAppCookSlip(params: {
     `- Full Thalis: ${kpis.fullPlates}`,
     `- Half Thalis: ${kpis.halfPlates}`,
     ...customLines,
-    kpis.specialCount > 0 ? `- Special Feast Plates: ${kpis.specialCount}` : null,
+    kpis.specialCount > 0 ? `- Special Feast Plates${priceTag}: ${kpis.specialCount}` : null,
     `- Skipped (Do Not Cook): ${kpis.skippedPlates}`,
     `----------------------------------------`,
     `Menu: ${menuSummary || "Not published yet for this slot"}\n----------------------------------------`,

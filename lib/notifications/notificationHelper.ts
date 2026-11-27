@@ -348,6 +348,24 @@ export function getLocalizedNotification(
       };
 
     case "menu_published":
+      if (meta.isSpecial) {
+        if (lang === "hi") {
+          return {
+            title: "विशेष दावत मेन्यू जारी! 🌟",
+            message: `${slotName || "भोजन"} के लिए विशेष मेन्यू: ${meta.dishes || "विशेष व्यंजन"} (₹${meta.specialPrice || 120}/थाली)। यदि नहीं खाना है तो ${meta.cutoffTime || "समय"} से पहले छोड़ें।`,
+          };
+        }
+        if (lang === "mr") {
+          return {
+            title: "विशेष मेजवानी मेनू प्रसिद्ध! 🌟",
+            message: `${slotName || "जेवण"} साठी विशेष मेनू: ${meta.dishes || "विशेष पदार्थ"} (₹${meta.specialPrice || 120}/थाळी). नको असल्यास ${meta.cutoffTime || "वेळेपूर्वी"} वगळा.`,
+          };
+        }
+        return {
+          title: "Special Feast Menu Published! 🌟",
+          message: `Special Menu Published for ${slotName || "Today"}: ${meta.dishes || "Special Dishes"} (₹${meta.specialPrice || 120}/plate). Skip before ${meta.cutoffTime || "cutoff"} if not eating.`,
+        };
+      }
       if (lang === "hi") {
         return {
           title: "आज का मेन्यू जारी 🍽️",

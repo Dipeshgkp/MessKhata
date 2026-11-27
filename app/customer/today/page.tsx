@@ -120,6 +120,7 @@ function CustomerTodayContent() {
   const [monthDuePaise, setMonthDuePaise] = useState(0);
   const [mealsEatenCount, setMealsEatenCount] = useState(0);
   const [skipsSavedCount, setSkipsSavedCount] = useState(0);
+  const [isMonthlyPlan, setIsMonthlyPlan] = useState(false);
   const [activeMembershipId, setActiveMembershipId] = useState<string>("");
   const [activeMessId, setActiveMessId] = useState<string>("");
   const [activeMessName, setActiveMessName] = useState<string>("");
@@ -153,6 +154,19 @@ function CustomerTodayContent() {
         setActiveMessName(authCtx.activeMembership.messName);
         setActiveMessCode(authCtx.activeMembership.messCode);
         setActiveUserName(authCtx.profile.fullName);
+
+        // Fetch membership plan type to distinguish Monthly Plan vs Pay-Per-Meal
+        const { data: memberRecord }: any = await supabase
+          .from("memberships")
+          .select("id, plan_id, plans(type)")
+          .eq("id", targetMemId)
+          .maybeSingle();
+
+        if (memberRecord?.plans?.type === "monthly") {
+          setIsMonthlyPlan(true);
+        } else {
+          setIsMonthlyPlan(false);
+        }
 
         const { startOfMonth, endOfMonth } = getMonthDateRange();
 
@@ -251,7 +265,7 @@ function CustomerTodayContent() {
         // 3. Fetch day menus for this mess and date
         let menuQuery = supabase
           .from("menus")
-          .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price_paise, meal_slots:slot_id(name)")
+          .select("slot_id, enabled_custom_portion_ids, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, meal_slots:slot_id(name)")
           .eq("date", selectedDate);
         if (activeMessId) {
           menuQuery = menuQuery.eq("mess_id", activeMessId);
@@ -322,6 +336,14 @@ function CustomerTodayContent() {
               ? "HALF"
               : "FULL";
 
+            const isSpecialMeal = Boolean(menu?.is_special);
+            const specialPriceRupees = menu?.special_price
+              ? Number(menu.special_price)
+              : menu?.special_price_paise
+              ? menu.special_price_paise / 100
+              : 120;
+            const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
+
             return {
               id: matchingEntry?.id || `slot-${slot.id}`,
               slotId: slot.id,
@@ -338,9 +360,11 @@ function CustomerTodayContent() {
               halfPricePaise: 6000,
               fullPricePaise: 8000,
               menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
-              isSpecial: Boolean(menu?.is_special),
+              isSpecial: isSpecialMeal,
               specialLabel: menu?.special_label || "",
-              specialPricePaise: menu?.special_price_paise || 4000,
+              specialPriceRupees,
+              applySpecialSurchargeToMonthly: applySurcharge,
+              specialPricePaise: menu?.special_price_paise || (specialPriceRupees * 100),
               specialOptedIn: Boolean(matchingEntry?.is_special_opt_in),
               enabledCustomOptions: available,
             };
@@ -373,6 +397,14 @@ function CustomerTodayContent() {
             const isPreviousDay = entry.meal_slots?.cutoff_type === "previous_day_time";
             const cutoff = entry.meal_slots?.cutoff_time ? entry.meal_slots.cutoff_time.substring(0, 5) : computeSlotCutoffTime24h(entry.meal_slots);
 
+            const isSpecialMeal = Boolean(menu?.is_special);
+            const specialPriceRupees = menu?.special_price
+              ? Number(menu.special_price)
+              : menu?.special_price_paise
+              ? menu.special_price_paise / 100
+              : 120;
+            const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
+
             return {
               id: entry.id,
               slotId: entry.slot_id,
@@ -389,9 +421,11 @@ function CustomerTodayContent() {
               halfPricePaise: 6000,
               fullPricePaise: 8000,
               menuItems: Array.isArray(menu?.items) && menu.items.length > 0 ? menu.items : [],
-              isSpecial: Boolean(menu?.is_special),
+              isSpecial: isSpecialMeal,
               specialLabel: menu?.special_label || "",
-              specialPricePaise: menu?.special_price_paise || 4000,
+              specialPriceRupees,
+              applySpecialSurchargeToMonthly: applySurcharge,
+              specialPricePaise: menu?.special_price_paise || (specialPriceRupees * 100),
               specialOptedIn: Boolean(entry.is_special_opt_in),
               enabledCustomOptions: available,
             };
@@ -844,34 +878,61 @@ function CustomerTodayContent() {
                   </div>
                 )}
 
-                {/* Special Meal Banner if Active */}
+                {/* Special Meal Price Announcement Banner */}
                 {meal.isSpecial && (
-                  <div className="p-3 bg-[#FEF3C7]/80 border-b border-[#FDE68A] flex items-center justify-between text-xs text-[#92400E]">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#B45309] shrink-0" />
+                  <div className="p-3.5 bg-[#FEF3C7] border-b border-[#FDE68A] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#92400E]">
+                    <div className="flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
                       <div>
-                        <span className="font-bold block">{meal.specialLabel}</span>
-                        <span className="text-[11px] text-[#78350F]">
-                          {meal.specialOptedIn
-                            ? `Special feast active (+₹40) • Included for ${meal.slotName}`
-                            : `Special feast available for ${meal.slotName} (+₹40)`}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-sm text-[#78350F]">
+                            {meal.specialLabel || (language === "hi" ? "विशेष दावत थाली" : language === "mr" ? "विशेष मेजवानी थाळी" : "Special Feast Meal")}
+                          </span>
+                          <Badge
+                            variant={isMonthlyPlan && !meal.applySpecialSurchargeToMonthly ? "emerald" : "amber"}
+                            size="sm"
+                            className="font-bold text-[11px] px-2 py-0.5"
+                          >
+                            {isMonthlyPlan
+                              ? meal.applySpecialSurchargeToMonthly
+                                ? (language === "hi"
+                                    ? `विशेष • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} अतिरिक्त`
+                                    : language === "mr"
+                                    ? `विशेष • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} जादा`
+                                    : `Special • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} Extra`)
+                                : (language === "hi"
+                                    ? "विशेष भोजन • शामिल (₹0)"
+                                    : language === "mr"
+                                    ? "विशेष जेवण • समाविष्ट (₹0)"
+                                    : "Special Meal • Included (₹0)")
+                              : (language === "hi"
+                                  ? `विशेष भोजन • ₹${meal.specialPriceRupees || 120}`
+                                  : language === "mr"
+                                  ? `विशेष जेवण • ₹${meal.specialPriceRupees || 120}`
+                                  : `Special Meal • ₹${meal.specialPriceRupees || 120}`)}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-[#92400E] mt-0.5 leading-snug">
+                          {isMonthlyPlan
+                            ? meal.applySpecialSurchargeToMonthly
+                              ? (language === "hi"
+                                  ? `मासिक प्लान में +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} अतिरिक्त जुड़ेगा। नहीं खाना तो कटऑफ से पहले छोड़ें।`
+                                  : language === "mr"
+                                  ? `मासिक योजनेमध्ये +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} जादा आकारले जाईल. नको असल्यास कटऑफपूर्वी वगळा.`
+                                  : `+₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} surcharge billed on your monthly statement. Skip before cutoff if not dining.`)
+                              : (language === "hi"
+                                  ? "मासिक प्लान के छात्रों के लिए यह विशेष भोजन पूरी तरह शामिल है (₹0)।"
+                                  : language === "mr"
+                                  ? "मासिक योजनेच्या विद्यार्थ्यांसाठी हे विशेष जेवण पूर्णपणे समाविष्ट आहे (₹0)."
+                                  : "Included with zero extra charge for active monthly plan members.")
+                            : (language === "hi"
+                                ? `पे-पर-मील दर: ₹${meal.specialPriceRupees || 120}/थाली। नहीं खाना तो समय से पहले छोड़ें।`
+                                : language === "mr"
+                                ? `पे-पर-मील दर: ₹${meal.specialPriceRupees || 120}/थाळी. नको असल्यास वेळेपूर्वी वगळा.`
+                                : `Single plate rate: ₹${meal.specialPriceRupees || 120}. Skip before cutoff if not eating.`)}
+                        </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      disabled={isCutoffPassed}
-                      onClick={() => handleToggleSpecialOptIn(meal)}
-                      className={cn(
-                        "px-2.5 py-1 rounded text-xs font-bold transition-all shadow-xs touch-target min-h-[36px]",
-                        meal.specialOptedIn
-                          ? "bg-[#0F5132] text-white"
-                          : "bg-[#B45309] text-white hover:bg-[#92400E]",
-                        isCutoffPassed && "opacity-50 cursor-not-allowed"
-                      )}
-                    >
-                      {meal.specialOptedIn ? "Opted In" : "Opt In +₹40"}
-                    </button>
                   </div>
                 )}
 
@@ -999,7 +1060,36 @@ function CustomerTodayContent() {
                   </div>
 
                   {/* Full-Width Action Button (48px Touch Target) */}
-                  <div className="pt-1">
+                  <div className="pt-1 space-y-2">
+                    {meal.isSpecial && meal.status === "expected" && (
+                      <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50/80 border border-amber-200 text-xs">
+                        <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                          <span>
+                            {isMonthlyPlan
+                              ? meal.applySpecialSurchargeToMonthly
+                                ? (language === "hi"
+                                    ? `विशेष • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} अतिरिक्त`
+                                    : language === "mr"
+                                    ? `विशेष • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} जादा`
+                                    : `Special • +₹${Math.max(0, (meal.specialPriceRupees || 120) - 80)} Extra`)
+                                : (language === "hi"
+                                    ? "विशेष भोजन • शामिल (₹0)"
+                                    : language === "mr"
+                                    ? "विशेष जेवण • समाविष्ट (₹0)"
+                                    : "Special Meal • Included (₹0)")
+                              : (language === "hi"
+                                  ? `विशेष भोजन • ₹${meal.specialPriceRupees || 120}`
+                                  : language === "mr"
+                                  ? `विशेष जेवण • ₹${meal.specialPriceRupees || 120}`
+                                  : `Special Meal • ₹${meal.specialPriceRupees || 120}`)}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-amber-700 font-medium">
+                          {isCutoffPassed ? "Locked" : (language === "hi" ? "नहीं खाना तो नीचे छोड़ें" : language === "mr" ? "नको असल्यास खाली वगळा" : "Skip below if not dining")}
+                        </span>
+                      </div>
+                    )}
                     {meal.status === "eaten" ? (
                       <div className="p-3 bg-[#ECFDF3] border border-[#A7F3D0] rounded-lg text-center text-xs font-bold text-[#0F5132]">
                         Meal Delivered &amp; Enjoyed

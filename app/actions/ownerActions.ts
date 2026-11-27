@@ -644,71 +644,14 @@ export async function addMessHolidayAction(input: {
   };
 }
 
-export interface DailyMenuSlotInput {
-  slotName: "Morning" | "Lunch" | "Dinner";
-  items: string[];
-  isSpecial?: boolean;
-  specialLabel?: string;
-  isPublished?: boolean;
-  enabledCustomPortionIds?: string[];
+export async function saveDailyMenuAction(input: any) {
+  const { saveDailyMenuAction: action } = await import("./menuActions");
+  return action(input);
 }
 
-/**
- * Save daily menu for a specific date and slots, persisting to public.menus
- */
-export async function saveDailyMenuAction(input: {
-  messId: string;
-  date: string;
-  slots: DailyMenuSlotInput[];
-}): Promise<ActionResponse> {
-  try {
-    const admin = createAdminClient();
-    const slotMap = await ensureDefaultMealSlotsAndPlans(admin, input.messId);
-
-    const payload = input.slots
-      .map((s) => {
-        const slotId = slotMap.get(s.slotName.toLowerCase());
-        if (!slotId) return null;
-
-        return {
-          mess_id: input.messId,
-          slot_id: slotId,
-          date: input.date,
-          items: s.items,
-          is_special: Boolean(s.isSpecial),
-          special_label: s.specialLabel || null,
-          is_published: typeof s.isPublished === "boolean" ? s.isPublished : true,
-          enabled_custom_portion_ids: s.enabledCustomPortionIds || [],
-        };
-      })
-      .filter(Boolean);
-
-    const { error } = await admin
-      .from("menus")
-      .upsert(payload, { onConflict: "mess_id,date,slot_id" });
-
-    if (error) {
-      console.warn("saveDailyMenuAction error:", error.message);
-      return { success: false, message: error.message };
-    }
-
-    await sendBulkMessNotification({
-      messId: input.messId,
-      type: "menu_published",
-      title: "Today's Menu Published 🍽️",
-      message: "Today's special dishes and meals are ready. Check what's cooking!",
-      actionUrl: "/customer/menu",
-      metadata: { date: input.date },
-    });
-
-    return {
-      success: true,
-      message: "Menu published and synced successfully.",
-    };
-  } catch (err: any) {
-    console.warn("saveDailyMenuAction exception:", err);
-    return { success: false, message: err?.message || "Failed to save menu." };
-  }
+export async function publishDailyMenuAction(input: any) {
+  const { publishDailyMenuAction: action } = await import("./menuActions");
+  return action(input);
 }
 
 const CreateMessSchema = z.object({

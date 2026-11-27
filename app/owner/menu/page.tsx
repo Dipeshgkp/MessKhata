@@ -33,7 +33,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise, rupeesToPaise } from "@/lib/domain/currency";
 import { formatTime12h, formatTimeRange12h } from "@/lib/utils/timeFormat";
 import { getActiveOwnerMessId } from "@/lib/domain/ownerHelper";
-import { saveDailyMenuAction } from "@/app/actions/ownerActions";
+import { saveDailyMenuAction } from "@/app/actions/menuActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { getTodayIST, addDaysIST, formatDatePartsIST } from "@/lib/utils/date";
 import { cn } from "@/lib/utils";
@@ -46,6 +46,7 @@ interface SlotMenu {
   isSpecial: boolean;
   specialLabel: string;
   specialPriceRupees: string;
+  applySpecialSurchargeToMonthly?: boolean;
   note: string;
   isPublished: boolean;
   enabledCustomPortionIds: string[];
@@ -121,7 +122,7 @@ function OwnerMenuContent() {
       // 1. Fetch live menus
       supabase
         .from("menus")
-        .select("date, items, is_special, special_label, slot_id, enabled_custom_portion_ids, meal_slots(name)")
+        .select("date, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, slot_id, enabled_custom_portion_ids, meal_slots(name)")
         .eq("mess_id", activeMessId)
         .then(({ data }) => {
           if (data && data.length > 0) {
@@ -129,15 +130,25 @@ function OwnerMenuContent() {
               const updated = { ...prev };
               for (const row of (data as any[])) {
                 if (!updated[row.date]) updated[row.date] = {};
-                const slotKey = row.meal_slots?.name === "Lunch" ? "slot-lunch" : "slot-dinner";
+                const sName = row.meal_slots?.name?.toLowerCase() || "";
+                const slotKey = sName.includes("morning") ? "slot-morning" : sName.includes("lunch") ? "slot-lunch" : "slot-dinner";
+                const priceStr = row.special_price
+                  ? String(row.special_price)
+                  : row.special_price_paise
+                  ? String(row.special_price_paise / 100)
+                  : row.is_special
+                  ? "120"
+                  : "";
+
                 updated[row.date][slotKey] = {
                   slotId: slotKey,
-                  slotName: row.meal_slots?.name || "Dinner",
-                  timing: slotKey === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
+                  slotName: row.meal_slots?.name || (slotKey === "slot-morning" ? "Morning" : slotKey === "slot-lunch" ? "Lunch" : "Dinner"),
+                  timing: slotKey === "slot-morning" ? "07:30 AM - 09:30 AM" : slotKey === "slot-lunch" ? "12:30 PM - 02:30 PM" : "07:30 PM - 09:30 PM",
                   itemsText: Array.isArray(row.items) ? row.items.join(", ") : row.items || "",
                   isSpecial: Boolean(row.is_special),
                   specialLabel: row.special_label || "",
-                  specialPriceRupees: row.is_special ? "120" : "",
+                  specialPriceRupees: priceStr,
+                  applySpecialSurchargeToMonthly: Boolean(row.apply_special_surcharge_to_monthly),
                   note: "",
                   isPublished: true,
                   enabledCustomPortionIds: Array.isArray(row.enabled_custom_portion_ids)
@@ -332,6 +343,8 @@ function OwnerMenuContent() {
           items: morningItems.length > 0 ? morningItems : ["Poha", "Masala Chai"],
           isSpecial: currentMorning.isSpecial,
           specialLabel: currentMorning.specialLabel || undefined,
+          specialPriceRupees: currentMorning.specialPriceRupees || (currentMorning.isSpecial ? "120" : undefined),
+          applySpecialSurchargeToMonthly: currentMorning.applySpecialSurchargeToMonthly,
           isPublished: true,
           enabledCustomPortionIds: currentMorning.enabledCustomPortionIds || [],
         });
@@ -342,6 +355,8 @@ function OwnerMenuContent() {
           items: lunchItems.length > 0 ? lunchItems : ["Paneer Bhurji", "Dal Tadka", "3 Rotis", "Rice"],
           isSpecial: currentLunch.isSpecial,
           specialLabel: currentLunch.specialLabel || undefined,
+          specialPriceRupees: currentLunch.specialPriceRupees || (currentLunch.isSpecial ? "120" : undefined),
+          applySpecialSurchargeToMonthly: currentLunch.applySpecialSurchargeToMonthly,
           isPublished: true,
           enabledCustomPortionIds: currentLunch.enabledCustomPortionIds || [],
         });
@@ -352,6 +367,8 @@ function OwnerMenuContent() {
           items: dinnerItems.length > 0 ? dinnerItems : ["Chicken Curry", "Dal Makhani", "3 Rotis", "Rice"],
           isSpecial: currentDinner.isSpecial,
           specialLabel: currentDinner.specialLabel || undefined,
+          specialPriceRupees: currentDinner.specialPriceRupees || (currentDinner.isSpecial ? "120" : undefined),
+          applySpecialSurchargeToMonthly: currentDinner.applySpecialSurchargeToMonthly,
           isPublished: true,
           enabledCustomPortionIds: currentDinner.enabledCustomPortionIds || [],
         });
@@ -636,29 +653,93 @@ function OwnerMenuContent() {
                 </div>
 
                 {currentLunch.isSpecial && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <Input
-                      label="Special Meal Name"
-                      placeholder="e.g. Sunday Paneer Feast"
-                      value={currentLunch.specialLabel}
-                      onChange={(e) =>
-                        updateSlotMenu(selectedDate, "slot-lunch", {
-                          specialLabel: e.target.value,
-                        })
-                      }
-                    />
-                    <Input
-                      label="Special Meal Price (₹)"
-                      placeholder="120"
-                      value={currentLunch.specialPriceRupees}
-                      onChange={(e) =>
-                        updateSlotMenu(selectedDate, "slot-lunch", {
-                          specialPriceRupees: e.target.value,
-                        })
-                      }
-                      leftIcon={<span className="font-bold text-xs">₹</span>}
-                      isMono
-                    />
+                  <div className="space-y-3 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label={t("specialMealNameLabel") || "Special Meal Name"}
+                        placeholder="e.g. Sunday Paneer Feast / Chicken Curry"
+                        value={currentLunch.specialLabel}
+                        onChange={(e) =>
+                          updateSlotMenu(selectedDate, "slot-lunch", {
+                            specialLabel: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        label={t("specialMealPriceLabel") || "Special Meal Price (₹)"}
+                        placeholder="120"
+                        value={currentLunch.specialPriceRupees || "120"}
+                        onChange={(e) =>
+                          updateSlotMenu(selectedDate, "slot-lunch", {
+                            specialPriceRupees: e.target.value,
+                          })
+                        }
+                        leftIcon={<span className="font-bold text-xs">₹</span>}
+                        isMono
+                      />
+                    </div>
+
+                    {/* Monthly Plan Billing Toggle */}
+                    <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">
+                          {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-numeric">
+                          Pay-per-meal: ₹{currentLunch.specialPriceRupees || "120"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                            !currentLunch.applySpecialSurchargeToMonthly
+                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={`surcharge-lunch-${selectedDate}`}
+                            checked={!currentLunch.applySpecialSurchargeToMonthly}
+                            onChange={() =>
+                              updateSlotMenu(selectedDate, "slot-lunch", {
+                                applySpecialSurchargeToMonthly: false,
+                              })
+                            }
+                            className="w-3.5 h-3.5 text-[#0F5132]"
+                          />
+                          <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
+                        </label>
+
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                            currentLunch.applySpecialSurchargeToMonthly
+                              ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={`surcharge-lunch-${selectedDate}`}
+                            checked={Boolean(currentLunch.applySpecialSurchargeToMonthly)}
+                            onChange={() =>
+                              updateSlotMenu(selectedDate, "slot-lunch", {
+                                applySpecialSurchargeToMonthly: true,
+                              })
+                            }
+                            className="w-3.5 h-3.5 text-amber-600"
+                          />
+                          <span>
+                            {t("monthlyPlanSurchargeOption").replace(
+                              "{diff}",
+                              String(Math.max(0, Number(currentLunch.specialPriceRupees || 120) - 80))
+                            ) || `Charge Difference (+₹${Math.max(0, Number(currentLunch.specialPriceRupees || 120) - 80)})`}
+                          </span>
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -796,29 +877,93 @@ function OwnerMenuContent() {
                 </div>
 
                 {currentDinner.isSpecial && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <Input
-                      label="Special Meal Name"
-                      placeholder="e.g. Sunday Feast / Special Thali"
-                      value={currentDinner.specialLabel}
-                      onChange={(e) =>
-                        updateSlotMenu(selectedDate, "slot-dinner", {
-                          specialLabel: e.target.value,
-                        })
-                      }
-                    />
-                    <Input
-                      label="Special Meal Price (₹)"
-                      placeholder="120"
-                      value={currentDinner.specialPriceRupees}
-                      onChange={(e) =>
-                        updateSlotMenu(selectedDate, "slot-dinner", {
-                          specialPriceRupees: e.target.value,
-                        })
-                      }
-                      leftIcon={<span className="font-bold text-xs">₹</span>}
-                      isMono
-                    />
+                  <div className="space-y-3 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label={t("specialMealNameLabel") || "Special Meal Name"}
+                        placeholder="e.g. Sunday Feast / Special Thali"
+                        value={currentDinner.specialLabel}
+                        onChange={(e) =>
+                          updateSlotMenu(selectedDate, "slot-dinner", {
+                            specialLabel: e.target.value,
+                          })
+                        }
+                      />
+                      <Input
+                        label={t("specialMealPriceLabel") || "Special Meal Price (₹)"}
+                        placeholder="120"
+                        value={currentDinner.specialPriceRupees || "120"}
+                        onChange={(e) =>
+                          updateSlotMenu(selectedDate, "slot-dinner", {
+                            specialPriceRupees: e.target.value,
+                          })
+                        }
+                        leftIcon={<span className="font-bold text-xs">₹</span>}
+                        isMono
+                      />
+                    </div>
+
+                    {/* Monthly Plan Billing Toggle */}
+                    <div className="p-3 bg-white rounded-lg border border-amber-200 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800">
+                          {t("monthlyPlanMembersHeading") || "Monthly Plan Members"}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-numeric">
+                          Pay-per-meal: ₹{currentDinner.specialPriceRupees || "120"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                            !currentDinner.applySpecialSurchargeToMonthly
+                              ? "border-[#0F5132] bg-[#ECFDF3] text-[#0F5132] font-semibold"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={`surcharge-dinner-${selectedDate}`}
+                            checked={!currentDinner.applySpecialSurchargeToMonthly}
+                            onChange={() =>
+                              updateSlotMenu(selectedDate, "slot-dinner", {
+                                applySpecialSurchargeToMonthly: false,
+                              })
+                            }
+                            className="w-3.5 h-3.5 text-[#0F5132]"
+                          />
+                          <span>{t("monthlyPlanIncludedOption") || "Included (₹0 extra)"}</span>
+                        </label>
+
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 p-2 rounded-lg border cursor-pointer select-none transition-colors",
+                            currentDinner.applySpecialSurchargeToMonthly
+                              ? "border-amber-600 bg-amber-50 text-amber-900 font-semibold"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name={`surcharge-dinner-${selectedDate}`}
+                            checked={Boolean(currentDinner.applySpecialSurchargeToMonthly)}
+                            onChange={() =>
+                              updateSlotMenu(selectedDate, "slot-dinner", {
+                                applySpecialSurchargeToMonthly: true,
+                              })
+                            }
+                            className="w-3.5 h-3.5 text-amber-600"
+                          />
+                          <span>
+                            {t("monthlyPlanSurchargeOption").replace(
+                              "{diff}",
+                              String(Math.max(0, Number(currentDinner.specialPriceRupees || 120) - 80))
+                            ) || `Charge Difference (+₹${Math.max(0, Number(currentDinner.specialPriceRupees || 120) - 80)})`}
+                          </span>
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

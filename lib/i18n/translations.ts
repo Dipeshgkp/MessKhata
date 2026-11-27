@@ -175,6 +175,13 @@ export interface TranslationDictionary {
   halfDiet: string;
   fullDiet: string;
   specialMealOptIn: string;
+  specialMealBadge: string;
+  specialMealPriceTag: string;
+  specialMealDifferenceTag: string;
+  specialMealIncludedTag: string;
+  monthlyPlanMembersHeading: string;
+  monthlyPlanIncludedOption: string;
+  monthlyPlanSurchargeOption: string;
 
   // Student Passbook & Khata
   passbookTitle: string;
@@ -525,6 +532,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     halfDiet: "Half Diet",
     fullDiet: "Full Diet",
     specialMealOptIn: "Special Dish Opt-in",
+    specialMealBadge: "Special Meal",
+    specialMealPriceTag: "Special Meal • ₹{price}",
+    specialMealDifferenceTag: "Special • +₹{diff} Extra",
+    specialMealIncludedTag: "Special Meal • Included (₹0)",
+    monthlyPlanMembersHeading: "Monthly Plan Members",
+    monthlyPlanIncludedOption: "Included (₹0 extra)",
+    monthlyPlanSurchargeOption: "Charge Difference (+₹{diff})",
 
     // Student Passbook & Khata
     passbookTitle: "Passbook & Ledger",
@@ -875,6 +889,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     halfDiet: "आधी थाली",
     fullDiet: "पूरी थाली",
     specialMealOptIn: "विशेष व्यंजन चाहिए",
+    specialMealBadge: "विशेष भोजन",
+    specialMealPriceTag: "विशेष भोजन • ₹{price}",
+    specialMealDifferenceTag: "विशेष • +₹{diff} अतिरिक्त",
+    specialMealIncludedTag: "विशेष भोजन • शामिल (₹0)",
+    monthlyPlanMembersHeading: "मासिक प्लान सदस्य",
+    monthlyPlanIncludedOption: "शामिल (₹0 अतिरिक्त)",
+    monthlyPlanSurchargeOption: "अंतर शुल्क (+₹{diff})",
 
     // Student Passbook & Khata
     passbookTitle: "हिसाब-किताब",
@@ -1225,6 +1246,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     halfDiet: "अर्धी थाळी",
     fullDiet: "पूर्ण थाळी",
     specialMealOptIn: "विशेष पदार्थ हवा आहे",
+    specialMealBadge: "विशेष जेवण",
+    specialMealPriceTag: "विशेष जेवण • ₹{price}",
+    specialMealDifferenceTag: "विशेष • +₹{diff} जादा",
+    specialMealIncludedTag: "विशेष जेवण • समाविष्ट (₹0)",
+    monthlyPlanMembersHeading: "मासिक योजना सदस्य",
+    monthlyPlanIncludedOption: "समाविष्ट (₹0 जादा)",
+    monthlyPlanSurchargeOption: "फरक शुल्क (+₹{diff})",
 
     // Student Passbook & Khata
     passbookTitle: "हिशोब वही",

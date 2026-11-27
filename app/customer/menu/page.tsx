@@ -28,10 +28,14 @@ interface DayMenuPlan {
   lunch: {
     items: string[];
     special?: string;
+    isSpecial?: boolean;
+    specialPrice?: number;
   };
   dinner: {
     items: string[];
     special?: string;
+    isSpecial?: boolean;
+    specialPrice?: number;
   };
 }
 
@@ -117,7 +121,7 @@ function CustomerMenuContent() {
       const messId = authCtx.activeMembership.messId;
       const { data } = await supabase
         .from("menus")
-        .select("date, items, is_special, special_label, meal_slots(name)")
+        .select("date, items, is_special, special_price, special_price_paise, special_label, meal_slots(name)")
         .eq("mess_id", messId);
 
       if (data && data.length > 0) {
@@ -129,8 +133,22 @@ function CustomerMenuContent() {
               const dinnerRow = matching.find((m) => m.meal_slots?.name === "Dinner");
               return {
                 ...day,
-                lunch: lunchRow ? { items: lunchRow.items, special: lunchRow.special_label } : day.lunch,
-                dinner: dinnerRow ? { items: dinnerRow.items, special: dinnerRow.special_label } : day.dinner,
+                lunch: lunchRow
+                  ? {
+                      items: lunchRow.items,
+                      special: lunchRow.special_label,
+                      isSpecial: !!lunchRow.is_special,
+                      specialPrice: lunchRow.special_price != null ? Number(lunchRow.special_price) : (lunchRow.special_price_paise ? lunchRow.special_price_paise / 100 : undefined),
+                    }
+                  : day.lunch,
+                dinner: dinnerRow
+                  ? {
+                      items: dinnerRow.items,
+                      special: dinnerRow.special_label,
+                      isSpecial: !!dinnerRow.is_special,
+                      specialPrice: dinnerRow.special_price != null ? Number(dinnerRow.special_price) : (dinnerRow.special_price_paise ? dinnerRow.special_price_paise / 100 : undefined),
+                    }
+                  : day.dinner,
               };
             }
             return day;
@@ -223,10 +241,15 @@ function CustomerMenuContent() {
               </Badge>
             </div>
 
-            {currentPlan.lunch.special && (
-              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{currentPlan.lunch.special}</span>
+            {(currentPlan.lunch.isSpecial || currentPlan.lunch.special) && (
+              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
+                  <span>{currentPlan.lunch.special || t("specialMealBadge")}</span>
+                </div>
+                <Badge variant="amber" size="sm" className="font-numeric">
+                  {t("specialMealPriceTag").replace("{price}", String(currentPlan.lunch.specialPrice || 120))}
+                </Badge>
               </div>
             )}
 
@@ -260,10 +283,15 @@ function CustomerMenuContent() {
               </Badge>
             </div>
 
-            {currentPlan.dinner.special && (
-              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{currentPlan.dinner.special}</span>
+            {(currentPlan.dinner.isSpecial || currentPlan.dinner.special) && (
+              <div className="p-2.5 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs font-bold text-[#B45309] flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#B45309]" />
+                  <span>{currentPlan.dinner.special || t("specialMealBadge")}</span>
+                </div>
+                <Badge variant="amber" size="sm" className="font-numeric">
+                  {t("specialMealPriceTag").replace("{price}", String(currentPlan.dinner.specialPrice || 120))}
+                </Badge>
               </div>
             )}
 

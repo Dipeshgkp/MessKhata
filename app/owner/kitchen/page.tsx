@@ -74,6 +74,11 @@ function KitchenDashboardContent() {
   const [selectedSlot, setSelectedSlot] = useState<string>("Lunch");
   const [activeSlots, setActiveSlots] = useState<{ id: string; name: string; startTime: string; endTime: string }[]>([]);
   const [menuSummary, setMenuSummary] = useState<string>("");
+  const [specialMenuInfo, setSpecialMenuInfo] = useState<{
+    isSpecial: boolean;
+    specialPriceRupees?: number;
+    specialLabel?: string;
+  }>({ isSpecial: false });
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
     setIsMounted(true);
@@ -187,19 +192,32 @@ function KitchenDashboardContent() {
         // Fetch published menu for cook slip
         const { data: menuData } = await supabase
           .from("menus")
-          .select("items, meal_slots!inner(name)")
+          .select("items, is_special, special_price, special_price_paise, special_label, meal_slots!inner(name)")
           .eq("mess_id", activeMessId)
           .eq("date", targetDateStr);
 
         if (menuData && menuData.length > 0) {
           const match = (menuData as any[]).find((m) => m.meal_slots?.name?.toLowerCase() === selectedSlot.toLowerCase());
-          if (match && match.items && match.items.length > 0) {
-            setMenuSummary(match.items.join(", "));
+          if (match) {
+            if (match.items && match.items.length > 0) {
+              setMenuSummary(match.items.join(", "));
+            } else {
+              setMenuSummary("");
+            }
+            const isSpecial = !!match.is_special;
+            const price = match.special_price != null ? Number(match.special_price) : (match.special_price_paise ? match.special_price_paise / 100 : 120);
+            setSpecialMenuInfo({
+              isSpecial,
+              specialPriceRupees: isSpecial ? price : undefined,
+              specialLabel: match.special_label,
+            });
           } else {
             setMenuSummary("");
+            setSpecialMenuInfo({ isSpecial: false });
           }
         } else {
           setMenuSummary("");
+          setSpecialMenuInfo({ isSpecial: false });
         }
       } catch (err) {
         console.warn("Failed to fetch live kitchen attendance:", err);
@@ -575,7 +593,15 @@ function KitchenDashboardContent() {
           {/* KPI 4: SPECIALS / CUSTOM / SKIPPED */}
           <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] shadow-xs flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
-              {kpis.customPlates > 0 ? "Custom & Specials" : "Specials / Skips"}
+              {kpis.customPlates > 0
+                ? "Custom & Specials"
+                : specialMenuInfo.isSpecial
+                ? (language === "hi"
+                    ? `विशेष थाली (₹${specialMenuInfo.specialPriceRupees || 120})`
+                    : language === "mr"
+                    ? `विशेष ताट (₹${specialMenuInfo.specialPriceRupees || 120})`
+                    : `Special Plates (₹${specialMenuInfo.specialPriceRupees || 120})`)
+                : "Specials / Skips"}
             </span>
             <div className="text-2xl sm:text-3xl font-black font-numeric tabular-nums text-[#B45309] mt-1 tracking-tight">
               {kpis.customPlates > 0 ? `${kpis.customPlates} Custom` : `${kpis.specialOptIns} Special`}
@@ -852,6 +878,7 @@ function KitchenDashboardContent() {
         kpis={kpis}
         menuSummary={menuSummary}
         isCutoffPassed={cutoffStatus.isPassed}
+        specialPriceRupees={specialMenuInfo.specialPriceRupees}
       />
 
       <WalkInModal

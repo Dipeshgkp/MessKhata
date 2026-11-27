@@ -26,6 +26,7 @@ interface CookSlipModalProps {
   kpis: KitchenHeadcountKPIs;
   menuSummary?: string;
   isCutoffPassed?: boolean;
+  specialPriceRupees?: number;
 }
 
 export function CookSlipModal({
@@ -39,6 +40,7 @@ export function CookSlipModal({
   kpis,
   menuSummary = "",
   isCutoffPassed = false,
+  specialPriceRupees,
 }: CookSlipModalProps) {
   const [copied, setCopied] = useState(false);
   const { language, t } = useLanguage();
@@ -53,6 +55,7 @@ export function CookSlipModal({
     menuSummary,
     isCutoffPassed,
     language,
+    specialPriceRupees,
   });
 
   const handleCopyWhatsApp = () => {
