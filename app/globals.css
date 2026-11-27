@@ -91,3 +91,19 @@ select {
 select::-ms-expand {
   display: none !important;
 }
+
+/* Print Styles for QR Standees & Receipts */
+@media print {
+  header, nav, aside, .print\:hidden {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

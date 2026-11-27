@@ -54,7 +54,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           </div>
         </div>
         {error && (
-          <p className="text-xs text-[#B42318] font-medium leading-none mt-0.5">
+          <p className="text-xs text-[#B42318] font-medium leading-normal mt-0.5">
             {error}
           </p>
         )}

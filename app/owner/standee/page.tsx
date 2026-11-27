@@ -16,6 +16,7 @@ import { MessKhataLogo, MessKhataMark } from "@/components/brand/MessKhataLogo";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
 import { resolveOwnerMess } from "@/lib/domain/authGuards";
+import { AppShell } from "@/components/layout/AppShell";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import QRCode from "qrcode";
@@ -76,35 +77,36 @@ export default function StandeePrintPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased">
-      {/* Print Controls Header (Hidden during physical print) */}
-      <header className="print:hidden sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+    <AppShell
+      role="owner"
+      activeTab="settings"
+      messName={messName}
+      messCode={joinCode}
+    >
+      <div className="space-y-6 max-w-2xl mx-auto w-full pb-16">
+        {/* Print Controls Action Bar (Hidden during physical print) */}
+        <div className="print:hidden flex items-center justify-between gap-3">
           <Link
             href="/owner/kitchen"
-            className="inline-flex items-center gap-2 text-xs font-bold text-[#344054] hover:text-[#101828] min-h-[44px] px-2 select-none"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#0F5132] transition-colors select-none group"
           >
-            <ArrowLeft className="w-4 h-4" />
-            {t("back")}
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>{t("backToKitchen")}</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handlePrint}
-              leftIcon={<Printer className="w-4 h-4" />}
-              className="text-xs min-h-[44px] px-3.5 select-none"
-            >
-              {t("printStandee")}
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handlePrint}
+            leftIcon={<Printer className="w-4 h-4" />}
+            className="text-xs font-bold"
+          >
+            {t("printStandee")}
+          </Button>
         </div>
-      </header>
 
-      {/* Main Printable Standee Canvas */}
-      <main className="flex-1 max-w-xl mx-auto w-full p-2 sm:p-6 md:p-8 flex items-center justify-center">
+        {/* Main Printable Standee Canvas */}
+        <div className="flex items-center justify-center">
         <div
           ref={printRef}
           className="w-full max-w-sm sm:max-w-xl bg-white border-2 border-[#0F5132] rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl print:shadow-none print:border-4 print:border-[#0F5132] text-center space-y-5 sm:space-y-6"
@@ -181,7 +183,8 @@ export default function StandeePrintPage() {
             Powered by MessKhata • Digital Khata &amp; Operations for Indian Tiffin Services
           </div>
         </div>
-      </main>
-    </div>
+        </div>
+      </div>
+    </AppShell>
   );
 }

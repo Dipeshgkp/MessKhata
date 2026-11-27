@@ -66,12 +66,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <p className="text-xs text-[#B42318] font-medium leading-none mt-0.5">
+          <p className="text-xs text-[#B42318] font-medium leading-normal mt-0.5">
             {error}
           </p>
         )}
         {!error && hint && (
-          <p className="text-xs text-[#667085] leading-none mt-0.5">{hint}</p>
+          <p className="text-xs text-[#667085] leading-normal mt-0.5">{hint}</p>
         )}
       </div>
     );

@@ -40,7 +40,7 @@ export function Badge({
     <span
       suppressHydrationWarning
       className={cn(
-        "inline-flex items-center font-semibold rounded-full border leading-none select-none",
+        "inline-flex items-center font-semibold rounded-full border leading-normal select-none",
         variantStyles[variant],
         sizeStyles[size],
         className

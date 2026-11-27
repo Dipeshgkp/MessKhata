@@ -411,7 +411,7 @@ export function AppShell({
                 </div>
                 <span
                   className={cn(
-                    "text-[10px] mt-1 font-medium leading-none truncate px-0.5",
+                    "text-[11px] mt-0.5 font-medium leading-normal truncate max-w-full px-0.5 select-none",
                     isActive ? "font-bold text-[#0F5132]" : "text-[#667085]"
                   )}
                 >

@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise } from "@/lib/domain/currency";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { recordPaymentAction, removeMembershipAction } from "@/app/actions/ownerActions";
 import { applyCustomerPauseAction } from "@/app/actions/customerActions";
 
@@ -48,6 +49,7 @@ interface MealHistoryItem {
 function MemberDetailContent() {
   const params = useParams();
   const router = useRouter();
+  const { t, language } = useLanguage();
   const memberId = (params?.id as string) || "";
   const [ownerCtx, setOwnerCtx] = useState<OwnerAuthContext | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
@@ -241,10 +243,16 @@ function MemberDetailContent() {
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/owner/members"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#475467] hover:text-[#101828] transition-colors p-1 -ml-1 rounded-lg hover:bg-[#F2F4F7]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#0F5132] transition-colors select-none group"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Members</span>
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>
+              {language === "hi"
+                ? "सदस्यों की सूची पर वापस जाएं"
+                : language === "mr"
+                ? "सभासदांच्या यादीकडे परत जा"
+                : "Back to Members"}
+            </span>
           </Link>
 
           <a

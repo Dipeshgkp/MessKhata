@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { resolveOwnerMess, OwnerAuthContext } from "@/lib/domain/authGuards";
+import { AppShell } from "@/components/layout/AppShell";
 import {
   CalendarOff,
   Plus,
@@ -232,41 +233,39 @@ Thank you for your cooperation!
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#101828] flex flex-col antialiased selection:bg-[#ECFDF3] selection:text-[#0F5132]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E4E7EC] px-4 py-3 sm:px-6">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/owner/settings"
-              className="p-1.5 rounded-lg border border-[#D0D5DD] hover:bg-[#F2F4F7] text-[#344054] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div className="flex items-center gap-2">
-              <MessKhataLogo size="sm" withBadge />
-              <span className="text-xs font-bold text-[#101828] hidden sm:inline-block">
-                {t("holidaysTitle")}
-              </span>
-            </div>
-          </div>
+    <AppShell
+      role="owner"
+      activeTab="settings"
+      messName={authCtx?.activeMess?.name}
+      messCode={authCtx?.activeMess?.joinCode}
+      userName={authCtx?.profile?.fullName}
+    >
+      <div className="space-y-6 max-w-5xl mx-auto w-full pb-16">
+        {/* Prominent Back to Settings Button & Declare Action */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Link
+            href="/owner/settings"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#0F5132] transition-colors select-none group"
+          >
+            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <span>
+              {language === "hi"
+                ? "सेटिंग पर वापस जाएं"
+                : language === "mr"
+                ? "सेटिंग्जकडे परत जा"
+                : "Back to Settings"}
+            </span>
+          </Link>
 
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsAddModalOpen(true)}
-              leftIcon={<Plus className="w-3.5 h-3.5" />}
-            >
-              {t("declareHoliday")}
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsAddModalOpen(true)}
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
+          >
+            {t("declareHoliday")}
+          </Button>
         </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 pb-20 space-y-6">
         {successAlert && (
           <div className="p-4 rounded-xl bg-[#ECFDF3] border border-[#A7F3D0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center gap-2.5">
@@ -423,7 +422,7 @@ Thank you for your cooperation!
             )}
           </div>
         </Card>
-      </main>
+      </div>
 
       {/* Add Holiday Modal */}
       <BottomSheet
@@ -556,6 +555,6 @@ Thank you for your cooperation!
           </div>
         </form>
       </BottomSheet>
-    </div>
+    </AppShell>
   );
 }
