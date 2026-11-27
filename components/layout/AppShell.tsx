@@ -11,14 +11,13 @@ import {
   ChefHat,
   Users,
   IndianRupee,
-  Bell,
   ChevronDown,
   Building2,
   SlidersHorizontal,
   LogOut,
 } from "lucide-react";
 import { MessKhataLogo } from "@/components/brand/MessKhataLogo";
-import { NotificationDrawer } from "@/components/layout/NotificationDrawer";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import { Badge } from "@/components/ui/Badge";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -98,8 +97,6 @@ export function AppShell({
   const [internalTab, setInternalTab] = useState(
     initialRole === "customer" ? "today" : "kitchen"
   );
-  const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
 
   const [cachedMessName, setCachedMessName] = useState("");
   const [cachedMessCode, setCachedMessCode] = useState("");
@@ -203,16 +200,7 @@ export function AppShell({
           <Link href="/" className="hover:opacity-90">
             <MessKhataLogo size="md" withBadge />
           </Link>
-          <button
-            onClick={() => setIsNotifDrawerOpen(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
-            aria-label="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#B45309]" />
-            )}
-          </button>
+          <NotificationBell role={role} size="md" />
         </div>
 
         {/* Current Active Mess Context Card */}
@@ -373,26 +361,9 @@ export function AppShell({
           >
             {role === "customer" ? t("studentRoleBadge") : t("ownerRoleBadge")}
           </Badge>
-          <button
-            onClick={() => setIsNotifDrawerOpen(true)}
-            className="h-9 w-9 flex items-center justify-center p-1.5 text-[#667085] hover:text-[#101828] rounded-lg hover:bg-[#F2F4F7] transition-colors relative"
-            aria-label="Notifications"
-          >
-            <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#B45309]" />
-            )}
-          </button>
+          <NotificationBell role={role} size="sm" />
         </div>
       </header>
-
-      {/* In-App Notification Center Drawer */}
-      <NotificationDrawer
-        isOpen={isNotifDrawerOpen}
-        onClose={() => setIsNotifDrawerOpen(false)}
-        onUnreadCountChange={setUnreadCount}
-        role={role}
-      />
 
       {/* ========================================================= */}
       {/* MAIN CONTENT AREA: pb-24 on mobile prevents nav overlap  */}

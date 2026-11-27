@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
+import { sendOwnerNotification } from "@/lib/notifications/notificationHelper";
 
 export interface MealActionResponse {
   success: boolean;
@@ -214,6 +215,33 @@ export async function toggleMealSkipAction(params: {
             override_note: nextStatus === "skipped" ? "Skipped by student before cutoff" : null,
           });
       }
+
+      // Notify mess owner of student skip or unskip
+      if (targetMessId) {
+        let studentName = "A student";
+        if (user) {
+          const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+          if (prof?.full_name) studentName = prof.full_name;
+        } else if (targetMemId) {
+          const { data: memProf } = await admin.from("memberships").select("profiles:customer_id(full_name)").eq("id", targetMemId).maybeSingle();
+          if ((memProf as any)?.profiles?.full_name) studentName = (memProf as any).profiles.full_name;
+        }
+
+        const notifType = nextStatus === "skipped" ? "meal_skipped" : "meal_unskipped";
+        const notifTitle = nextStatus === "skipped" ? "Meal Skipped" : "Skip Cancelled";
+        const notifMsg = nextStatus === "skipped"
+          ? `${studentName} skipped ${slotName || "meal"} for ${dateStr}. Kitchen notified.`
+          : `${studentName} cancelled skip for ${slotName || "meal"} on ${dateStr}. Hot thali scheduled.`;
+
+        await sendOwnerNotification({
+          messId: targetMessId,
+          type: notifType,
+          title: notifTitle,
+          message: notifMsg,
+          actionUrl: "/owner/kitchen",
+          metadata: { studentName, dateStr, slotName, nextStatus, membershipId: targetMemId },
+        });
+      }
     }
   } catch (err) {
     console.warn("DB update exception in toggleMealSkipAction:", err);
@@ -305,8 +333,15 @@ export async function changeMealPortionAction(params: {
     const { data: { user } } = await supabase.auth.getUser();
     const admin = createAdminClient();
 
+    let resolvedMessId = "";
+    let targetMemId = membershipId;
+    let targetMessId = "";
+
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealEntryId);
     if (isUuid) {
+      const { data: entryData } = await admin.from("meal_entries").select("mess_id").eq("id", mealEntryId).maybeSingle();
+      if (entryData?.mess_id) resolvedMessId = entryData.mess_id;
+
       const client = user ? supabase : admin;
       const updateData: Record<string, unknown> = {
         source: "customer",
@@ -330,8 +365,6 @@ export async function changeMealPortionAction(params: {
         console.warn("Supabase meal portion update warning:", error.message);
       }
     } else {
-      let targetMemId = membershipId;
-      let targetMessId = "";
       if (user) {
         const { data: mem } = await admin
           .from("memberships")
@@ -411,6 +444,23 @@ export async function changeMealPortionAction(params: {
             });
         }
       }
+    }
+
+    const finalMessId = resolvedMessId || targetMessId;
+    if (finalMessId) {
+      let studentName = "A student";
+      if (user) {
+        const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        if (prof?.full_name) studentName = prof.full_name;
+      }
+      await sendOwnerNotification({
+        messId: finalMessId,
+        type: "portion_changed",
+        title: "Diet Changed",
+        message: `${studentName} switched to ${label} for ${slotName || "meal"} on ${dateStr}.`,
+        actionUrl: "/owner/kitchen",
+        metadata: { studentName, portion: newPortion, label, dateStr, slotName, membershipId },
+      });
     }
   } catch (err) {
     console.warn("DB update exception in changeMealPortionAction:", err);

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ActionResponse } from "./customerActions";
+import { sendNotification, sendBulkMessNotification } from "@/lib/notifications/notificationHelper";
 
 const ApproveMembershipSchema = z.object({
   membershipId: z.string().min(1),
@@ -190,11 +191,14 @@ export async function approveMembershipAction(input: {
 
       // Send in-app notification to customer
       if (memberRec.customer_id) {
-        await admin.from("notifications").insert({
-          user_id: memberRec.customer_id,
+        await sendNotification({
+          userId: memberRec.customer_id,
+          messId: memberRec.mess_id,
+          type: "membership_approved",
           title: "Membership Approved! 🎉",
-          body: `Welcome to the mess! Your meal plan is active. Manage your meals on your Today dashboard.`,
-          type: "success",
+          message: "Welcome to the mess! Your meal plan is active. Manage your meals on your Today dashboard.",
+          actionUrl: "/customer/today",
+          metadata: { membershipId },
         });
       }
     }
@@ -466,6 +470,17 @@ export async function recordPaymentAction(input: {
 
     if (error) {
       console.warn("Payment insert notice:", error.message);
+    } else if (mem?.customer_id) {
+      const amountRupees = (amountPaise / 100).toFixed(0);
+      await sendNotification({
+        userId: mem.customer_id,
+        messId: mem.mess_id,
+        type: "payment_recorded",
+        title: `Payment Recorded ₹${amountRupees} ✅`,
+        message: `Payment of ₹${amountRupees} received via ${method.toUpperCase()}. Passbook balance updated.`,
+        actionUrl: "/customer/passbook",
+        metadata: { membershipId: targetMembershipId, amountPaise, amountRupees, method, date },
+      });
     }
   } catch (err) {
     console.warn("recordPaymentAction exception:", err);
@@ -606,6 +621,15 @@ export async function addMessHolidayAction(input: {
 
     await query;
 
+    await sendBulkMessNotification({
+      messId: messId,
+      type: "holiday_declared",
+      title: "Mess Holiday Declared 🏖️",
+      message: `The mess will be closed on ${date} (${slotName || "Full Day"}): ${reason}. Scheduled meals marked skipped with ₹0 charge.`,
+      actionUrl: "/customer/today",
+      metadata: { date, slot: slotName || "ALL", reason },
+    });
+
     revalidatePath("/owner/kitchen");
     revalidatePath("/owner/holidays");
     revalidatePath("/customer/today");
@@ -667,6 +691,15 @@ export async function saveDailyMenuAction(input: {
       console.warn("saveDailyMenuAction error:", error.message);
       return { success: false, message: error.message };
     }
+
+    await sendBulkMessNotification({
+      messId: input.messId,
+      type: "menu_published",
+      title: "Today's Menu Published 🍽️",
+      message: "Today's special dishes and meals are ready. Check what's cooking!",
+      actionUrl: "/customer/menu",
+      metadata: { date: input.date },
+    });
 
     return {
       success: true,
@@ -1148,13 +1181,14 @@ export async function rejectMembershipAction(input: {
 
       if (mem?.customer_id) {
         const messName = (mem as any)?.messes?.name || "Mess";
-        await admin.from("notifications").insert({
-          user_id: mem.customer_id,
-          mess_id: mem.mess_id,
+        await sendNotification({
+          userId: mem.customer_id,
+          messId: mem.mess_id,
           type: "membership_rejected",
           title: `Application Update - ${messName}`,
-          body: `Your join request to ${messName} was declined: ${rejectReason || "Mess capacity full."}`,
-          payload: { membershipId, rejectReason },
+          message: `Your join request to ${messName} was declined: ${rejectReason || "Mess capacity full."}`,
+          actionUrl: "/customer/today",
+          metadata: { membershipId, rejectReason, messName },
         });
       }
     }

@@ -73,6 +73,9 @@ export interface TranslationDictionary {
   ownerRoleBadge: string;
   notificationsTitle: string;
   noNotifications: string;
+  markAllAsRead: string;
+  recentAlerts: string;
+  allCaughtUp: string;
 
   // Owner Kitchen
   kitchenTitle: string;
@@ -419,6 +422,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     ownerRoleBadge: "Owner",
     notificationsTitle: "Notifications",
     noNotifications: "No new notifications",
+    markAllAsRead: "Mark all as read",
+    recentAlerts: "Recent Alerts",
+    allCaughtUp: "All caught up! No unread notifications.",
 
     // Owner Kitchen
     kitchenTitle: "Kitchen",
@@ -765,6 +771,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     ownerRoleBadge: "मालिक",
     notificationsTitle: "सूचनाएं",
     noNotifications: "कोई नई सूचना नहीं है",
+    markAllAsRead: "सभी को पढ़ा हुआ चिन्हित करें",
+    recentAlerts: "हाल की सूचनाएं",
+    allCaughtUp: "सब कुछ देखा गया! कोई नई सूचना नहीं है।",
 
     // Owner Kitchen
     kitchenTitle: "रसोई (आज की गिनती)",
@@ -1111,6 +1120,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     ownerRoleBadge: "मालक",
     notificationsTitle: "सूचना",
     noNotifications: "कोणतीही नवीन सूचना नाही",
+    markAllAsRead: "सर्व वाचलेले म्हणून चिन्हांकित करा",
+    recentAlerts: "अलीकडील सूचना",
+    allCaughtUp: "सर्व पाहिले! कोणतीही न वाचलेली सूचना नाही.",
 
     // Owner Kitchen
     kitchenTitle: "स्वयंपाकघर (आजची मोजणी)",

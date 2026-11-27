@@ -179,40 +179,40 @@ export default function LandingPage() {
                     userSession.role === "founder"
                       ? "/admin"
                       : userSession.hasOwnedMess || userSession.role === "owner"
-                      ? (userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup")
-                      : userSession.hasApprovedMembership
-                      ? "/customer/today"
-                      : userSession.hasPendingMembership
-                      ? "/customer/pending"
-                      : "/join"
+                        ? (userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup")
+                        : userSession.hasApprovedMembership
+                          ? "/customer/today"
+                          : userSession.hasPendingMembership
+                            ? "/customer/pending"
+                            : "/join"
                   }
                   className="h-9 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 shadow-sm transition-colors select-none"
                 >
                   <span className="hidden sm:inline">
                     {userSession.role === "founder"
-                      ? "Open Admin Panel →"
+                      ? "Open Admin Panel"
                       : userSession.hasOwnedMess
-                      ? "Open Kitchen Dashboard →"
-                      : userSession.role === "owner"
-                      ? "Complete Mess Setup →"
-                      : userSession.hasApprovedMembership
-                      ? "Open My Khata →"
-                      : userSession.hasPendingMembership
-                      ? "View Pending Request →"
-                      : `${t("findJoinMess")} →`}
+                        ? "Open Kitchen Dashboard"
+                        : userSession.role === "owner"
+                          ? "Complete Mess Setup"
+                          : userSession.hasApprovedMembership
+                            ? "Open My Khata"
+                            : userSession.hasPendingMembership
+                              ? "View Pending Request"
+                              : `${t("findJoinMess")}`}
                   </span>
                   <span className="sm:hidden">
                     {userSession.role === "founder"
                       ? "Admin"
                       : userSession.hasOwnedMess
-                      ? "Kitchen"
-                      : userSession.role === "owner"
-                      ? "Setup"
-                      : userSession.hasApprovedMembership
-                      ? "My Khata"
-                      : userSession.hasPendingMembership
-                      ? "Pending"
-                      : "Join"}
+                        ? "Kitchen"
+                        : userSession.role === "owner"
+                          ? "Setup"
+                          : userSession.hasApprovedMembership
+                            ? "My Khata"
+                            : userSession.hasPendingMembership
+                              ? "Pending"
+                              : "Join"}
                   </span>
                 </Link>
 

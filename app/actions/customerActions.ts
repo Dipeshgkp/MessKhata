@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
+import { sendNotification, sendOwnerNotification } from "@/lib/notifications/notificationHelper";
 
 const ToggleSkipSchema = z.object({
   mealEntryId: z.string().min(1),
@@ -234,6 +235,25 @@ export async function applyCustomerPauseAction(input: {
         .gte("date", fromDate)
         .lte("date", toDate)
         .eq("status", "expected");
+
+      // Notify mess owner of student vacation pause
+      const { data: mem } = await admin
+        .from("memberships")
+        .select("mess_id, customer_id, profiles:customer_id(full_name)")
+        .eq("id", membershipId)
+        .maybeSingle();
+
+      if (mem?.mess_id) {
+        const studentName = (mem as any).profiles?.full_name || "A student";
+        await sendOwnerNotification({
+          messId: mem.mess_id,
+          type: "pause_declared",
+          title: "Vacation Pause Declared",
+          message: `${studentName} declared a pause from ${fromDate} to ${toDate} (${daysCount} days).`,
+          actionUrl: "/owner/members",
+          metadata: { membershipId, fromDate, toDate, studentName, daysCount },
+        });
+      }
     }
   } catch (err) {
     console.warn("DB pause creation exception:", err);
@@ -396,6 +416,18 @@ export async function submitJoinRequestAction(input: {
         console.warn("DB membership insert notice:", error.message);
         return { success: false, message: error.message };
       } else if (data) {
+        const { data: prof } = await admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
+        const studentName = prof?.full_name || user.user_metadata?.full_name || "A new student";
+
+        await sendOwnerNotification({
+          messId,
+          type: "join_request",
+          title: "New Student Join Request",
+          message: `${studentName} requested to join your mess. Review and approve in Members directory.`,
+          actionUrl: "/owner/members",
+          metadata: { membershipId: data.id, studentId: user.id, studentName },
+        });
+
         return {
           success: true,
           message: "Membership request submitted successfully to mess owner.",
@@ -583,18 +615,22 @@ export async function reportPaymentClaimAction(input: {
     const claimUuid = crypto.randomUUID();
 
     if (ownerId) {
-      await admin.from("notifications").insert({
-        user_id: ownerId,
-        mess_id: targetMessId || null,
-        type: "payment_claim",
-        title: `Payment Claim: ₹${(amountPaise / 100).toFixed(0)} reported`,
-        body: `${studentName} reported a ${method.toUpperCase()} payment of ₹${(amountPaise / 100).toFixed(0)}. Ref: ${referenceNote || "None"}. Please verify on Dues page.`,
-        payload: {
+      const amountRupees = (amountPaise / 100).toFixed(0);
+      await sendNotification({
+        userId: ownerId,
+        messId: targetMessId || undefined,
+        type: "payment_claimed",
+        title: `Payment Claim: ₹${amountRupees} reported`,
+        message: `${studentName} reported a ${method.toUpperCase()} payment of ₹${amountRupees}. Ref: ${referenceNote || "None"}. Please verify on Dues page.`,
+        actionUrl: "/owner/dues",
+        metadata: {
           claim_id: claimUuid,
           membership_id: targetMembershipId,
           amount_paise: amountPaise,
+          amountRupees,
           method,
           reference: referenceNote || "",
+          studentName,
           student_name: studentName,
           reported_at: new Date().toISOString(),
         },
