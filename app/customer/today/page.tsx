@@ -40,6 +40,7 @@ import { calculateKhataBalance, LedgerItem } from "@/lib/domain/billing";
 import {
   toggleMealSkipAction,
   changeMealPortionAction,
+  ensureMealEntriesForStudentAction,
 } from "@/app/actions/mealActions";
 import {
   optInSpecialMealAction,
@@ -280,7 +281,7 @@ function CustomerTodayContent() {
         const { data: dayMenus } = await menuQuery;
 
         // 4. Fetch live meal entries for active member
-        const { data: realEntries } = await supabase
+        let currentRealEntries: any[] = (await supabase
           .from("meal_entries")
           .select(`
             id,
@@ -309,14 +310,62 @@ function CustomerTodayContent() {
             )
           `)
           .eq("membership_id", activeMembershipId)
-          .eq("date", selectedDate);
+          .eq("date", selectedDate)).data || [];
+
+        // Check if any active mess slot is missing an explicit meal_entries row in DB
+        const missingSlot = messSlots.some(
+          (slot: any) => !currentRealEntries.some((e: any) => e.slot_id === slot.id)
+        );
+
+        if (missingSlot && activeMessId) {
+          await ensureMealEntriesForStudentAction({
+            messId: activeMessId,
+            membershipId: activeMembershipId,
+            dateStr: selectedDate,
+          });
+
+          // Re-fetch to ensure genuine database UUIDs are bound to state
+          const { data: refreshed } = await supabase
+            .from("meal_entries")
+            .select(`
+              id,
+              status,
+              date,
+              slot_id,
+              portion_type_id,
+              is_special_opt_in,
+              special_choice,
+              override_note,
+              price_paise_snapshot,
+              meal_slots:slot_id (
+                id,
+                name,
+                start_time,
+                end_time,
+                cutoff_type,
+                cutoff_time,
+                cutoff_hours
+              ),
+              portion_types:portion_type_id (
+                id,
+                name,
+                price_paise,
+                is_custom
+              )
+            `)
+            .eq("membership_id", activeMembershipId)
+            .eq("date", selectedDate);
+          if (refreshed && refreshed.length > 0) {
+            currentRealEntries = refreshed;
+          }
+        }
 
         // Build unified meals list
         if (messSlots && (messSlots as any[]).length > 0) {
           const mapped = (messSlots as any[]).map((slot: any) => {
             const slotName = slot.name || "Meal";
-            const matchingEntry = (realEntries as any[])?.find(
-              (e) => e.slot_id === slot.id || e.meal_slots?.name?.toLowerCase() === slotName.toLowerCase()
+            const matchingEntry = currentRealEntries.find(
+              (e: any) => e.slot_id === slot.id || e.meal_slots?.name?.toLowerCase() === slotName.toLowerCase()
             );
             const menu = (dayMenus as any[])?.find(
               (dm) =>
@@ -404,9 +453,9 @@ function CustomerTodayContent() {
           return;
         }
 
-        // Fallback if no messSlots found but realEntries exists
-        if (realEntries && realEntries.length > 0) {
-          const mapped = (realEntries as any[]).map((entry) => {
+        // Fallback if no messSlots found but currentRealEntries exists
+        if (currentRealEntries && currentRealEntries.length > 0) {
+          const mapped = (currentRealEntries as any[]).map((entry) => {
             const slotName = entry.meal_slots?.name || "Meal";
             const menu = (dayMenus as any[])?.find(
               (dm) =>
@@ -775,6 +824,8 @@ function CustomerTodayContent() {
     choice: "paneer" | "chicken",
     saveAsDefault: boolean
   ) => {
+    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+
     // Optimistic UI update
     setMeals((prev) =>
       prev.map((m) =>
@@ -799,9 +850,22 @@ function CustomerTodayContent() {
         cutoffTime24h: meal.cutoffTime24h,
         dateStr: selectedDate,
         saveAsDefault,
+        membershipId: activeMembershipId,
+        slotId: meal.slotId,
+        slotName: meal.slotName,
       });
 
       if (res.success) {
+        if (res.data?.mealEntryId) {
+          const newId = res.data.mealEntryId;
+          setMeals((prev) =>
+            prev.map((m) =>
+              m.id === meal.id || (m.slotId && m.slotId === meal.slotId)
+                ? { ...m, id: newId }
+                : m
+            )
+          );
+        }
         setFeedbackNotice(res.message);
         setTimeout(() => setFeedbackNotice(""), 3500);
       } else {
@@ -811,6 +875,10 @@ function CustomerTodayContent() {
     } catch (err: any) {
       setErrorMessage(err?.message || "Failed to switch special dish.");
       setTimeout(() => setErrorMessage(""), 4500);
+    } finally {
+      if (typeof window !== "undefined" && window.scrollY !== scrollY) {
+        window.scrollTo({ top: scrollY, behavior: "instant" });
+      }
     }
   };
 
@@ -999,7 +1067,7 @@ function CustomerTodayContent() {
 
             return (
               <Card
-                key={meal.id}
+                key={meal.slotId || meal.id}
                 elevated
                 className="overflow-hidden border-[#D0D5DD]/80"
               >

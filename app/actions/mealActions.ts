@@ -12,6 +12,7 @@ export interface MealActionResponse {
   newStatus?: "expected" | "skipped";
   newPortion?: "HALF" | "FULL" | "CUSTOM";
   cutoffClosed?: boolean;
+  data?: any;
 }
 
 // In-memory debounce map to prevent double-tap race conditions
@@ -486,4 +487,100 @@ export async function changeMealPortionAction(params: {
     message: `Portion updated to ${label}.`,
     newPortion,
   };
+}
+
+/**
+ * Ensures all active meal slots for a student have real meal_entries rows in Supabase
+ * for a specific date, preventing synthetic ID gaps and "Meal entry not found" issues.
+ */
+export async function ensureMealEntriesForStudentAction(params: {
+  messId: string;
+  membershipId: string;
+  dateStr: string;
+}): Promise<MealActionResponse> {
+  try {
+    const admin = createAdminClient();
+
+    // 1. Fetch active meal slots for this mess
+    const { data: slots, error: slotsErr } = await admin
+      .from("meal_slots")
+      .select("id, name, default_portions")
+      .eq("mess_id", params.messId)
+      .eq("is_active", true);
+
+    if (slotsErr || !slots || slots.length === 0) {
+      return { success: true, message: "No active slots found", data: { count: 0 } };
+    }
+
+    // 2. Fetch existing meal entries for this date
+    const { data: existing, error: existErr } = await admin
+      .from("meal_entries")
+      .select("slot_id")
+      .eq("membership_id", params.membershipId)
+      .eq("date", params.dateStr);
+
+    if (existErr) {
+      console.warn("Error checking existing entries:", existErr.message);
+    }
+
+    const existingSlotIds = new Set((existing || []).map((e: any) => e.slot_id));
+    const missingSlots = (slots as any[]).filter((s: any) => !existingSlotIds.has(s.id));
+
+    if (missingSlots.length === 0) {
+      return { success: true, message: "All entries exist", data: { count: 0 } };
+    }
+
+    // 3. Fetch default portion types for the missing slots
+    const missingSlotIds = missingSlots.map((s: any) => s.id);
+    const { data: portions } = await admin
+      .from("portion_types")
+      .select("id, slot_id, price_paise, is_default")
+      .in("slot_id", missingSlotIds);
+
+    // 4. Fetch student's membership to check default portion preference
+    const { data: mem } = await admin
+      .from("memberships")
+      .select("id, default_portions, default_special_choice")
+      .eq("id", params.membershipId)
+      .maybeSingle();
+
+    const memDefaultPortions = (mem?.default_portions as Record<string, string>) || {};
+
+    const rowsToInsert = missingSlots.map((slot: any) => {
+      const slotPortions = ((portions as any[]) || []).filter((p: any) => p.slot_id === slot.id);
+      const isHalfPref = memDefaultPortions[slot.name]?.toLowerCase().includes("half");
+      const matchedPortion = isHalfPref
+        ? slotPortions.find((p: any) => p.name?.toLowerCase().includes("half")) || slotPortions.find((p: any) => p.is_default) || slotPortions[0]
+        : slotPortions.find((p: any) => p.is_default) || slotPortions[0];
+
+      return {
+        mess_id: params.messId,
+        membership_id: params.membershipId,
+        date: params.dateStr,
+        slot_id: slot.id,
+        status: "expected" as const,
+        portion_type_id: matchedPortion?.id || null,
+        price_paise_snapshot: matchedPortion?.price_paise || (isHalfPref ? 6000 : 8000),
+        source: "system" as const,
+        special_choice: mem?.default_special_choice || null,
+      };
+    });
+
+    const { error: insErr } = await admin
+      .from("meal_entries")
+      .upsert(rowsToInsert, { onConflict: "membership_id,date,slot_id" });
+
+    if (insErr) {
+      console.warn("Failed to materialize missing meal entries:", insErr.message);
+    }
+
+    return {
+      success: true,
+      message: `Materialized ${rowsToInsert.length} missing meal entries.`,
+      data: { count: rowsToInsert.length },
+    };
+  } catch (err: any) {
+    console.warn("ensureMealEntriesForStudentAction exception:", err);
+    return { success: false, message: err?.message || "Failed to ensure meal entries" };
+  }
 }

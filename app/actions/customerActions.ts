@@ -771,13 +771,16 @@ export async function updateSpecialDishChoiceAction(input: {
   cutoffTime24h: string;
   dateStr: string;
   saveAsDefault?: boolean;
-}): Promise<ActionResponse<{ choice: "paneer" | "chicken"; unitPrice: number; pricePaise: number }>> {
+  membershipId?: string;
+  slotId?: string;
+  slotName?: string;
+}): Promise<ActionResponse<{ choice: "paneer" | "chicken"; unitPrice: number; pricePaise: number; mealEntryId?: string }>> {
   try {
     const todayIST = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Kolkata",
     }).format(new Date());
 
-    const cutoffStatus = getMealCutoffStatus(input.cutoffTime24h);
+    const cutoffStatus = getMealCutoffStatus(input.cutoffTime24h, undefined, input.dateStr);
     if (input.dateStr === todayIST && cutoffStatus.isPassed) {
       return {
         success: false,
@@ -785,20 +788,160 @@ export async function updateSpecialDishChoiceAction(input: {
       };
     }
 
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
     const admin = createAdminClient();
 
-    // 1. Fetch meal entry with slot & membership info
-    const { data: entry } = await admin
-      .from("meal_entries")
-      .select("id, mess_id, slot_id, date, status, membership_id, meal_slots(name), memberships(id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name))")
-      .eq("id", input.mealEntryId)
-      .maybeSingle();
+    let entry: any = null;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.mealEntryId);
+
+    // 1. Attempt lookup by UUID if provided
+    if (isUuid) {
+      const { data: byId } = await admin
+        .from("meal_entries")
+        .select("id, mess_id, slot_id, date, status, membership_id, meal_slots(name), memberships(id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name))")
+        .eq("id", input.mealEntryId)
+        .maybeSingle();
+      if (byId) entry = byId;
+    }
+
+    // 2. Resilient fallback: Resolve membership & slot to locate or upsert by natural key (membership_id, date, slot_id)
+    if (!entry) {
+      let targetMemId = input.membershipId;
+      let targetMessId = "";
+
+      // Resolve membership from auth user or input
+      if (user) {
+        const { data: mem } = await admin
+          .from("memberships")
+          .select("id, mess_id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name)")
+          .eq("customer_id", user.id)
+          .in("status", ["approved", "active"])
+          .limit(1)
+          .maybeSingle();
+        if (mem?.id) {
+          targetMemId = mem.id;
+          targetMessId = mem.mess_id;
+        }
+      } else if (targetMemId) {
+        const { data: mem } = await admin
+          .from("memberships")
+          .select("id, mess_id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name)")
+          .eq("id", targetMemId)
+          .maybeSingle();
+        if (mem?.id) targetMessId = mem.mess_id;
+      }
+
+      // Resolve slot id
+      let resolvedSlotId = input.slotId;
+      if (!resolvedSlotId && input.mealEntryId.startsWith("slot-")) {
+        const candidate = input.mealEntryId.replace("slot-", "");
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate)) {
+          resolvedSlotId = candidate;
+        }
+      }
+
+      if (!resolvedSlotId && targetMessId && input.slotName) {
+        const { data: slotRow } = await admin
+          .from("meal_slots")
+          .select("id")
+          .eq("mess_id", targetMessId)
+          .ilike("name", input.slotName)
+          .maybeSingle();
+        if (slotRow?.id) resolvedSlotId = slotRow.id;
+      }
+
+      if (targetMemId && resolvedSlotId) {
+        // Check if row exists by natural key
+        const { data: byNaturalKey } = await admin
+          .from("meal_entries")
+          .select("id, mess_id, slot_id, date, status, membership_id, meal_slots(name), memberships(id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name))")
+          .eq("membership_id", targetMemId)
+          .eq("slot_id", resolvedSlotId)
+          .eq("date", input.dateStr)
+          .maybeSingle();
+
+        if (byNaturalKey) {
+          entry = byNaturalKey;
+        } else if (targetMessId) {
+          // Row does not exist yet: fetch menu & materialize new meal_entries row atomically
+          const { data: menu } = await admin
+            .from("menus")
+            .select("has_paneer_special, paneer_price, has_chicken_special, chicken_price, apply_special_surcharge_to_monthly")
+            .eq("mess_id", targetMessId)
+            .eq("slot_id", resolvedSlotId)
+            .eq("date", input.dateStr)
+            .maybeSingle();
+
+          const paneerPrice = Number(menu?.paneer_price || 100);
+          const chickenPrice = Number(menu?.chicken_price || 120);
+          const effectivePrice = input.choice === "chicken" ? chickenPrice : paneerPrice;
+          const dishLabel = input.choice === "chicken" ? "Chicken Special" : "Paneer Special";
+
+          // Fetch membership plan type
+          const { data: memPlan } = await admin
+            .from("memberships")
+            .select("plans(type)")
+            .eq("id", targetMemId)
+            .maybeSingle();
+          const isMonthly = (memPlan as any)?.plans?.type === "monthly";
+          const applySurcharge = Boolean(menu?.apply_special_surcharge_to_monthly);
+
+          let unitPrice = effectivePrice;
+          let paiseSnapshot = effectivePrice * 100;
+          let note = `${dishLabel} (₹${effectivePrice})`;
+
+          if (isMonthly) {
+            if (applySurcharge) {
+              const diff = Math.max(0, effectivePrice - 80);
+              unitPrice = diff;
+              paiseSnapshot = diff * 100;
+              note = `${dishLabel} Surcharge (+₹${diff})`;
+            } else {
+              unitPrice = 0;
+              paiseSnapshot = 0;
+              note = `${dishLabel} (Included in Monthly Plan)`;
+            }
+          }
+
+          const { data: defPortion } = await admin
+            .from("portion_types")
+            .select("id")
+            .eq("slot_id", resolvedSlotId)
+            .eq("is_default", true)
+            .maybeSingle();
+
+          const { data: inserted, error: insErr } = await admin
+            .from("meal_entries")
+            .insert({
+              mess_id: targetMessId,
+              membership_id: targetMemId,
+              date: input.dateStr,
+              slot_id: resolvedSlotId,
+              status: "expected",
+              portion_type_id: defPortion?.id || null,
+              special_choice: input.choice,
+              is_special_opt_in: true,
+              unit_price: unitPrice,
+              price_paise_snapshot: paiseSnapshot,
+              override_note: note,
+              source: "customer",
+            })
+            .select("id, mess_id, slot_id, date, status, membership_id, meal_slots(name), memberships(id, customer_id, default_special_choice, plans(type), profiles:customer_id(full_name))")
+            .single();
+
+          if (!insErr && inserted) {
+            entry = inserted;
+          }
+        }
+      }
+    }
 
     if (!entry) {
       return { success: false, message: "Meal entry not found." };
     }
 
-    // 2. Fetch menu for this date and slot to get prices & surcharge toggle
+    // 3. Fetch menu for this date and slot to compute prices & surcharge toggle
     const { data: menu } = await admin
       .from("menus")
       .select("has_paneer_special, paneer_price, has_chicken_special, chicken_price, apply_special_surcharge_to_monthly")
@@ -831,7 +974,7 @@ export async function updateSpecialDishChoiceAction(input: {
       }
     }
 
-    // 3. Update meal entry
+    // 4. Update meal entry
     await admin
       .from("meal_entries")
       .update({
@@ -842,9 +985,9 @@ export async function updateSpecialDishChoiceAction(input: {
         override_note: note,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", input.mealEntryId);
+      .eq("id", entry.id);
 
-    // 4. Save as default if requested or first time
+    // 5. Save as default if requested or first time
     if (input.saveAsDefault && entry.membership_id) {
       await admin
         .from("memberships")
@@ -852,11 +995,10 @@ export async function updateSpecialDishChoiceAction(input: {
         .eq("id", entry.membership_id);
     }
 
-    // 5. Always notify mess owner of special dish choice (RLS-safe admin client)
+    // 6. Always notify mess owner of special dish choice (RLS-safe admin client)
     if (entry.mess_id) {
       const studentName = (entry as any).memberships?.profiles?.full_name || "A student";
       const slotName = (entry as any).meal_slots?.name || "meal";
-      const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
       const isToday = entry.date === todayIST;
       const timeReference = isToday ? `Today's ${slotName}` : `${slotName} for ${entry.date}`;
 
@@ -873,7 +1015,12 @@ export async function updateSpecialDishChoiceAction(input: {
     return {
       success: true,
       message: `${dishLabel} selected.`,
-      data: { choice: input.choice, unitPrice, pricePaise: paiseSnapshot },
+      data: {
+        choice: input.choice,
+        unitPrice,
+        pricePaise: paiseSnapshot,
+        mealEntryId: entry.id,
+      },
     };
   } catch (err: any) {
     console.warn("updateSpecialDishChoiceAction error:", err);
