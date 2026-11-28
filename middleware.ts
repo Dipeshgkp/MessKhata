@@ -94,6 +94,32 @@ export async function middleware(request: NextRequest) {
       }
     }
 
+    // Logged-in user visiting root "/" directly without ?landing=true -> auto-redirect
+    if (pathname === "/" && request.nextUrl.searchParams.get("landing") !== "true") {
+      const url = request.nextUrl.clone();
+      if (isFounder) {
+        url.pathname = "/admin";
+        return NextResponse.redirect(url);
+      }
+
+      const { data: ownedMesses } = await supabase
+        .from("messes")
+        .select("id")
+        .eq("owner_id", user.id)
+        .limit(1);
+
+      const hasOwnedMess = Boolean(ownedMesses && ownedMesses.length > 0);
+      const isOwner = activeRole === "owner" || hasOwnedMess;
+
+      if (isOwner) {
+        url.pathname = hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
+        return NextResponse.redirect(url);
+      } else if (activeRole === "customer" || activeRole === "student") {
+        url.pathname = "/customer/today";
+        return NextResponse.redirect(url);
+      }
+    }
+
     // Student accounts cannot access any /owner/* routes
     if (pathname.startsWith("/owner") && (activeRole === "customer" || activeRole === "student")) {
       const url = request.nextUrl.clone();
