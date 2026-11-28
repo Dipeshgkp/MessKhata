@@ -203,6 +203,18 @@ export interface TranslationDictionary {
   // Student Passbook & Khata
   passbookTitle: string;
   monthDueLabel: string;
+  monthlyBillDueTitle: string;
+  monthlyBillDueCardTitle: string;
+  itemizedSummaryTitle: string;
+  regularMealsLabel: string;
+  specialMealsLabel: string;
+  skipsDiscountLabel: string;
+  paidAmountLabel: string;
+  totalNetDueLabel: string;
+  previousMonthFinalBill: string;
+  currentMonthRunningCharges: string;
+  sendBillOnWhatsApp: string;
+  monthlyBillsGeneratedTitle: string;
   iHavePaidButton: string;
   paymentNoticeSent: string;
   ledgerHistory: string;
@@ -577,6 +589,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     // Student Passbook & Khata
     passbookTitle: "Passbook & Ledger",
     monthDueLabel: "This Month's Due",
+    monthlyBillDueTitle: "Monthly Mess Bill Ready",
+    monthlyBillDueCardTitle: "Monthly Bill Due",
+    itemizedSummaryTitle: "Itemized Bill Summary",
+    regularMealsLabel: "Regular Meals",
+    specialMealsLabel: "Special Meals",
+    skipsDiscountLabel: "Skips Saved / Credit",
+    paidAmountLabel: "Paid Amount",
+    totalNetDueLabel: "Total Net Due",
+    previousMonthFinalBill: "Previous Month Final Bill",
+    currentMonthRunningCharges: "Current Month Running",
+    sendBillOnWhatsApp: "Send Bill on WhatsApp",
+    monthlyBillsGeneratedTitle: "Monthly Bills Ready",
     iHavePaidButton: "I Have Paid",
     paymentNoticeSent: "Payment notice sent to mess owner.",
     ledgerHistory: "Transaction & Meal History",
@@ -951,6 +975,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     // Student Passbook & Khata
     passbookTitle: "हिसाब-किताब",
     monthDueLabel: "इस महीने का बकाया",
+    monthlyBillDueTitle: "मासिक मेस बिल तैयार",
+    monthlyBillDueCardTitle: "मासिक बिल बकाया",
+    itemizedSummaryTitle: "बिल का विवरण",
+    regularMealsLabel: "नियमित भोजन",
+    specialMealsLabel: "विशेष भोजन",
+    skipsDiscountLabel: "खाना रद्द छूट",
+    paidAmountLabel: "जमा राशि",
+    totalNetDueLabel: "कुल बकाया",
+    previousMonthFinalBill: "पिछले माह का अंतिम बिल",
+    currentMonthRunningCharges: "चालू माह का खर्च",
+    sendBillOnWhatsApp: "व्हाट्सएप पर बिल भेजें",
+    monthlyBillsGeneratedTitle: "मासिक बिल तैयार",
     iHavePaidButton: "मैंने पैसे भेज दिए हैं",
     paymentNoticeSent: "भुगतान की सूचना मेस मालिक को भेज दी गई है।",
     ledgerHistory: "लेन-देन और भोजन का इतिहास",
@@ -1325,6 +1361,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     // Student Passbook & Khata
     passbookTitle: "हिशोब वही",
     monthDueLabel: "या महिन्याची बाकी",
+    monthlyBillDueTitle: "मासिक मेस बिल तयार",
+    monthlyBillDueCardTitle: "मासिक बिल बाकी",
+    itemizedSummaryTitle: "बिलाचा तपशील",
+    regularMealsLabel: "नियमित जेवण",
+    specialMealsLabel: "स्पेशल जेवण",
+    skipsDiscountLabel: "जेवण रद्द सूट",
+    paidAmountLabel: "जमा रक्कम",
+    totalNetDueLabel: "एकूण बाकी",
+    previousMonthFinalBill: "मागील महिन्याचे अंतिम बिल",
+    currentMonthRunningCharges: "चालू महिन्याचा खर्च",
+    sendBillOnWhatsApp: "व्हॉट्सॲपवर बिल पाठवा",
+    monthlyBillsGeneratedTitle: "मासिक बिल तयार",
     iHavePaidButton: "मी पैसे पाठवले आहेत",
     paymentNoticeSent: "पेमेंट केल्याची सूचना मेस मालकाला पाठवली आहे.",
     ledgerHistory: "व्यवहार आणि जेवणाचा इतिहास",

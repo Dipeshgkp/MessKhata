@@ -315,6 +315,14 @@ export function formatWhatsAppReminderMessage(params: {
   upiId?: string;
   cycleMonth?: string;
   language?: Language;
+  itemizedSummary?: {
+    regularPaise?: number;
+    specialPaise?: number;
+    skipsPaise?: number;
+    paidPaise?: number;
+    previousMonthPaise?: number;
+    currentMonthPaise?: number;
+  };
 }): {
   rawMessage: string;
   waLink: string;
@@ -323,12 +331,24 @@ export function formatWhatsAppReminderMessage(params: {
   const upiLine = params.upiId ? `\nUPI ID: *${params.upiId}*` : "";
   const period = params.cycleMonth || "current cycle";
   const language = params.language || "en";
+  const summary = params.itemizedSummary;
+
+  let breakdownText = "";
+  if (summary) {
+    if (language === "hi") {
+      breakdownText = `\n\n📋 *बिल का विवरण:*\n• नियमित भोजन: ${formatPaise(summary.regularPaise || 0)}\n• विशेष भोजन: ${formatPaise(summary.specialPaise || 0)}\n• खाना रद्द छूट: -${formatPaise(summary.skipsPaise || 0)}\n• जमा राशि: -${formatPaise(summary.paidPaise || 0)}`;
+    } else if (language === "mr") {
+      breakdownText = `\n\n📋 *बिलाचा तपशील:*\n• नियमित जेवण: ${formatPaise(summary.regularPaise || 0)}\n• स्पेशल जेवण: ${formatPaise(summary.specialPaise || 0)}\n• जेवण रद्द सूट: -${formatPaise(summary.skipsPaise || 0)}\n• जमा रक्कम: -${formatPaise(summary.paidPaise || 0)}`;
+    } else {
+      breakdownText = `\n\n📋 *Bill Breakdown:*\n• Regular Meals: ${formatPaise(summary.regularPaise || 0)}\n• Special Meals: ${formatPaise(summary.specialPaise || 0)}\n• Skips Saved: -${formatPaise(summary.skipsPaise || 0)}\n• Paid / Advance: -${formatPaise(summary.paidPaise || 0)}`;
+    }
+  }
 
   let rawMessage = "";
   if (language === "hi") {
     rawMessage = `नमस्ते ${params.customerName} जी,
 
-*${params.messName}* से आपका मेस शुल्क बकाया है (${period}):
+*${params.messName}* से आपका मेस शुल्क बकाया है (${period}):${breakdownText}
 
 💰 कुल बकाया राशि: *${formattedAmount}*${params.upiId ? `\n📲 UPI पता: *${params.upiId}*` : ""}
 
@@ -340,7 +360,7 @@ export function formatWhatsAppReminderMessage(params: {
   } else if (language === "mr") {
     rawMessage = `नमस्कार ${params.customerName},
 
-*${params.messName}* कडून आपले मेसचे बिल बाकी आहे (${period}):
+*${params.messName}* कडून आपले मेसचे बिल बाकी आहे (${period}):${breakdownText}
 
 💰 एकूण बाकी रक्कम: *${formattedAmount}*${params.upiId ? `\n📲 UPI पत्ता: *${params.upiId}*` : ""}
 
@@ -352,7 +372,7 @@ export function formatWhatsAppReminderMessage(params: {
   } else {
     rawMessage = `Namaste ${params.customerName},
 
-This is a gentle payment reminder from *${params.messName}* for ${period}.
+This is a gentle payment reminder from *${params.messName}* for ${period}.${breakdownText}
 
 💰 Outstanding Balance: *${formattedAmount}*${upiLine}
 

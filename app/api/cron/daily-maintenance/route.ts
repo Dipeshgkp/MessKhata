@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { calculateKhataBalance, LedgerItem } from "@/lib/domain/billing";
 
 /**
  * Daily Maintenance & Rolling 14-Day Attendance Generator + Nightly Ledger Job
@@ -52,6 +53,10 @@ async function handleCron(request: NextRequest) {
     extendedMembershipsCount: 0,
     generatedChargesCount: 0,
     generatedCreditsCount: 0,
+    isFirstDayOfMonth: false,
+    billingPeriod: null as string | null,
+    studentBillsGeneratedCount: 0,
+    ownerSummariesGeneratedCount: 0,
     errors: [] as string[],
   };
 
@@ -157,6 +162,149 @@ async function handleCron(request: NextRequest) {
           if (!creditErr) {
             results.generatedCreditsCount++;
           }
+        }
+      }
+    }
+
+    // 5. Automated 1st-of-the-Month Bill Finalization & Payment Prompts
+    const [curY, curM, curD] = todayIST.split("-").map(Number);
+    const isFirstDayOfMonth =
+      curD === 1 || request.nextUrl.searchParams.get("force_month_end") === "true";
+    results.isFirstDayOfMonth = isFirstDayOfMonth;
+
+    if (isFirstDayOfMonth && memberships && memberships.length > 0) {
+      // Determine previous month period (e.g., if today is Dec 1, billing period is 2026-11)
+      const prevDate = new Date(Date.UTC(curY, curM - 2, 1));
+      const prevYear = prevDate.getUTCFullYear();
+      const prevMonthNum = (prevDate.getUTCMonth() + 1).toString().padStart(2, "0");
+      const periodParam = request.nextUrl.searchParams.get("period");
+      const billingPeriod = periodParam || `${prevYear}-${prevMonthNum}`;
+      results.billingPeriod = billingPeriod;
+
+      const [bY, bM] = billingPeriod.split("-").map(Number);
+      const bDate = new Date(Date.UTC(bY, bM - 1, 1));
+      const billingMonthName = new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(bDate);
+
+      const ownerBillsSummary: Record<string, { count: number; grandTotal: number }> = {};
+
+      for (const mem of (memberships as any[])) {
+        try {
+          // Fetch all ledger entries for this membership
+          const { data: memberLedger } = await admin
+            .from("ledger_entries")
+            .select("*")
+            .eq("membership_id", mem.id);
+
+          const ledgerItems: LedgerItem[] = (memberLedger || []).map((tx: any) => ({
+            id: tx.id,
+            membershipId: tx.membership_id,
+            type: tx.type,
+            amountPaise: tx.amount_paise,
+            date: tx.date,
+            note: tx.note || "",
+            method: tx.method,
+            createdAt: tx.created_at,
+          }));
+
+          // Calculate khata balance
+          const khata = calculateKhataBalance(ledgerItems);
+
+          if (khata.balancePaise > 0) {
+            const totalDueRupees = Math.round(khata.balancePaise / 100);
+
+            // Idempotency: verify no notification already exists for this member and period
+            const { data: existingNotif } = await admin
+              .from("notifications")
+              .select("id")
+              .eq("user_id", mem.customer_id)
+              .eq("type", "monthly_bill_due")
+              .eq("payload->>period", billingPeriod)
+              .limit(1);
+
+            if (!existingNotif || existingNotif.length === 0) {
+              const { error: notifErr } = await admin.from("notifications").insert({
+                user_id: mem.customer_id,
+                mess_id: mem.mess_id,
+                type: "monthly_bill_due",
+                title: "Monthly Mess Bill Ready",
+                body: `Your bill for ${billingMonthName} is ₹${totalDueRupees}. Please pay and submit confirmation.`,
+                payload: {
+                  period: billingPeriod,
+                  monthName: billingMonthName,
+                  totalDue: totalDueRupees,
+                  totalDuePaise: khata.balancePaise,
+                  messId: mem.mess_id,
+                  action_url: "/customer/passbook",
+                  message: `Your bill for ${billingMonthName} is ₹${totalDueRupees}. Please pay and submit confirmation.`,
+                },
+                read_at: null,
+              });
+
+              if (!notifErr) {
+                results.studentBillsGeneratedCount++;
+
+                if (!ownerBillsSummary[mem.mess_id]) {
+                  ownerBillsSummary[mem.mess_id] = { count: 0, grandTotal: 0 };
+                }
+                ownerBillsSummary[mem.mess_id].count++;
+                ownerBillsSummary[mem.mess_id].grandTotal += totalDueRupees;
+              }
+            }
+          }
+        } catch (memBillEx: any) {
+          results.errors.push(`Error generating bill for membership ${mem.id}: ${memBillEx.message}`);
+        }
+      }
+
+      // Notify Mess Owners
+      for (const [messId, summary] of Object.entries(ownerBillsSummary)) {
+        if (summary.count === 0) continue;
+        try {
+          const { data: messData } = await admin
+            .from("messes")
+            .select("owner_id, name")
+            .eq("id", messId)
+            .maybeSingle();
+
+          if (messData?.owner_id) {
+            const { data: existingOwnerNotif } = await admin
+              .from("notifications")
+              .select("id")
+              .eq("user_id", messData.owner_id)
+              .eq("type", "monthly_bills_generated")
+              .eq("payload->>period", billingPeriod)
+              .limit(1);
+
+            if (!existingOwnerNotif || existingOwnerNotif.length === 0) {
+              const { error: ownerNotifErr } = await admin.from("notifications").insert({
+                user_id: messData.owner_id,
+                mess_id: messId,
+                type: "monthly_bills_generated",
+                title: "Monthly Bills Ready",
+                body: `${summary.count} student monthly bills totaling ₹${summary.grandTotal} are ready for collection.`,
+                payload: {
+                  period: billingPeriod,
+                  monthName: billingMonthName,
+                  count: summary.count,
+                  grandTotal: summary.grandTotal,
+                  messId,
+                  action_url: "/owner/dues",
+                  message: `${summary.count} student monthly bills totaling ₹${summary.grandTotal} are ready for collection.`,
+                },
+                read_at: null,
+              });
+
+              if (!ownerNotifErr) {
+                results.ownerSummariesGeneratedCount++;
+              }
+            }
+          }
+        } catch (ownerNotifEx: any) {
+          results.errors.push(`Error notifying owner for mess ${messId}: ${ownerNotifEx.message}`);
         }
       }
     }

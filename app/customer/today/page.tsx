@@ -19,6 +19,8 @@ import {
   RotateCcw,
   ReceiptText,
   Check,
+  Copy,
+  QrCode,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +48,7 @@ import {
   optInSpecialMealAction,
   applyCustomerPauseAction,
   updateSpecialDishChoiceAction,
+  reportPaymentClaimAction,
 } from "@/app/actions/customerActions";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/providers/LanguageProvider";
@@ -131,6 +134,23 @@ function CustomerTodayContent() {
   const [activeMessCode, setActiveMessCode] = useState<string>("");
   const [activeUserName, setActiveUserName] = useState<string>("");
 
+  // Monthly Bill Due & Payment Sheet state
+  const [billBreakdown, setBillBreakdown] = useState<{
+    regularPaise: number;
+    specialPaise: number;
+    skipsPaise: number;
+    paidPaise: number;
+    totalDuePaise: number;
+    upiId: string;
+    upiQrUrl?: string;
+  } | null>(null);
+  const [isNotifyPaidOpen, setIsNotifyPaidOpen] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [notifyAmount, setNotifyAmount] = useState("");
+  const [notifyMethod, setNotifyMethod] = useState<"upi" | "cash">("upi");
+  const [notifyRef, setNotifyRef] = useState("");
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
   useEffect(() => {
     setIsMounted(true);
 
@@ -204,6 +224,13 @@ function CustomerTodayContent() {
           setSkipsSavedCount(skips.length);
         }
 
+        // Fetch Mess UPI Details
+        const { data: messData } = await supabase
+          .from("messes")
+          .select("name, upi_id, upi_qr_url")
+          .eq("id", targetMessId)
+          .maybeSingle();
+
         // Live khata dues - strictly matches /customer/passbook
         const { data: ledger } = await supabase
           .from("ledger_entries")
@@ -222,9 +249,45 @@ function CustomerTodayContent() {
             createdAt: tx.created_at,
           }));
           const khata = calculateKhataBalance(ledgerItems);
-          setMonthDuePaise(Math.max(0, khata.balancePaise));
+          const due = Math.max(0, khata.balancePaise);
+          setMonthDuePaise(due);
+
+          let regularPaise = 0;
+          let specialPaise = 0;
+          let skipsPaise = 0;
+          let paidPaise = 0;
+
+          for (const tx of ledgerItems) {
+            if (tx.type === "charge") {
+              const note = (tx.note || "").toLowerCase();
+              if (note.includes("special") || note.includes("chicken") || note.includes("paneer")) {
+                specialPaise += tx.amountPaise;
+              } else {
+                regularPaise += tx.amountPaise;
+              }
+            } else if (tx.type === "credit") {
+              skipsPaise += tx.amountPaise;
+            } else if (tx.type === "payment") {
+              paidPaise += tx.amountPaise;
+            }
+          }
+
+          if (due > 0) {
+            setBillBreakdown({
+              regularPaise,
+              specialPaise,
+              skipsPaise,
+              paidPaise,
+              totalDuePaise: due,
+              upiId: (messData as any)?.upi_id || "",
+              upiQrUrl: (messData as any)?.upi_qr_url || undefined,
+            });
+          } else {
+            setBillBreakdown(null);
+          }
         } else {
           setMonthDuePaise(0);
+          setBillBreakdown(null);
         }
       } catch (err) {
         console.warn("Failed to load customer today initial data:", err);
@@ -937,6 +1000,45 @@ function CustomerTodayContent() {
     }
   };
 
+  // Submit Payment Confirmation Form
+  const handleNotifyPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(notifyAmount);
+    if (isNaN(amt) || amt <= 0) return;
+
+    try {
+      const res = await reportPaymentClaimAction({
+        membershipId: activeMembershipId,
+        messId: activeMessId,
+        amountPaise: Math.round(amt * 100),
+        method: notifyMethod,
+        referenceNote: notifyRef.trim() || undefined,
+      });
+
+      setIsNotifyPaidOpen(false);
+      if (res.success) {
+        setFeedbackNotice(`Payment of ₹${amt} notified to ${activeMessName} for verification.`);
+        setTimeout(() => setFeedbackNotice(""), 4500);
+      } else {
+        setErrorMessage(res.message || "Failed to submit payment notification.");
+        setTimeout(() => setErrorMessage(""), 4500);
+      }
+    } catch (err: any) {
+      setIsNotifyPaidOpen(false);
+      setErrorMessage(err?.message || "Failed to notify payment.");
+      setTimeout(() => setErrorMessage(""), 4500);
+    }
+  };
+
+  // Copy UPI ID
+  const handleCopyUpi = () => {
+    if (billBreakdown?.upiId && typeof navigator !== "undefined") {
+      navigator.clipboard.writeText(billBreakdown.upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2500);
+    }
+  };
+
   return (
     <AppShell
       role="customer"
@@ -956,6 +1058,101 @@ function CustomerTodayContent() {
           <Alert variant="danger" onDismiss={() => setErrorMessage("")}>
             {errorMessage}
           </Alert>
+        )}
+
+        {/* PROMINENT MONTHLY BILL DUE PAY CARD */}
+        {billBreakdown && billBreakdown.totalDuePaise > 0 && (
+          <Card className="p-4 border-[#FEDF89] bg-gradient-to-br from-[#FFFAEB] to-[#FFFDF5] shadow-xs rounded-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Badge variant="amber" size="sm" className="font-bold uppercase tracking-wider text-[10px]">
+                  <ReceiptText className="w-3 h-3 mr-1 inline" />
+                  {t("monthlyBillDueCardTitle")}
+                </Badge>
+                <p className="text-xs text-[#475467] mt-1 font-medium">
+                  {activeMessName} • {t("itemizedSummaryTitle")}
+                </p>
+              </div>
+
+              <div className="text-right">
+                <span className="text-[10px] font-bold uppercase text-[#B45309] block">
+                  {t("totalNetDueLabel")}
+                </span>
+                <span className="text-2xl font-black font-numeric text-[#B45309]">
+                  {formatPaise(billBreakdown.totalDuePaise)}
+                </span>
+              </div>
+            </div>
+
+            {/* Itemized Summary */}
+            <div className="mt-3 pt-3 border-t border-[#FEDF89]/60 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("regularMealsLabel")}</span>
+                <span className="font-bold font-numeric text-[#101828]">
+                  {formatPaise(billBreakdown.regularPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("specialMealsLabel")}</span>
+                <span className="font-bold font-numeric text-[#101828]">
+                  {formatPaise(billBreakdown.specialPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("skipsDiscountLabel")}</span>
+                <span className="font-bold font-numeric text-[#0F5132]">
+                  -{formatPaise(billBreakdown.skipsPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("paidAmountLabel")}</span>
+                <span className="font-bold font-numeric text-[#0F5132]">
+                  -{formatPaise(billBreakdown.paidPaise)}
+                </span>
+              </div>
+            </div>
+
+            {/* UPI info & Pay Button */}
+            <div className="mt-3 pt-3 border-t border-[#FEDF89]/60 flex items-center justify-between gap-2 flex-wrap">
+              {billBreakdown.upiId ? (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-mono font-bold text-[#344054] bg-white px-2 py-1 rounded border border-[#FEDF89]">
+                    {billBreakdown.upiId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyUpi}
+                    className="text-xs font-bold text-[#B45309] hover:underline cursor-pointer"
+                  >
+                    {copiedUpi ? "Copied!" : "Copy"}
+                  </button>
+                  {billBreakdown.upiQrUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setIsQrModalOpen(true)}
+                      className="text-xs font-bold text-[#0F5132] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      Show QR
+                    </button>
+                  )}
+                </div>
+              ) : <div />}
+
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setNotifyAmount((billBreakdown.totalDuePaise / 100).toString());
+                  setIsNotifyPaidOpen(true);
+                }}
+                leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                className="text-xs font-bold bg-[#0F5132] hover:bg-[#0B3D26] text-white shadow-xs ml-auto"
+              >
+                Pay {formatPaise(billBreakdown.totalDuePaise)} / {t("iHavePaidButton")}
+              </Button>
+            </div>
+          </Card>
         )}
 
         {/* 1. TOP SUMMARY STRIP: Compact 2-Column Metric Bar */}
@@ -1681,6 +1878,142 @@ function CustomerTodayContent() {
               className="min-h-[48px] h-auto py-2.5 px-4 text-center whitespace-normal leading-snug"
             >
               Confirm Vacation Pause
+            </Button>
+          </div>
+        </form>
+      </BottomSheet>
+
+      {/* UPI QR CODE MODAL */}
+      <BottomSheet
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        title="Scan UPI QR Code"
+      >
+        <div className="p-4 text-center space-y-4">
+          <div className="text-xs text-[#475467]">
+            Scan with any UPI app (Google Pay, PhonePe, Paytm) to pay <strong>{activeMessName}</strong>
+          </div>
+
+          <div className="w-56 h-56 mx-auto bg-white p-3 rounded-2xl border-2 border-[#0F5132] shadow-sm flex flex-col items-center justify-center overflow-hidden">
+            {billBreakdown?.upiQrUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={billBreakdown.upiQrUrl}
+                alt="UPI QR Standee"
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <svg className="w-44 h-44" viewBox="0 0 100 100" fill="#0F5132">
+                <rect x="0" y="0" width="30" height="30" fill="#0F5132" rx="4" />
+                <rect x="6" y="6" width="18" height="18" fill="white" rx="2" />
+                <rect x="10" y="10" width="10" height="10" fill="#0F5132" />
+
+                <rect x="70" y="0" width="30" height="30" fill="#0F5132" rx="4" />
+                <rect x="76" y="6" width="18" height="18" fill="white" rx="2" />
+                <rect x="80" y="10" width="10" height="10" fill="#0F5132" />
+
+                <rect x="0" y="70" width="30" height="30" fill="#0F5132" rx="4" />
+                <rect x="6" y="76" width="18" height="18" fill="white" rx="2" />
+                <rect x="10" y="80" width="10" height="10" fill="#0F5132" />
+
+                <circle cx="50" cy="50" r="12" fill="#B45309" />
+                <rect x="36" y="10" width="8" height="8" />
+                <rect x="56" y="10" width="8" height="8" />
+                <rect x="10" y="45" width="8" height="8" />
+                <rect x="75" y="45" width="8" height="8" />
+                <rect x="40" y="70" width="8" height="8" />
+                <rect x="65" y="75" width="8" height="8" />
+              </svg>
+            )}
+          </div>
+
+          <div className="font-mono text-xs font-bold text-[#101828] bg-[#F2F4F7] py-1.5 px-3 rounded-lg inline-block">
+            {billBreakdown?.upiId}
+          </div>
+
+          <Button
+            variant="secondary"
+            className="w-full text-xs font-bold"
+            onClick={() => setIsQrModalOpen(false)}
+          >
+            Close QR View
+          </Button>
+        </div>
+      </BottomSheet>
+
+      {/* NOTIFY OWNER PAYMENT MODAL */}
+      <BottomSheet
+        isOpen={isNotifyPaidOpen}
+        onClose={() => setIsNotifyPaidOpen(false)}
+        title="Notify Payment"
+      >
+        <form onSubmit={handleNotifyPayment} className="space-y-4">
+          <div className="text-xs text-[#475467]">
+            Submit your payment reference so {activeMessName} can verify and update your passbook.
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#344054] mb-1">
+              Amount Paid (₹)
+            </label>
+            <Input
+              type="number"
+              min="1"
+              value={notifyAmount}
+              onChange={(e) => setNotifyAmount(e.target.value)}
+              required
+              className="font-numeric font-bold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#344054] mb-1">
+              Payment Mode
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {(["upi", "cash"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setNotifyMethod(mode)}
+                  className={`py-2 px-3 text-xs font-bold rounded-lg border uppercase tracking-wider transition-all ${
+                    notifyMethod === mode
+                      ? "bg-[#0F5132] text-white border-[#0F5132]"
+                      : "bg-white text-[#344054] border-[#D0D5DD]"
+                  }`}
+                >
+                  {mode === "upi" ? "UPI (GPay / PhonePe)" : "Cash in Hand"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#344054] mb-1">
+              UPI Reference No / Note (Optional)
+            </label>
+            <Input
+              type="text"
+              placeholder="e.g. 12-digit UTR or 'Handed cash to mess owner'"
+              value={notifyRef}
+              onChange={(e) => setNotifyRef(e.target.value)}
+            />
+          </div>
+
+          <div className="pt-2 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setIsNotifyPaidOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="bg-[#0F5132] hover:bg-[#0B3D26] text-white font-bold"
+            >
+              Send Confirmation
             </Button>
           </div>
         </form>

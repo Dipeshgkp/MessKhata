@@ -27,6 +27,7 @@ import {
   Download,
   QrCode,
   Receipt,
+  ReceiptText,
   Sparkles,
   Calendar,
   UtensilsCrossed,
@@ -145,6 +146,31 @@ function CustomerPassbookContent() {
   // Calculate balance
   const balanceInfo = useMemo(() => {
     return calculateKhataBalance(data.ledger);
+  }, [data.ledger]);
+
+  // Calculate itemized summary (Regular + Special - Skips - Paid)
+  const itemizedSummary = useMemo(() => {
+    let regularPaise = 0;
+    let specialPaise = 0;
+    let skipsPaise = 0;
+    let paidPaise = 0;
+
+    for (const tx of data.ledger) {
+      if (tx.type === "charge") {
+        const note = (tx.note || "").toLowerCase();
+        if (note.includes("special") || note.includes("chicken") || note.includes("paneer")) {
+          specialPaise += tx.amountPaise;
+        } else {
+          regularPaise += tx.amountPaise;
+        }
+      } else if (tx.type === "credit") {
+        skipsPaise += tx.amountPaise;
+      } else if (tx.type === "payment") {
+        paidPaise += tx.amountPaise;
+      }
+    }
+
+    return { regularPaise, specialPaise, skipsPaise, paidPaise };
   }, [data.ledger]);
 
   // Filtered transactions
@@ -288,19 +314,21 @@ function CustomerPassbookContent() {
 
         {/* DIRECT PAY & UPI CARD */}
         {balanceInfo.isDue && (
-          <Card className="p-4 border-[#FEDF89] bg-[#FFFAEB]/70 shadow-xs">
+          <Card className="p-4 border-[#FEDF89] bg-gradient-to-br from-[#FFFAEB] to-[#FFFDF5] shadow-xs rounded-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#B45309] flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5" />
-                  Direct UPI Payment
-                </div>
+                <Badge variant="amber" size="sm" className="font-bold uppercase tracking-wider text-[10px]">
+                  <ReceiptText className="w-3 h-3 mr-1 inline" />
+                  {t("monthlyBillDueCardTitle")}
+                </Badge>
                 <div className="text-sm font-bold text-[#101828]">
                   Pay {data.messName} directly
                 </div>
-                <div className="text-xs font-mono font-bold text-[#344054] bg-white px-2 py-1 rounded border border-[#FEDF89] inline-block">
-                  {data.upiId}
-                </div>
+                {data.upiId && (
+                  <div className="text-xs font-mono font-bold text-[#344054] bg-white px-2 py-1 rounded border border-[#FEDF89] inline-block">
+                    {data.upiId}
+                  </div>
+                )}
               </div>
 
               {/* QR Code Action Button */}
@@ -312,6 +340,34 @@ function CustomerPassbookContent() {
                 <QrCode className="w-6 h-6 text-[#B45309] group-hover:scale-105 transition-transform" />
                 <span className="text-[10px] font-bold text-[#B45309]">Show QR</span>
               </button>
+            </div>
+
+            {/* Exact Itemized Summary Grid */}
+            <div className="mt-3 pt-3 border-t border-[#FEDF89]/60 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("regularMealsLabel")}</span>
+                <span className="font-bold font-numeric text-[#101828]">
+                  {formatPaise(itemizedSummary.regularPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("specialMealsLabel")}</span>
+                <span className="font-bold font-numeric text-[#101828]">
+                  {formatPaise(itemizedSummary.specialPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("skipsDiscountLabel")}</span>
+                <span className="font-bold font-numeric text-[#0F5132]">
+                  -{formatPaise(itemizedSummary.skipsPaise)}
+                </span>
+              </div>
+              <div className="bg-white/80 p-2 rounded-lg border border-[#FEDF89]/40">
+                <span className="text-[10px] text-[#667085] block font-medium">{t("paidAmountLabel")}</span>
+                <span className="font-bold font-numeric text-[#0F5132]">
+                  -{formatPaise(itemizedSummary.paidPaise)}
+                </span>
+              </div>
             </div>
 
             <div className="mt-3 pt-3 border-t border-[#FEDF89]/60 flex items-center gap-2">
@@ -335,7 +391,7 @@ function CustomerPassbookContent() {
                 leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
                 className="flex-1 text-xs font-bold bg-[#0F5132] hover:bg-[#0B3D26] text-white"
               >
-                {t("iHavePaidButton")}
+                Pay {formatPaise(balanceInfo.balancePaise)} / {t("iHavePaidButton")}
               </Button>
             </div>
           </Card>

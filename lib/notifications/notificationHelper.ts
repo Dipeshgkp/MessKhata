@@ -347,6 +347,42 @@ export function getLocalizedNotification(
         message: "मेसमध्ये सामील होण्याची आपली विनंती नाकारली गेली आहे.",
       };
 
+    case "monthly_bill_due":
+      if (lang === "hi") {
+        return {
+          title: "मासिक मेस बिल तैयार",
+          message: `${meta.monthName || "माह"} का आपका बिल ₹${meta.totalDue || ""} है। कृपया भुगतान कर पुष्टि भेजें।`,
+        };
+      }
+      if (lang === "mr") {
+        return {
+          title: "मासिक मेस बिल तयार",
+          message: `${meta.monthName || "महिना"} चे आपले बिल ₹${meta.totalDue || ""} आहे. कृपया पेमेंट करून पुष्टी पाठवा.`,
+        };
+      }
+      return {
+        title: item.title,
+        message: item.message,
+      };
+
+    case "monthly_bills_generated":
+      if (lang === "hi") {
+        return {
+          title: "मासिक बिल तैयार",
+          message: `₹${meta.grandTotal || 0} के कुल ${meta.count || 0} छात्रों के मासिक बिल संग्रह हेतु तैयार हैं।`,
+        };
+      }
+      if (lang === "mr") {
+        return {
+          title: "मासिक बिल तयार",
+          message: `₹${meta.grandTotal || 0} चे एकूण ${meta.count || 0} विद्यार्थ्यांचे मासिक बिल संकलनासाठी तयार आहेत.`,
+        };
+      }
+      return {
+        title: item.title,
+        message: item.message,
+      };
+
     case "menu_published":
       if (meta.isSpecial) {
         if (lang === "hi") {

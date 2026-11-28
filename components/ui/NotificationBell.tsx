@@ -20,6 +20,7 @@ import {
   CalendarOff,
   ArrowRight,
   X,
+  ReceiptText,
 } from "lucide-react";
 import {
   NotificationItem,
@@ -264,6 +265,18 @@ export function NotificationBell({
           icon: <CalendarOff className="w-4 h-4 text-amber-700" />,
           pillClass: "bg-amber-50 border-amber-200 text-amber-800",
           label: language === "hi" ? "छुट्टी" : language === "mr" ? "सुट्टी" : "Holiday",
+        };
+      case "monthly_bill_due":
+        return {
+          icon: <ReceiptText className="w-4 h-4 text-emerald-700" />,
+          pillClass: "bg-emerald-50 border-emerald-200 text-emerald-800",
+          label: language === "hi" ? "मासिक बिल" : language === "mr" ? "मासिक बिल" : "Bill",
+        };
+      case "monthly_bills_generated":
+        return {
+          icon: <ReceiptText className="w-4 h-4 text-amber-700" />,
+          pillClass: "bg-amber-50 border-amber-200 text-amber-800",
+          label: language === "hi" ? "बिल संग्रह" : language === "mr" ? "बिल संकलन" : "Bills",
         };
       default:
         return {

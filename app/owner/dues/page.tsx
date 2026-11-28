@@ -229,11 +229,62 @@ function OwnerDuesContent() {
 
   // Compute balance for each member
   const enrichedMembers = useMemo(() => {
+    const today = getTodayIST();
+    const currentMonthPrefix = today.substring(0, 7); // e.g. "2026-11"
+    const currentMonthStart = `${currentMonthPrefix}-01`;
+
     return members.map((m) => {
       const balanceInfo = calculateKhataBalance(m.ledger);
+
+      let prevMonthChargesPaise = 0;
+      let prevMonthCreditsPaise = 0;
+      let prevMonthPaymentsPaise = 0;
+      let currMonthChargesPaise = 0;
+
+      let regularPaise = 0;
+      let specialPaise = 0;
+      let skipsPaise = 0;
+      let paidPaise = 0;
+
+      for (const tx of m.ledger) {
+        const isPrevMonth = tx.date < currentMonthStart;
+        if (tx.type === "charge") {
+          const note = (tx.note || "").toLowerCase();
+          if (note.includes("special") || note.includes("chicken") || note.includes("paneer")) {
+            specialPaise += tx.amountPaise;
+          } else {
+            regularPaise += tx.amountPaise;
+          }
+
+          if (isPrevMonth) {
+            prevMonthChargesPaise += tx.amountPaise;
+          } else {
+            currMonthChargesPaise += tx.amountPaise;
+          }
+        } else if (tx.type === "credit") {
+          skipsPaise += tx.amountPaise;
+          if (isPrevMonth) prevMonthCreditsPaise += tx.amountPaise;
+        } else if (tx.type === "payment") {
+          paidPaise += tx.amountPaise;
+          if (isPrevMonth) prevMonthPaymentsPaise += tx.amountPaise;
+        }
+      }
+
+      const prevMonthFinalBillPaise = Math.max(0, prevMonthChargesPaise - prevMonthCreditsPaise - prevMonthPaymentsPaise);
+
       return {
         ...m,
         balanceInfo,
+        prevMonthFinalBillPaise,
+        currMonthChargesPaise,
+        itemizedSummary: {
+          regularPaise,
+          specialPaise,
+          skipsPaise,
+          paidPaise,
+          previousMonthPaise: prevMonthFinalBillPaise,
+          currentMonthPaise: currMonthChargesPaise,
+        },
       };
     });
   }, [members]);
@@ -612,8 +663,36 @@ function OwnerDuesContent() {
                     </div>
                   </div>
 
+                  {/* 1st-of-Month Bill & Running Charges Breakdown Strip */}
+                  <div className="mt-3 pt-3 border-t border-[#F2F4F7] grid grid-cols-3 gap-2 text-center bg-[#F8FAFC] p-2 rounded-lg border border-[#EAECF0]">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-[#667085] truncate">
+                        {t("previousMonthFinalBill")}
+                      </div>
+                      <div className="text-xs font-black font-numeric text-[#101828] mt-0.5">
+                        {formatPaise((member as any).prevMonthFinalBillPaise || 0)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-[#667085] truncate">
+                        {t("currentMonthRunningCharges")}
+                      </div>
+                      <div className="text-xs font-black font-numeric text-[#475467] mt-0.5">
+                        {formatPaise((member as any).currMonthChargesPaise || 0)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-[#667085] truncate">
+                        {t("totalNetDueLabel")}
+                      </div>
+                      <div className={`text-xs font-black font-numeric mt-0.5 ${balanceInfo.isDue ? "text-[#B45309]" : "text-[#0F5132]"}`}>
+                        {balanceInfo.isDue ? formatPaise(balanceInfo.balancePaise) : "₹0"}
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Action Buttons Strip */}
-                  <div className="mt-4 pt-3 border-t border-[#F2F4F7] flex items-center justify-between gap-2 flex-wrap">
+                  <div className="mt-3 pt-2 border-t border-[#F2F4F7] flex items-center justify-between gap-2 flex-wrap">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -634,7 +713,7 @@ function OwnerDuesContent() {
                           leftIcon={<Send className="w-3.5 h-3.5 text-[#0F5132]" />}
                           className="text-xs font-bold border-[#A7F3D0] text-[#0F5132] hover:bg-[#ECFDF3]"
                         >
-                          WhatsApp
+                          {t("sendBillOnWhatsApp")}
                         </Button>
                       )}
 
@@ -801,6 +880,7 @@ function OwnerDuesContent() {
                   upiId: messDetails.upiId || undefined,
                   cycleMonth: "Current Month",
                   language,
+                  itemizedSummary: (selectedMemberForWa as any).itemizedSummary,
                 });
 
                 return (
