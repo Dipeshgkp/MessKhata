@@ -13,6 +13,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatPaise } from "@/lib/domain/currency";
 import { reportPaymentClaimAction } from "@/app/actions/customerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import { formatDatePartsIST, addDaysIST } from "@/lib/utils/date";
 import {
   calculateKhataBalance,
   LedgerItem,
@@ -34,12 +35,50 @@ import {
   Info,
 } from "lucide-react";
 
+function subtractOneMonthClampedIST(dateStr: string): string {
+  const [yearStr, monthStr, dayStr] = dateStr.split("-");
+  let year = parseInt(yearStr, 10);
+  let month = parseInt(monthStr, 10);
+  const day = parseInt(dayStr, 10);
+
+  month -= 1;
+  if (month < 1) {
+    month = 12;
+    year -= 1;
+  }
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(day, daysInMonth);
+  return `${year}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
+function formatCycleDateRange(startDateStr: string, endDateStr: string): string {
+  try {
+    const sDate = new Date(`${startDateStr}T12:00:00+05:30`);
+    const eDate = new Date(`${endDateStr}T12:00:00+05:30`);
+    const sFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(sDate);
+    const eFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(eDate);
+    return `${sFormatted} – ${eFormatted}`;
+  } catch {
+    return `${startDateStr} to ${endDateStr}`;
+  }
+}
+
 interface CustomerPassbookData {
   messName: string;
   upiId: string;
   upiQrUrl?: string;
   planName: string;
   cyclePeriod: string;
+  billingCycleType?: "calendar_first" | "joining_anniversary";
+  billingCycleLabel?: string;
   ledger: LedgerItem[];
 }
 
@@ -95,15 +134,36 @@ function CustomerPassbookContent() {
 
         const { data: memData }: any = await supabase
           .from("messes")
-          .select("name, upi_id, upi_qr_url")
+          .select("name, upi_id, upi_qr_url, billing_cycle_type")
           .eq("id", authCtx.activeMembership.messId)
           .maybeSingle();
+
+        const { data: membershipData }: any = await supabase
+          .from("memberships")
+          .select("start_date, next_billing_date")
+          .eq("id", authCtx.activeMembership.id)
+          .maybeSingle();
+
+        const cycleType = memData?.billing_cycle_type || "calendar_first";
+        let cycleLabel = "";
+        if (cycleType === "joining_anniversary" && membershipData?.next_billing_date) {
+          const nextDate = membershipData.next_billing_date;
+          const cycleStart = subtractOneMonthClampedIST(nextDate);
+          const cycleEnd = addDaysIST(nextDate, -1);
+          const rangeStr = formatCycleDateRange(cycleStart, cycleEnd);
+          const nextParts = formatDatePartsIST(nextDate);
+          cycleLabel = `Cycle: ${rangeStr} • ${t("nextBillingDateLabel")}: ${nextParts.dayNum} ${nextParts.monthShort}`;
+        } else {
+          cycleLabel = `${t("billingCycleLabel")}: ${t("cycleFirstOfMonth")}`;
+        }
 
         setData((prev) => ({
           ...prev,
           messName: memData?.name || authCtx.activeMembership.messName,
           upiId: memData?.upi_id || "",
           upiQrUrl: memData?.upi_qr_url || undefined,
+          billingCycleType: cycleType,
+          billingCycleLabel: cycleLabel,
         }));
 
         // Load Ledger Entries
@@ -286,6 +346,12 @@ function CustomerPassbookContent() {
           >
             Statement
           </Button>
+        </div>
+
+        {/* Active Billing Cycle Banner */}
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] text-xs font-semibold shadow-2xs">
+          <Calendar className="w-4 h-4 text-[#166534] shrink-0" />
+          <span>{data.billingCycleLabel || `${t("billingCycleLabel")}: ${t("cycleFirstOfMonth")}`}</span>
         </div>
 
         {/* HERO BALANCE CARD */}

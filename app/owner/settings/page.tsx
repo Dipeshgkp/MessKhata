@@ -91,6 +91,7 @@ export default function OwnerSettingsPage() {
   const [isDeletionScheduled, setIsDeletionScheduled] = useState(false);
   const [areaLandmark, setAreaLandmark] = useState("");
   const [dietType, setDietType] = useState<"pure_veg" | "veg_nonveg">("pure_veg");
+  const [billingCycleType, setBillingCycleType] = useState<"calendar_first" | "joining_anniversary">("calendar_first");
 
   const [activeMessId, setActiveMessId] = useState<string>("");
 
@@ -131,7 +132,7 @@ export default function OwnerSettingsPage() {
       setActiveMessId(resolvedId);
       supabase
         .from("messes")
-        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause, is_public, area_landmark, diet_type, is_published, notes")
+        .select("name, address, phone, join_code, upi_id, upi_qr_url, walk_in_mode, allow_pause, is_public, area_landmark, diet_type, is_published, notes, billing_cycle_type")
         .eq("id", resolvedId)
         .single()
         .then(({ data }) => {
@@ -150,6 +151,9 @@ export default function OwnerSettingsPage() {
             if (m.notes && m.notes.includes("DELETION_ARCHIVE_REQUESTED")) setIsDeletionScheduled(true);
             if (m.area_landmark) setAreaLandmark(m.area_landmark);
             if (m.diet_type === "pure_veg" || m.diet_type === "veg_nonveg") setDietType(m.diet_type);
+            if (m.billing_cycle_type === "calendar_first" || m.billing_cycle_type === "joining_anniversary") {
+              setBillingCycleType(m.billing_cycle_type);
+            }
           }
         });
 
@@ -386,6 +390,7 @@ export default function OwnerSettingsPage() {
         isPublic,
         areaLandmark,
         dietType,
+        billingCycleType,
       });
 
       const allPortions = [
@@ -707,6 +712,81 @@ export default function OwnerSettingsPage() {
               </div>
             </div>
           )}
+        </Card>
+
+        {/* Monthly Billing & Reminder Rule Card */}
+        <Card elevated className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] shrink-0 mt-0.5">
+              <CalendarDays className="w-4 h-4" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-[#101828]">
+                {t("billingCycleRuleTitle")}
+              </h2>
+              <p className="text-xs text-[#475467] leading-relaxed max-w-xl">
+                {t("billingCycleRuleSubtitle")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {/* Option 1: calendar_first */}
+            <button
+              type="button"
+              onClick={() => setBillingCycleType("calendar_first")}
+              className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                billingCycleType === "calendar_first"
+                  ? "bg-[#ECFDF3] border-[#0F5132] ring-2 ring-[#0F5132]/20"
+                  : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                <span className="text-xs font-bold text-[#101828]">
+                  {t("billingCycleCalendarFirstTitle")}
+                </span>
+                <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                  {t("billingCycleCalendarFirstBadge")}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475467] leading-relaxed">
+                {t("billingCycleCalendarFirstSubtitle")}
+              </p>
+            </button>
+
+            {/* Option 2: joining_anniversary */}
+            <button
+              type="button"
+              onClick={() => setBillingCycleType("joining_anniversary")}
+              className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                billingCycleType === "joining_anniversary"
+                  ? "bg-[#ECFDF3] border-[#0F5132] ring-2 ring-[#0F5132]/20"
+                  : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold text-[#101828]">
+                  {t("billingCycleJoiningAnniversaryTitle")}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#475467] leading-relaxed">
+                {t("billingCycleJoiningAnniversarySubtitle")}
+              </p>
+            </button>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSaveSettings}
+              disabled={isSaving}
+              isLoading={isSaving}
+              className="min-h-[44px] select-none"
+            >
+              {t("saveChanges")}
+            </Button>
+          </div>
         </Card>
 
         {/* 2. Meal Slots & Cutoffs */}

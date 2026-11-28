@@ -23,7 +23,7 @@ import {
 } from "@/lib/domain/billing";
 import { recordPaymentAction } from "@/app/actions/ownerActions";
 import { useLanguage } from "@/components/providers/LanguageProvider";
-import { getTodayIST } from "@/lib/utils/date";
+import { getTodayIST, formatDatePartsIST, addDaysIST } from "@/lib/utils/date";
 import {
   Search,
   Download,
@@ -37,9 +37,44 @@ import {
   Copy,
   ChevronRight,
   Sparkles,
+  Calendar,
 } from "lucide-react";
 
+function subtractOneMonthClampedIST(dateStr: string): string {
+  const [yearStr, monthStr, dayStr] = dateStr.split("-");
+  let year = parseInt(yearStr, 10);
+  let month = parseInt(monthStr, 10);
+  const day = parseInt(dayStr, 10);
 
+  month -= 1;
+  if (month < 1) {
+    month = 12;
+    year -= 1;
+  }
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(day, daysInMonth);
+  return `${year}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
+function formatCycleDateRange(startDateStr: string, endDateStr: string): string {
+  try {
+    const sDate = new Date(`${startDateStr}T12:00:00+05:30`);
+    const eDate = new Date(`${endDateStr}T12:00:00+05:30`);
+    const sFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(sDate);
+    const eFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(eDate);
+    return `${sFormatted} – ${eFormatted}`;
+  } catch {
+    return `${startDateStr} to ${endDateStr}`;
+  }
+}
 
 interface MemberDuesRecord {
   id: string;
@@ -52,6 +87,9 @@ interface MemberDuesRecord {
   lastPaymentDate?: string;
   lastPaymentAmountPaise?: number;
   lastPaymentMethod?: PaymentMethod;
+  startDate?: string;
+  nextBillingDate?: string;
+  billingCycleLabel?: string;
   ledger: LedgerItem[];
 }
 
@@ -75,7 +113,11 @@ function OwnerDuesContent() {
   const { language, t } = useLanguage();
   const [authCtx, setAuthCtx] = useState<OwnerAuthContext | null>(null);
   const [members, setMembers] = useState<MemberDuesRecord[]>([]);
-  const [messDetails, setMessDetails] = useState<{ name: string; upiId: string }>({ name: "My Mess", upiId: "" });
+  const [messDetails, setMessDetails] = useState<{
+    name: string;
+    upiId: string;
+    billingCycleType?: "calendar_first" | "joining_anniversary";
+  }>({ name: "My Mess", upiId: "" });
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "overdue" | "clear" | "advance">("all");
 
@@ -83,7 +125,7 @@ function OwnerDuesContent() {
     const supabase = createClient();
     const { data: mems } = await supabase
       .from("memberships")
-      .select("id, status, join_note, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
+      .select("id, status, join_note, start_date, next_billing_date, plans(name, type, price_paise), profiles:customer_id(full_name, phone)")
       .eq("mess_id", activeMessId);
 
     if (mems && mems.length > 0) {
@@ -146,6 +188,8 @@ function OwnerDuesContent() {
           lastPaymentDate: lastPay?.date,
           lastPaymentAmountPaise: lastPay?.amountPaise,
           lastPaymentMethod: lastPay?.method,
+          startDate: m.start_date,
+          nextBillingDate: m.next_billing_date,
           ledger: memberLedger,
         };
       });
@@ -165,7 +209,7 @@ function OwnerDuesContent() {
 
       supabase
         .from("messes")
-        .select("name, upi_id")
+        .select("name, upi_id, billing_cycle_type")
         .eq("id", activeMessId)
         .maybeSingle()
         .then(({ data: mess }) => {
@@ -173,6 +217,7 @@ function OwnerDuesContent() {
             setMessDetails({
               name: (mess as any).name || ctx.activeMess.name || "My Mess",
               upiId: (mess as any).upi_id || "",
+              billingCycleType: (mess as any).billing_cycle_type || "calendar_first",
             });
           }
         });
@@ -272,11 +317,21 @@ function OwnerDuesContent() {
 
       const prevMonthFinalBillPaise = Math.max(0, prevMonthChargesPaise - prevMonthCreditsPaise - prevMonthPaymentsPaise);
 
+      let billingCycleLabel = `${t("billingCycleLabel")}: ${t("cycleFirstOfMonth")}`;
+      if (messDetails.billingCycleType === "joining_anniversary" && m.nextBillingDate) {
+        const cycleStart = subtractOneMonthClampedIST(m.nextBillingDate);
+        const cycleEnd = addDaysIST(m.nextBillingDate, -1);
+        const rangeStr = formatCycleDateRange(cycleStart, cycleEnd);
+        const nextParts = formatDatePartsIST(m.nextBillingDate);
+        billingCycleLabel = `Cycle: ${rangeStr} • ${t("nextBillingDateLabel")}: ${nextParts.dayNum} ${nextParts.monthShort}`;
+      }
+
       return {
         ...m,
         balanceInfo,
         prevMonthFinalBillPaise,
         currMonthChargesPaise,
+        billingCycleLabel,
         itemizedSummary: {
           regularPaise,
           specialPaise,
@@ -287,7 +342,7 @@ function OwnerDuesContent() {
         },
       };
     });
-  }, [members]);
+  }, [members, messDetails.billingCycleType, t]);
 
   // Top 3 KPIs
   const kpis = useMemo(() => {
@@ -520,6 +575,30 @@ function OwnerDuesContent() {
           </Card>
         </div>
 
+        {/* Active Mess Billing Cycle Banner */}
+        <div className="p-3.5 rounded-xl bg-white border border-[#E4E7EC] shadow-2xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#A7F3D0] flex items-center justify-center text-[#0F5132] shrink-0">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[#101828]">
+                {messDetails.billingCycleType === "joining_anniversary"
+                  ? t("billingCycleJoiningAnniversaryTitle")
+                  : t("billingCycleCalendarFirstTitle")}
+              </div>
+              <div className="text-[11px] text-[#475467] mt-0.5">
+                {messDetails.billingCycleType === "joining_anniversary"
+                  ? t("billingCycleJoiningAnniversarySubtitle")
+                  : t("billingCycleCalendarFirstSubtitle")}
+              </div>
+            </div>
+          </div>
+          <Badge variant="emerald" size="sm" className="hidden sm:inline-flex text-[10px] uppercase font-bold shrink-0">
+            {messDetails.billingCycleType === "joining_anniversary" ? "Rolling 1 Month" : "1st of Month"}
+          </Badge>
+        </div>
+
         {/* Search & Filter Strip */}
         <div className="space-y-3">
           <Input
@@ -631,6 +710,12 @@ function OwnerDuesContent() {
                         ) : (
                           <span className="text-[#98A2B3]">No payments recorded yet</span>
                         )}
+                      </div>
+
+                      {/* Active Billing Cycle */}
+                      <div className="text-[11px] font-semibold text-[#0F5132] mt-1.5 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#0F5132]" />
+                        <span>{(member as any).billingCycleLabel || `${t("billingCycleLabel")}: ${t("cycleFirstOfMonth")}`}</span>
                       </div>
                     </div>
 

@@ -6,6 +6,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ActionResponse } from "./customerActions";
 import { sendNotification, sendBulkMessNotification } from "@/lib/notifications/notificationHelper";
+import { getTodayIST, addOneMonthClampedIST } from "@/lib/utils/date";
 
 const ApproveMembershipSchema = z.object({
   membershipId: z.string().min(1),
@@ -54,12 +55,30 @@ export async function approveMembershipAction(input: {
     // 2. Fetch full membership details to get preferences & mess_id
     const { data: memberRec } = await admin
       .from("memberships")
-      .select("id, mess_id, customer_id, default_portions")
+      .select("id, mess_id, customer_id, default_portions, start_date")
       .eq("id", membershipId)
       .maybeSingle();
 
     if (memberRec) {
       const messId = memberRec.mess_id;
+
+      // Handle joining_anniversary billing cycle
+      const { data: messData } = await admin
+        .from("messes")
+        .select("billing_cycle_type")
+        .eq("id", messId)
+        .maybeSingle();
+
+      if (messData?.billing_cycle_type === "joining_anniversary") {
+        const todayIST = getTodayIST();
+        const baseDate = memberRec.start_date || todayIST;
+        const nextBillingDate = addOneMonthClampedIST(baseDate);
+        await admin
+          .from("memberships")
+          .update({ next_billing_date: nextBillingDate })
+          .eq("id", membershipId);
+      }
+
       const studentDefaultPortions = (memberRec.default_portions || {}) as Record<string, string>;
       const hasPortionPreferences = Object.keys(studentDefaultPortions).length > 0;
 
@@ -504,6 +523,7 @@ const MessSettingsSchema = z.object({
   isPublic: z.boolean().default(false),
   areaLandmark: z.string().optional(),
   dietType: z.enum(["pure_veg", "veg_nonveg"]).default("pure_veg"),
+  billingCycleType: z.enum(["calendar_first", "joining_anniversary"]).default("calendar_first"),
 });
 
 /**
@@ -521,13 +541,14 @@ export async function updateMessSettingsAction(input: {
   isPublic?: boolean;
   areaLandmark?: string;
   dietType?: "pure_veg" | "veg_nonveg";
+  billingCycleType?: "calendar_first" | "joining_anniversary";
 }): Promise<ActionResponse> {
   const parsed = MessSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, message: parsed.error.issues[0]?.message || "Invalid configuration values." };
   }
 
-  const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause, isPublic, areaLandmark, dietType } = parsed.data;
+  const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause, isPublic, areaLandmark, dietType, billingCycleType } = parsed.data;
 
   try {
     const admin = createAdminClient();
@@ -544,11 +565,34 @@ export async function updateMessSettingsAction(input: {
         is_public: isPublic,
         area_landmark: areaLandmark || null,
         diet_type: dietType,
+        billing_cycle_type: billingCycleType,
       })
       .eq("id", messId);
 
     if (error) {
       console.warn("Mess update notice:", error.message);
+    }
+
+    // When an owner switches billing_cycle_type to 'joining_anniversary', automatically backfill next_billing_date for any active memberships that don't have one set yet
+    if (billingCycleType === "joining_anniversary") {
+      const today = getTodayIST();
+      const { data: unbilledMembers } = await admin
+        .from("memberships")
+        .select("id, start_date")
+        .eq("mess_id", messId)
+        .eq("status", "active")
+        .is("next_billing_date", null);
+
+      if (unbilledMembers && unbilledMembers.length > 0) {
+        for (const mem of unbilledMembers) {
+          const baseDate = mem.start_date || today;
+          const nextDate = addOneMonthClampedIST(baseDate);
+          await admin
+            .from("memberships")
+            .update({ next_billing_date: nextDate })
+            .eq("id", mem.id);
+        }
+      }
     }
   } catch (err) {
     console.warn("updateMessSettingsAction exception:", err);
@@ -666,6 +710,7 @@ const CreateMessSchema = z.object({
   isPublic: z.boolean().default(false),
   areaLandmark: z.string().optional(),
   dietType: z.enum(["pure_veg", "veg_nonveg"]).default("pure_veg"),
+  billingCycleType: z.enum(["calendar_first", "joining_anniversary"]).default("calendar_first"),
 });
 
 /**
@@ -683,6 +728,7 @@ export async function createOrPublishMessAction(input: {
   isPublic?: boolean;
   areaLandmark?: string;
   dietType?: "pure_veg" | "veg_nonveg";
+  billingCycleType?: "calendar_first" | "joining_anniversary";
 }): Promise<ActionResponse<{ messId: string }>> {
   const parsed = CreateMessSchema.safeParse(input);
   if (!parsed.success) {
@@ -711,6 +757,7 @@ export async function createOrPublishMessAction(input: {
             is_public: parsed.data.isPublic,
             area_landmark: parsed.data.areaLandmark || null,
             diet_type: parsed.data.dietType,
+            billing_cycle_type: parsed.data.billingCycleType,
             is_published: true,
           },
           { onConflict: "slug" }

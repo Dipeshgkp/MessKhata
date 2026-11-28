@@ -1,6 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { calculateKhataBalance, LedgerItem } from "@/lib/domain/billing";
+import { addOneMonthClampedIST, addDaysIST } from "@/lib/utils/date";
+
+function subtractOneMonthClampedIST(dateStr: string): string {
+  const [yearStr, monthStr, dayStr] = dateStr.split("-");
+  let year = parseInt(yearStr, 10);
+  let month = parseInt(monthStr, 10);
+  const day = parseInt(dayStr, 10);
+
+  month -= 1;
+  if (month < 1) {
+    month = 12;
+    year -= 1;
+  }
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(day, daysInMonth);
+  return `${year}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
+function formatCycleDateRange(startDateStr: string, endDateStr: string): string {
+  try {
+    const sDate = new Date(`${startDateStr}T12:00:00+05:30`);
+    const eDate = new Date(`${endDateStr}T12:00:00+05:30`);
+    const sFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(sDate);
+    const eFormatted = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    }).format(eDate);
+    return `${sFormatted} – ${eFormatted}`;
+  } catch {
+    return `${startDateStr} to ${endDateStr}`;
+  }
+}
 
 /**
  * Daily Maintenance & Rolling 14-Day Attendance Generator + Nightly Ledger Job
@@ -64,7 +101,7 @@ async function handleCron(request: NextRequest) {
     // 1. Fetch all approved active memberships across all messes
     const { data: memberships, error: memError } = await admin
       .from("memberships")
-      .select("id, mess_id, customer_id, plan_id, status")
+      .select("id, mess_id, customer_id, plan_id, status, start_date, next_billing_date, last_billed_period_key, messes(id, billing_cycle_type, owner_id, name)")
       .eq("status", "approved");
 
     if (memError) {
@@ -166,34 +203,111 @@ async function handleCron(request: NextRequest) {
       }
     }
 
-    // 5. Automated 1st-of-the-Month Bill Finalization & Payment Prompts
+    // 5. Automated Dual-Mode Billing & Student Payment Prompts
     const [curY, curM, curD] = todayIST.split("-").map(Number);
     const isFirstDayOfMonth =
       curD === 1 || request.nextUrl.searchParams.get("force_month_end") === "true";
     results.isFirstDayOfMonth = isFirstDayOfMonth;
 
-    if (isFirstDayOfMonth && memberships && memberships.length > 0) {
-      // Determine previous month period (e.g., if today is Dec 1, billing period is 2026-11)
-      const prevDate = new Date(Date.UTC(curY, curM - 2, 1));
-      const prevYear = prevDate.getUTCFullYear();
-      const prevMonthNum = (prevDate.getUTCMonth() + 1).toString().padStart(2, "0");
-      const periodParam = request.nextUrl.searchParams.get("period");
-      const billingPeriod = periodParam || `${prevYear}-${prevMonthNum}`;
-      results.billingPeriod = billingPeriod;
+    // Previous calendar month period
+    const prevDate = new Date(Date.UTC(curY, curM - 2, 1));
+    const prevYear = prevDate.getUTCFullYear();
+    const prevMonthNum = (prevDate.getUTCMonth() + 1).toString().padStart(2, "0");
+    const periodParam = request.nextUrl.searchParams.get("period");
+    const defaultCalendarPeriod = periodParam || `${prevYear}-${prevMonthNum}`;
+    results.billingPeriod = defaultCalendarPeriod;
 
-      const [bY, bM] = billingPeriod.split("-").map(Number);
-      const bDate = new Date(Date.UTC(bY, bM - 1, 1));
-      const billingMonthName = new Intl.DateTimeFormat("en-US", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(bDate);
+    const [bY, bM] = defaultCalendarPeriod.split("-").map(Number);
+    const bDate = new Date(Date.UTC(bY, bM - 1, 1));
+    const defaultMonthName = new Intl.DateTimeFormat("en-US", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(bDate);
 
-      const ownerBillsSummary: Record<string, { count: number; grandTotal: number }> = {};
+    const ownerBillsSummary: Record<string, { count: number; grandTotal: number; periodKey: string; periodLabel: string }> = {};
 
+    if (memberships && memberships.length > 0) {
       for (const mem of (memberships as any[])) {
         try {
-          // Fetch all ledger entries for this membership
+          const mess = mem.messes;
+          const billingCycleType = mess?.billing_cycle_type || "calendar_first";
+
+          let shouldProcessBill = false;
+          let periodKey = "";
+          let periodLabel = "";
+          let notificationBody = "";
+          let nextBillingDateToSet: string | null = null;
+
+          if (billingCycleType === "calendar_first") {
+            // Mode A: 1st of every month
+            if (!isFirstDayOfMonth) continue;
+
+            periodKey = defaultCalendarPeriod;
+            periodLabel = defaultMonthName;
+            shouldProcessBill = true;
+          } else if (billingCycleType === "joining_anniversary") {
+            // Mode B: 1 month from joining date
+            let nextBillingDate = mem.next_billing_date;
+            if (!nextBillingDate) {
+              const baseDate = mem.start_date || todayIST;
+              nextBillingDate = addOneMonthClampedIST(baseDate);
+              await admin
+                .from("memberships")
+                .update({ next_billing_date: nextBillingDate })
+                .eq("id", mem.id);
+            }
+
+            const isDueToday =
+              nextBillingDate <= todayIST ||
+              request.nextUrl.searchParams.get("force_anniversary") === "true";
+
+            if (!isDueToday) continue;
+
+            // Calculate cycle window: 1 month prior to nextBillingDate up to nextBillingDate - 1 day
+            const cycleStart = subtractOneMonthClampedIST(nextBillingDate);
+            const cycleEnd = addDaysIST(nextBillingDate, -1);
+            periodKey = `${cycleStart}_${cycleEnd}`;
+            periodLabel = formatCycleDateRange(cycleStart, cycleEnd);
+            nextBillingDateToSet = addOneMonthClampedIST(nextBillingDate);
+            shouldProcessBill = true;
+          }
+
+          if (!shouldProcessBill) continue;
+
+          // Check idempotency: membership.last_billed_period_key or existing notification
+          if (mem.last_billed_period_key === periodKey) {
+            if (nextBillingDateToSet && mem.next_billing_date && mem.next_billing_date <= todayIST) {
+              await admin
+                .from("memberships")
+                .update({ next_billing_date: nextBillingDateToSet })
+                .eq("id", mem.id);
+            }
+            continue;
+          }
+
+          const { data: existingNotif } = await admin
+            .from("notifications")
+            .select("id")
+            .eq("user_id", mem.customer_id)
+            .eq("type", "monthly_bill_due")
+            .eq("payload->>period", periodKey)
+            .limit(1);
+
+          if (existingNotif && existingNotif.length > 0) {
+            if (nextBillingDateToSet) {
+              await admin
+                .from("memberships")
+                .update({
+                  last_billed_period_key: periodKey,
+                  next_billing_date: nextBillingDateToSet,
+                })
+                .eq("id", mem.id);
+            }
+            continue;
+          }
+
+          // Fetch ledger entries to compute net balance
           const { data: memberLedger } = await admin
             .from("ledger_entries")
             .select("*")
@@ -210,49 +324,73 @@ async function handleCron(request: NextRequest) {
             createdAt: tx.created_at,
           }));
 
-          // Calculate khata balance
           const khata = calculateKhataBalance(ledgerItems);
 
           if (khata.balancePaise > 0) {
             const totalDueRupees = Math.round(khata.balancePaise / 100);
 
-            // Idempotency: verify no notification already exists for this member and period
-            const { data: existingNotif } = await admin
-              .from("notifications")
-              .select("id")
-              .eq("user_id", mem.customer_id)
-              .eq("type", "monthly_bill_due")
-              .eq("payload->>period", billingPeriod)
-              .limit(1);
+            if (billingCycleType === "joining_anniversary") {
+              notificationBody = `Your 1-month mess cycle (${periodLabel}) is complete. Total due: ₹${totalDueRupees}.`;
+            } else {
+              notificationBody = `Your bill for ${periodLabel} is ₹${totalDueRupees}. Please pay and submit confirmation.`;
+            }
 
-            if (!existingNotif || existingNotif.length === 0) {
-              const { error: notifErr } = await admin.from("notifications").insert({
-                user_id: mem.customer_id,
-                mess_id: mem.mess_id,
-                type: "monthly_bill_due",
-                title: "Monthly Mess Bill Ready",
-                body: `Your bill for ${billingMonthName} is ₹${totalDueRupees}. Please pay and submit confirmation.`,
-                payload: {
-                  period: billingPeriod,
-                  monthName: billingMonthName,
-                  totalDue: totalDueRupees,
-                  totalDuePaise: khata.balancePaise,
-                  messId: mem.mess_id,
-                  action_url: "/customer/passbook",
-                  message: `Your bill for ${billingMonthName} is ₹${totalDueRupees}. Please pay and submit confirmation.`,
-                },
-                read_at: null,
-              });
+            const { error: notifErr } = await admin.from("notifications").insert({
+              user_id: mem.customer_id,
+              mess_id: mem.mess_id,
+              type: "monthly_bill_due",
+              title: "Monthly Mess Bill Ready",
+              body: notificationBody,
+              payload: {
+                period: periodKey,
+                periodLabel,
+                monthName: periodLabel,
+                cycleWindow: periodLabel,
+                billingCycleType,
+                totalDue: totalDueRupees,
+                totalDuePaise: khata.balancePaise,
+                messId: mem.mess_id,
+                action_url: "/customer/passbook",
+                message: notificationBody,
+              },
+              read_at: null,
+            });
 
-              if (!notifErr) {
-                results.studentBillsGeneratedCount++;
+            if (!notifErr) {
+              results.studentBillsGeneratedCount++;
 
-                if (!ownerBillsSummary[mem.mess_id]) {
-                  ownerBillsSummary[mem.mess_id] = { count: 0, grandTotal: 0 };
-                }
-                ownerBillsSummary[mem.mess_id].count++;
-                ownerBillsSummary[mem.mess_id].grandTotal += totalDueRupees;
+              if (!ownerBillsSummary[mem.mess_id]) {
+                ownerBillsSummary[mem.mess_id] = {
+                  count: 0,
+                  grandTotal: 0,
+                  periodKey,
+                  periodLabel,
+                };
               }
+              ownerBillsSummary[mem.mess_id].count++;
+              ownerBillsSummary[mem.mess_id].grandTotal += totalDueRupees;
+            }
+
+            const updateMemPayload: Record<string, any> = {
+              last_billed_period_key: periodKey,
+            };
+            if (nextBillingDateToSet) {
+              updateMemPayload.next_billing_date = nextBillingDateToSet;
+            }
+            await admin
+              .from("memberships")
+              .update(updateMemPayload)
+              .eq("id", mem.id);
+          } else {
+            // Net balance <= 0 (settled or advance): still advance anniversary next_billing_date
+            if (nextBillingDateToSet) {
+              await admin
+                .from("memberships")
+                .update({
+                  last_billed_period_key: periodKey,
+                  next_billing_date: nextBillingDateToSet,
+                })
+                .eq("id", mem.id);
             }
           }
         } catch (memBillEx: any) {
@@ -271,29 +409,31 @@ async function handleCron(request: NextRequest) {
             .maybeSingle();
 
           if (messData?.owner_id) {
+            const ownerPeriodKey = `${summary.periodKey}_${todayIST}`;
             const { data: existingOwnerNotif } = await admin
               .from("notifications")
               .select("id")
               .eq("user_id", messData.owner_id)
               .eq("type", "monthly_bills_generated")
-              .eq("payload->>period", billingPeriod)
+              .eq("payload->>period", ownerPeriodKey)
               .limit(1);
 
             if (!existingOwnerNotif || existingOwnerNotif.length === 0) {
+              const bodyMsg = `${summary.count} student monthly bills totaling ₹${summary.grandTotal} are ready for collection (${summary.periodLabel}).`;
               const { error: ownerNotifErr } = await admin.from("notifications").insert({
                 user_id: messData.owner_id,
                 mess_id: messId,
                 type: "monthly_bills_generated",
                 title: "Monthly Bills Ready",
-                body: `${summary.count} student monthly bills totaling ₹${summary.grandTotal} are ready for collection.`,
+                body: bodyMsg,
                 payload: {
-                  period: billingPeriod,
-                  monthName: billingMonthName,
+                  period: ownerPeriodKey,
+                  periodLabel: summary.periodLabel,
                   count: summary.count,
                   grandTotal: summary.grandTotal,
                   messId,
                   action_url: "/owner/dues",
-                  message: `${summary.count} student monthly bills totaling ₹${summary.grandTotal} are ready for collection.`,
+                  message: bodyMsg,
                 },
                 read_at: null,
               });

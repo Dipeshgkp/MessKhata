@@ -11,6 +11,7 @@ export {
   formatDatePartsIST,
   getWeekdayNameIST,
   getMonthDateRangeIST,
+  addOneMonthClampedIST,
 } from "@/lib/utils/date";
 
 export function getMonthDateRange(referenceDate: Date = new Date()): {

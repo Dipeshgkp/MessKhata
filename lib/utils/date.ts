@@ -100,5 +100,30 @@ export function getMonthDateRangeIST(referenceDateStr: string = getTodayIST()): 
   };
 }
 
+/**
+ * Adds exact 1 calendar month to a YYYY-MM-DD string in IST,
+ * clamping cleanly to month end (e.g. 2026-12-09 -> 2027-01-09, 2027-01-31 -> 2027-02-28).
+ */
+export function addOneMonthClampedIST(dateStr: string): string {
+  const [yearStr, monthStr, dayStr] = dateStr.split("-");
+  let year = parseInt(yearStr, 10);
+  let month = parseInt(monthStr, 10); // 1-indexed (1 to 12)
+  const day = parseInt(dayStr, 10);
+
+  month += 1;
+  if (month > 12) {
+    month = 1;
+    year += 1;
+  }
+
+  // Days in target month (0th day of next month is last day of target month)
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(day, daysInMonth);
+
+  const mm = String(month).padStart(2, "0");
+  const dd = String(clampedDay).padStart(2, "0");
+  return `${year}-${mm}-${dd}`;
+}
+
 // Backward-compatible alias
 export const addDaysToDateStr = addDaysIST;

@@ -52,6 +52,7 @@ export interface FlatPlanBillingParams {
   verifiedSkipsBeforeCutoff?: number;
   skipRule?: SkipCreditConfig;
   skipCreditConfig?: SkipCreditConfig;
+  billingCycleType?: "calendar_first" | "joining_anniversary";
 }
 
 export interface FlatPlanBillingResult {
@@ -169,10 +170,13 @@ export function calculateFlatPlanBilling(
   // Daily rate in integer paise
   const dailyRatePaise = Math.round(cyclePrice / totalDays);
 
-  // Mid-cycle join pro-rating
-  const billableDays = Math.min(Math.max(activeDays, 0), totalDays);
+  // Mid-cycle join pro-rating (only on calendar_first; on joining_anniversary, full monthly rate is charged)
+  const isRollingCycle = params.billingCycleType === "joining_anniversary";
+  const billableDays = isRollingCycle ? totalDays : Math.min(Math.max(activeDays, 0), totalDays);
   const proRatedBaseChargePaise =
-    billableDays === totalDays ? cyclePrice : Math.round(dailyRatePaise * billableDays);
+    (billableDays === totalDays || isRollingCycle)
+      ? cyclePrice
+      : Math.round(dailyRatePaise * billableDays);
 
   // Pause deductions
   const effectivePausedDays = Math.min(Math.max(pausedDays, 0), billableDays);

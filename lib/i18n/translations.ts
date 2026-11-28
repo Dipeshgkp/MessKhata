@@ -215,6 +215,16 @@ export interface TranslationDictionary {
   currentMonthRunningCharges: string;
   sendBillOnWhatsApp: string;
   monthlyBillsGeneratedTitle: string;
+  billingCycleRuleTitle: string;
+  billingCycleRuleSubtitle: string;
+  billingCycleCalendarFirstTitle: string;
+  billingCycleCalendarFirstSubtitle: string;
+  billingCycleCalendarFirstBadge: string;
+  billingCycleJoiningAnniversaryTitle: string;
+  billingCycleJoiningAnniversarySubtitle: string;
+  billingCycleLabel: string;
+  cycleFirstOfMonth: string;
+  nextBillingDateLabel: string;
   iHavePaidButton: string;
   paymentNoticeSent: string;
   ledgerHistory: string;
@@ -601,6 +611,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     currentMonthRunningCharges: "Current Month Running",
     sendBillOnWhatsApp: "Send Bill on WhatsApp",
     monthlyBillsGeneratedTitle: "Monthly Bills Ready",
+    billingCycleRuleTitle: "Monthly Billing & Reminder Rule",
+    billingCycleRuleSubtitle: "Choose how monthly dues are generated and when students receive payment reminders.",
+    billingCycleCalendarFirstTitle: "1st of Every Month",
+    billingCycleCalendarFirstSubtitle: "All students get billed & notified on the 1st of every month. Mid-month joiners are automatically prorated.",
+    billingCycleCalendarFirstBadge: "Recommended for Register Messes",
+    billingCycleJoiningAnniversaryTitle: "1 Month from Joining Date",
+    billingCycleJoiningAnniversarySubtitle: "Each student gets billed & notified automatically when 1 month completes from their join date (e.g., joined 9th -> billed next 9th).",
+    billingCycleLabel: "Billing Cycle",
+    cycleFirstOfMonth: "1st of Every Month",
+    nextBillingDateLabel: "Next Bill",
     iHavePaidButton: "I Have Paid",
     paymentNoticeSent: "Payment notice sent to mess owner.",
     ledgerHistory: "Transaction & Meal History",
@@ -987,6 +1007,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     currentMonthRunningCharges: "चालू माह का खर्च",
     sendBillOnWhatsApp: "व्हाट्सएप पर बिल भेजें",
     monthlyBillsGeneratedTitle: "मासिक बिल तैयार",
+    billingCycleRuleTitle: "मासिक बिल और रिमाइंडर नियम",
+    billingCycleRuleSubtitle: "चुनें कि मासिक देय राशि कैसे बनती है और छात्रों को भुगतान का रिमाइंडर कब भेजा जाता है।",
+    billingCycleCalendarFirstTitle: "हर महीने की 1 तारीख",
+    billingCycleCalendarFirstSubtitle: "सभी छात्रों का बिल हर महीने की 1 तारीख को बनता है और सूचना मिलती है। बीच महीने में जुड़ने वालों का शुल्क आनुपातिक होता है।",
+    billingCycleCalendarFirstBadge: "रजिस्टर मेस के लिए अनुशंसित",
+    billingCycleJoiningAnniversaryTitle: "जुड़ने की तारीख से 1 महीना",
+    billingCycleJoiningAnniversarySubtitle: "प्रत्येक छात्र को जुड़ने की तारीख से 1 महीना पूरा होने पर स्वतः बिल और सूचना मिलती है (जैसे 9 को जुड़े -> अगले महीने 9 को बिल)।",
+    billingCycleLabel: "बिलिंग चक्र",
+    cycleFirstOfMonth: "हर महीने की 1 तारीख",
+    nextBillingDateLabel: "अगला बिल",
     iHavePaidButton: "मैंने पैसे भेज दिए हैं",
     paymentNoticeSent: "भुगतान की सूचना मेस मालिक को भेज दी गई है।",
     ledgerHistory: "लेन-देन और भोजन का इतिहास",
@@ -1373,6 +1403,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     currentMonthRunningCharges: "चालू महिन्याचा खर्च",
     sendBillOnWhatsApp: "व्हॉट्सॲपवर बिल पाठवा",
     monthlyBillsGeneratedTitle: "मासिक बिल तयार",
+    billingCycleRuleTitle: "मासिक बिल आणि आठवण नियम",
+    billingCycleRuleSubtitle: "मासिक देय रक्कम कशी तयार होते आणि विद्यार्थ्यांना देयकाची आठवण कधी पाठवली जाते ते निवडा.",
+    billingCycleCalendarFirstTitle: "प्रत्येक महिन्याची 1 तारीख",
+    billingCycleCalendarFirstSubtitle: "सर्व विद्यार्थ्यांचे बिल प्रत्येक महिन्याच्या 1 तारखेला तयार होते व सूचना मिळते. महिन्याच्या मध्ये जोडल्या गेलेल्यांचे शुल्क प्रमाणशीर आकारले जाते.",
+    billingCycleCalendarFirstBadge: "नोंदणी मेससाठी शिफारस केलेले",
+    billingCycleJoiningAnniversaryTitle: "प्रवेश तारखेपासून 1 महिना",
+    billingCycleJoiningAnniversarySubtitle: "प्रत्येक विद्यार्थ्याला प्रवेशाच्या तारखेपासून 1 महिना पूर्ण झाल्यावर आपोआप बिल आणि सूचना मिळते (उदा. 9 ला जोडले -> पुढील 9 ला बिल).",
+    billingCycleLabel: "बिलिंग सायकल",
+    cycleFirstOfMonth: "प्रत्येक महिन्याची 1 तारीख",
+    nextBillingDateLabel: "पुढील बिल",
     iHavePaidButton: "मी पैसे पाठवले आहेत",
     paymentNoticeSent: "पेमेंट केल्याची सूचना मेस मालकाला पाठवली आहे.",
     ledgerHistory: "व्यवहार आणि जेवणाचा इतिहास",

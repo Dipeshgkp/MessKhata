@@ -153,6 +153,7 @@ function OwnerSetupWizardContent() {
         isPublic: isPublic,
         areaLandmark: areaLandmark || address,
         dietType: dietType,
+        billingCycleType: billingCycleType,
       });
       if (res.data?.messId) {
         localStorage.setItem("messkhata_active_owner_mess_id", res.data.messId);
@@ -371,6 +372,7 @@ function OwnerSetupWizardContent() {
   const [dinnerCutoffOption, setDinnerCutoffOption] = useState<"2_hours" | "previous_day">("2_hours");
   const [walkInMode, setWalkInMode] = useState(false);
   const [allowPause, setAllowPause] = useState(true);
+  const [billingCycleType, setBillingCycleType] = useState<"calendar_first" | "joining_anniversary">("calendar_first");
   const [upiId, setUpiId] = useState("");
 
   // Auto-generate join code helper
@@ -1508,6 +1510,63 @@ function OwnerSetupWizardContent() {
                       onChange={(e) => setAllowPause(e.target.checked)}
                       className="w-5 h-5 rounded text-[#0F5132] mt-0.5 cursor-pointer"
                     />
+                  </div>
+
+                  {/* Monthly Billing & Reminder Rule */}
+                  <div className="p-4 rounded-xl border border-[#E4E7EC] bg-white space-y-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-[#101828]">
+                        {t("billingCycleRuleTitle")}
+                      </h4>
+                      <p className="text-xs text-[#475467] mt-0.5">
+                        {t("billingCycleRuleSubtitle")}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {/* Option 1: calendar_first */}
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycleType("calendar_first")}
+                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          billingCycleType === "calendar_first"
+                            ? "bg-[#ECFDF3] border-[#0F5132] ring-2 ring-[#0F5132]/20"
+                            : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                          <span className="text-xs font-bold text-[#101828]">
+                            {t("billingCycleCalendarFirstTitle")}
+                          </span>
+                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                            {t("billingCycleCalendarFirstBadge")}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#475467] leading-relaxed">
+                          {t("billingCycleCalendarFirstSubtitle")}
+                        </p>
+                      </button>
+
+                      {/* Option 2: joining_anniversary */}
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycleType("joining_anniversary")}
+                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          billingCycleType === "joining_anniversary"
+                            ? "bg-[#ECFDF3] border-[#0F5132] ring-2 ring-[#0F5132]/20"
+                            : "bg-white border-[#E4E7EC] hover:bg-[#F9FAFB]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-[#101828]">
+                            {t("billingCycleJoiningAnniversaryTitle")}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#475467] leading-relaxed">
+                          {t("billingCycleJoiningAnniversarySubtitle")}
+                        </p>
+                      </button>
+                    </div>
                   </div>
 
                   {/* UPI ID for Customer Payments */}
