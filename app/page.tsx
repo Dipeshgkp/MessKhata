@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getPublicDiscoveryMessesAction } from "@/app/actions/customerActions";
 import LandingPageClient from "./LandingPageClient";
 
 export const instant = false;
@@ -82,5 +83,8 @@ export default async function Page({ searchParams }: PageProps) {
     }
   }
 
-  return <LandingPageClient />;
+  const discoveryRes = await getPublicDiscoveryMessesAction();
+  const initialMesses = discoveryRes.success && discoveryRes.data ? discoveryRes.data : [];
+
+  return <LandingPageClient initialMesses={initialMesses} />;
 }

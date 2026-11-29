@@ -28,15 +28,17 @@ interface PublicMessDiscoveryProps {
   title?: string;
   subtitle?: string;
   defaultExpanded?: boolean;
+  initialMesses?: PublicMessCardData[];
 }
 
 export function PublicMessDiscovery({
   title = "Browse Open Messes Near You",
   subtitle = "Discover verified mess kitchens accepting new student memberships",
   defaultExpanded = true,
+  initialMesses,
 }: PublicMessDiscoveryProps) {
-  const [messes, setMesses] = useState<PublicMessCardData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [messes, setMesses] = useState<PublicMessCardData[]>(initialMesses || []);
+  const [loading, setLoading] = useState(!initialMesses || initialMesses.length === 0);
   const [searchQuery, setSearchQuery] = useState("");
   const [dietFilter, setDietFilter] = useState<"all" | "pure_veg" | "veg_nonveg">("all");
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
@@ -47,7 +49,7 @@ export function PublicMessDiscovery({
       if (isMounted) {
         if (res.success && res.data) {
           setMesses(res.data);
-        } else {
+        } else if (!initialMesses) {
           setMesses([]);
         }
         setLoading(false);

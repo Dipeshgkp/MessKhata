@@ -55,6 +55,9 @@ export async function POST(request: NextRequest) {
 async function handleCron(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const cronSecretHeader = request.headers.get("x-cron-secret");
+  const querySecret =
+    request.nextUrl.searchParams.get("key") ||
+    request.nextUrl.searchParams.get("secret");
   const configuredSecret = process.env.CRON_SECRET;
 
   if (process.env.NODE_ENV === "production" && !configuredSecret) {
@@ -67,9 +70,12 @@ async function handleCron(request: NextRequest) {
   const isAuthorized =
     (configuredSecret &&
       (authHeader === `Bearer ${configuredSecret}` ||
-        cronSecretHeader === configuredSecret)) ||
+        cronSecretHeader === configuredSecret ||
+        querySecret === configuredSecret)) ||
     (process.env.NODE_ENV === "development" &&
-      (!configuredSecret || authHeader === `Bearer messkhata_cron_secret_2026`));
+      (!configuredSecret ||
+        authHeader === `Bearer messkhata_cron_secret_2026` ||
+        querySecret === "messkhata_cron_secret_2026"));
 
   if (!isAuthorized) {
     return NextResponse.json(

@@ -44,10 +44,16 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/customer") ||
     pathname.startsWith("/onboarding");
 
-  // In development, if NEXT_PUBLIC_ENABLE_DEMO_PERSONAS is explicitly true, allow testing bypass
+  // In development, only allow demo bypass if an explicit demo flag or cookie is present
+  const hasDemoFlag =
+    request.cookies.get("messkhata_demo_session")?.value === "true" ||
+    request.cookies.get("demo_session")?.value === "true" ||
+    request.nextUrl.searchParams.get("demo") === "true";
+
   const allowDemoBypass =
     process.env.NODE_ENV !== "production" &&
-    process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true";
+    process.env.NEXT_PUBLIC_ENABLE_DEMO_PERSONAS === "true" &&
+    hasDemoFlag;
 
   if (isProtectedRoute && !user && !allowDemoBypass) {
     const url = request.nextUrl.clone();

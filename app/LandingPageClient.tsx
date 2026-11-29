@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { PublicMessDiscovery } from "@/components/discovery/PublicMessDiscovery";
+import { PublicMessCardData } from "@/app/actions/customerActions";
 import { formatPaise } from "@/lib/domain/currency";
 import { createClient } from "@/lib/supabase/client";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
@@ -37,7 +38,11 @@ interface SearchedMessResult {
   address: string;
 }
 
-export default function LandingPageClient() {
+export default function LandingPageClient({
+  initialMesses = [],
+}: {
+  initialMesses?: PublicMessCardData[];
+} = {}) {
   const router = useRouter();
   const { t } = useLanguage();
   const [messCode, setMessCode] = useState("");
@@ -463,6 +468,7 @@ export default function LandingPageClient() {
           title="Browse Open Messes Near Your Campus"
           subtitle="Explore verified kitchens accepting new student memberships. Phone &amp; UPI remain private until owner approves."
           defaultExpanded={true}
+          initialMesses={initialMesses}
         />
       </section>
 
