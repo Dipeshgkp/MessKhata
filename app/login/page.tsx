@@ -120,10 +120,12 @@ function LoginContent() {
         const activeRole = (profileRes.data as any)?.active_role;
         const ownedMesses = messesRes.data || [];
         const hasOwnedMess = ownedMesses.length > 0;
-        const isOwner = activeRole === "owner" || hasOwnedMess || fallbackRole === "owner";
+        const mems = memsRes.data || [];
+        const hasApproved = mems.some((m: any) => m.status === "approved" || m.status === "active");
+        const hasPending = mems.some((m: any) => m.status === "pending");
 
-        if (isOwner) {
-          // Existing owner with an active mess -> ALWAYS route to kitchen dashboard
+        // 1. Existing mess owner -> kitchen
+        if (hasOwnedMess) {
           if (
             redirectParam &&
             redirectParam.startsWith("/owner") &&
@@ -132,19 +134,22 @@ function LoginContent() {
           ) {
             return redirectParam;
           }
-          return hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
+          return "/owner/kitchen";
         }
 
-        // Student / customer path
+        // 2. Student with memberships -> student portal
+        if (hasApproved) return "/customer/today";
+        if (hasPending) return "/customer/pending";
+
+        // 3. Owner with 0 messes and 0 student memberships -> setup wizard
+        if (activeRole === "owner" || fallbackRole === "owner") {
+          return "/owner/setup";
+        }
+
+        // 4. Default for student -> join
         if (redirectParam && !redirectParam.startsWith("/owner")) {
           return redirectParam;
         }
-
-        const mems = memsRes.data || [];
-        const hasApproved = mems.some((m: any) => m.status === "approved" || m.status === "active");
-        if (hasApproved) return "/customer/today";
-        const hasPending = mems.some((m: any) => m.status === "pending");
-        if (hasPending) return "/customer/pending";
         return "/join";
       } catch (e) {
         console.warn("Could not determine user status:", e);

@@ -78,7 +78,11 @@ export default function LandingPageClient() {
         const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
         if (!isFounder) {
-          if ((profileRes.data as any)?.active_role === "owner" || hasOwnedMess) {
+          if (hasOwnedMess) {
+            role = "owner";
+          } else if (hasApprovedMembership || hasPendingMembership || (profileRes.data as any)?.active_role === "customer") {
+            role = "customer";
+          } else if ((profileRes.data as any)?.active_role === "owner") {
             role = "owner";
           }
         }
@@ -97,6 +101,37 @@ export default function LandingPageClient() {
           hasApprovedMembership,
           hasPendingMembership,
         });
+
+        // Auto-redirect authenticated users if they opened root "/" directly without ?landing=true
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          const isExplicitLanding = params.get("landing") === "true";
+
+          if (!isExplicitLanding) {
+            if (isFounder) {
+              router.replace("/admin");
+              return;
+            }
+            if (hasOwnedMess) {
+              router.replace("/owner/kitchen");
+              return;
+            }
+            if (role === "owner" && !hasApprovedMembership && !hasPendingMembership) {
+              router.replace("/owner/setup");
+              return;
+            }
+            if (hasApprovedMembership) {
+              router.replace("/customer/today");
+              return;
+            }
+            if (hasPendingMembership) {
+              router.replace("/customer/pending");
+              return;
+            }
+            router.replace("/join");
+            return;
+          }
+        }
       }
     });
   }, []);
@@ -178,13 +213,15 @@ export default function LandingPageClient() {
                   href={
                     userSession.role === "founder"
                       ? "/admin"
-                      : userSession.hasOwnedMess || userSession.role === "owner"
-                        ? (userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup")
+                      : userSession.hasOwnedMess
+                        ? "/owner/kitchen"
                         : userSession.hasApprovedMembership
                           ? "/customer/today"
                           : userSession.hasPendingMembership
                             ? "/customer/pending"
-                            : "/join"
+                            : userSession.role === "owner"
+                              ? "/owner/setup"
+                              : "/join"
                   }
                   className="h-9 px-2.5 sm:px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 shadow-sm transition-colors select-none"
                 >
@@ -193,12 +230,12 @@ export default function LandingPageClient() {
                       ? "Admin Panel →"
                       : userSession.hasOwnedMess
                         ? "Kitchen Dashboard →"
-                        : userSession.role === "owner"
-                          ? "Set Up Mess →"
-                          : userSession.hasApprovedMembership
-                            ? "Today's Meal →"
-                            : userSession.hasPendingMembership
-                              ? "Pending Approval →"
+                        : userSession.hasApprovedMembership
+                          ? "Today's Meal →"
+                          : userSession.hasPendingMembership
+                            ? "Pending Approval →"
+                            : userSession.role === "owner"
+                              ? "Set Up Mess →"
                               : `${t("findJoinMess")} →`}
                   </span>
                   <span className="sm:hidden">
@@ -206,12 +243,12 @@ export default function LandingPageClient() {
                       ? "Admin →"
                       : userSession.hasOwnedMess
                         ? "Kitchen →"
-                        : userSession.role === "owner"
-                          ? "Setup →"
-                          : userSession.hasApprovedMembership
-                            ? "Today's Meal →"
-                            : userSession.hasPendingMembership
-                              ? "Pending →"
+                        : userSession.hasApprovedMembership
+                          ? "Today's Meal →"
+                          : userSession.hasPendingMembership
+                            ? "Pending →"
+                            : userSession.role === "owner"
+                              ? "Setup →"
                               : "Join →"}
                   </span>
                 </Link>

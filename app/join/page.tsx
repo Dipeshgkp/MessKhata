@@ -79,7 +79,11 @@ function JoinFinderContent() {
         const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
         if (!isFounder) {
-          if ((profileRes.data as any)?.active_role === "owner" || hasOwnedMess) {
+          if (hasOwnedMess) {
+            role = "owner";
+          } else if (hasApprovedMembership || hasPendingMembership || (profileRes.data as any)?.active_role === "customer") {
+            role = "customer";
+          } else if ((profileRes.data as any)?.active_role === "owner") {
             role = "owner";
           }
         }
@@ -176,13 +180,22 @@ function JoinFinderContent() {
                   >
                     Admin &rarr;
                   </Link>
-                ) : userSession.hasOwnedMess || userSession.role === "owner" ? (
+                ) : userSession.hasOwnedMess ? (
                   <Link
-                    href={userSession.hasOwnedMess ? "/owner/kitchen" : "/owner/setup"}
+                    href="/owner/kitchen"
                     className="h-9 px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition-colors select-none"
                   >
-                    <span className="hidden sm:inline">{userSession.hasOwnedMess ? "Kitchen Dashboard" : "Set Up Mess"}</span>
-                    <span className="sm:hidden">{userSession.hasOwnedMess ? "Kitchen" : "Setup"}</span>
+                    <span className="hidden sm:inline">Kitchen Dashboard</span>
+                    <span className="sm:hidden">Kitchen</span>
+                    &rarr;
+                  </Link>
+                ) : userSession.role === "owner" && !userSession.hasApprovedMembership && !userSession.hasPendingMembership ? (
+                  <Link
+                    href="/owner/setup"
+                    className="h-9 px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition-colors select-none"
+                  >
+                    <span className="hidden sm:inline">Set Up Mess</span>
+                    <span className="sm:hidden">Setup</span>
                     &rarr;
                   </Link>
                 ) : userSession.hasApprovedMembership ? (

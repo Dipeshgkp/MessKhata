@@ -63,7 +63,7 @@ export async function middleware(request: NextRequest) {
       .split(",")
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean)
-      .concat(["founder@messkhata.in", "admin@messkhata.in"]);
+      .concat(["founder@messkhata.in", "admin@messkhata.in", "dpyadav4200@gmail.com"]);
 
     const isFounder = founderAllowlist.includes(userEmail);
 
@@ -82,40 +82,35 @@ export async function middleware(request: NextRequest) {
 
     const activeRole = profileRes.data?.active_role;
     const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
-    const isOwner = activeRole === "owner" || hasOwnedMess;
     const mems = memsRes.data || [];
     const hasApprovedMem = mems.some((m: any) => m.status === "approved" || m.status === "active");
     const hasPendingMem = mems.some((m: any) => m.status === "pending");
 
-    const ownerDestination = hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
-    const studentDestination = hasApprovedMem
-      ? "/customer/today"
-      : hasPendingMem
-      ? "/customer/pending"
-      : "/join";
+    let userDashboard: string;
+    if (hasOwnedMess) {
+      userDashboard = "/owner/kitchen";
+    } else if (hasApprovedMem) {
+      userDashboard = "/customer/today";
+    } else if (hasPendingMem) {
+      userDashboard = "/customer/pending";
+    } else if (activeRole === "owner") {
+      userDashboard = "/owner/setup";
+    } else {
+      userDashboard = "/join";
+    }
 
     // Logged-in user visiting /login directly -> route to their active dashboard
     if (pathname === "/login") {
       const url = request.nextUrl.clone();
-      if (isOwner) {
-        url.pathname = ownerDestination;
-        return NextResponse.redirect(url);
-      } else {
-        url.pathname = studentDestination;
-        return NextResponse.redirect(url);
-      }
+      url.pathname = userDashboard;
+      return NextResponse.redirect(url);
     }
 
     // Direct /owner access
     if (pathname === "/owner") {
       const url = request.nextUrl.clone();
-      if (isOwner) {
-        url.pathname = ownerDestination;
-        return NextResponse.redirect(url);
-      } else {
-        url.pathname = studentDestination;
-        return NextResponse.redirect(url);
-      }
+      url.pathname = hasOwnedMess ? "/owner/kitchen" : activeRole === "owner" ? "/owner/setup" : userDashboard;
+      return NextResponse.redirect(url);
     }
 
     // Logged-in user visiting root "/" directly without ?landing=true -> auto-redirect
@@ -125,27 +120,22 @@ export async function middleware(request: NextRequest) {
         url.pathname = "/admin";
         return NextResponse.redirect(url);
       }
-
-      if (isOwner) {
-        url.pathname = ownerDestination;
-        return NextResponse.redirect(url);
-      } else {
-        url.pathname = studentDestination;
-        return NextResponse.redirect(url);
-      }
-    }
-
-    // Student accounts cannot access any /owner/* routes
-    if (pathname.startsWith("/owner") && !isOwner) {
-      const url = request.nextUrl.clone();
-      url.pathname = studentDestination;
+      url.pathname = userDashboard;
       return NextResponse.redirect(url);
     }
 
-    // Owner accounts cannot access any /customer/* routes
-    if (pathname.startsWith("/customer") && isOwner) {
+    // Student accounts cannot access any /owner/* routes
+    const isVerifiedOwner = hasOwnedMess || (activeRole === "owner" && !hasApprovedMem && !hasPendingMem);
+    if (pathname.startsWith("/owner") && !isVerifiedOwner) {
       const url = request.nextUrl.clone();
-      url.pathname = ownerDestination;
+      url.pathname = userDashboard;
+      return NextResponse.redirect(url);
+    }
+
+    // Owner accounts with messes cannot access any /customer/* routes
+    if (pathname.startsWith("/customer") && hasOwnedMess) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/owner/kitchen";
       return NextResponse.redirect(url);
     }
   }

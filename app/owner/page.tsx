@@ -18,7 +18,7 @@ export default async function OwnerRootPage() {
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
-    .concat(["founder@messkhata.in", "admin@messkhata.in"]);
+    .concat(["founder@messkhata.in", "admin@messkhata.in", "dpyadav4200@gmail.com"]);
 
   if (founderAllowlist.includes(userEmail)) {
     redirect("/admin");
@@ -45,27 +45,22 @@ export default async function OwnerRootPage() {
   const activeRole = profileData?.active_role || profileData?.role;
   const ownedMesses = messesRes.data || [];
   const hasOwnedMess = ownedMesses.length > 0;
-  const isOwner = activeRole === "owner" || hasOwnedMess;
-
-  if (isOwner) {
-    if (hasOwnedMess) {
-      redirect("/owner/kitchen");
-    } else {
-      redirect("/owner/setup");
-    }
-  }
-
-  // If user is a student/customer attempting to access /owner
   const mems = memsRes.data || [];
   const hasApprovedMembership = mems.some(
     (m: any) => m.status === "approved" || m.status === "active"
   );
   const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
+  if (hasOwnedMess) {
+    redirect("/owner/kitchen");
+  }
+
   if (hasApprovedMembership) {
     redirect("/customer/today");
   } else if (hasPendingMembership) {
     redirect("/customer/pending");
+  } else if (activeRole === "owner") {
+    redirect("/owner/setup");
   } else {
     redirect("/join");
   }

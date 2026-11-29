@@ -64,9 +64,23 @@ export async function resolveCustomerMembership(
       .eq("owner_id", user.id)
       .limit(1);
 
-    const hasOwnedMess = ownedMesses && ownedMesses.length > 0;
-    if (profileRow?.active_role === "owner" || hasOwnedMess) {
-      router.replace(hasOwnedMess ? "/owner/kitchen" : "/owner/setup");
+    const hasOwnedMess = Boolean(ownedMesses && ownedMesses.length > 0);
+
+    // Query memberships
+    const { data: mems }: any = await supabase
+      .from("memberships")
+      .select("id, mess_id, status, messes (id, name, join_code)")
+      .eq("customer_id", user.id);
+
+    const hasMemberships = Boolean(mems && mems.length > 0);
+
+    if (hasOwnedMess) {
+      router.replace("/owner/kitchen");
+      return null;
+    }
+
+    if (profileRow?.active_role === "owner" && !hasMemberships) {
+      router.replace("/owner/setup");
       return null;
     }
 
@@ -75,12 +89,6 @@ export async function resolveCustomerMembership(
       phone: profileRow?.phone || "",
       email: user.email || "",
     };
-
-    // Query memberships
-    const { data: mems }: any = await supabase
-      .from("memberships")
-      .select("id, mess_id, status, messes (id, name, join_code)")
-      .eq("customer_id", user.id);
 
     if (!mems || mems.length === 0) {
       router.replace("/join");
@@ -140,7 +148,17 @@ export async function resolveOwnerMess(
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileRow?.active_role === "customer" || profileRow?.active_role === "student") {
+    // Query messes owned by authenticated owner
+    const { data: messes }: any = await supabase
+      .from("messes")
+      .select("id, name, join_code, slug, address, phone")
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false });
+
+    const hasOwnedMess = Boolean(messes && messes.length > 0);
+
+    // Only redirect to student flows if user owns 0 messes AND their profile role is student/customer
+    if (!hasOwnedMess && (profileRow?.active_role === "customer" || profileRow?.active_role === "student")) {
       const { data: mems }: any = await supabase
         .from("memberships")
         .select("id, status")
@@ -162,13 +180,6 @@ export async function resolveOwnerMess(
       phone: profileRow?.phone || "",
       email: user.email || "",
     };
-
-    // Query messes owned by authenticated owner
-    const { data: messes }: any = await supabase
-      .from("messes")
-      .select("id, name, join_code, slug, address, phone")
-      .eq("owner_id", user.id)
-      .order("created_at", { ascending: false });
 
     if (!messes || messes.length === 0) {
       router.replace("/owner/setup");
