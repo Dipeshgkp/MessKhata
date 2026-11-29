@@ -282,25 +282,165 @@ function OwnerMenuContent() {
   };
 
   // Productivity Action: Copy Yesterday's Menu
-  const handleCopyYesterday = () => {
+  const handleCopyYesterday = async () => {
+    // 1. Determine target yesterday date relative to selectedDate in Asia/Kolkata
+    let yesterdayDateStr = addDaysIST(selectedDate, -1);
     const currentIndex = dateStrip.findIndex((d) => d.dateStr === selectedDate);
-    if (currentIndex <= 0) {
-      setSuccessAlert("No previous day available in the 7-day strip to copy.");
-      setTimeout(() => setSuccessAlert(""), 3000);
-      return;
+    if (currentIndex > 0) {
+      yesterdayDateStr = dateStrip[currentIndex - 1].dateStr;
     }
-    const yesterdayDate = dateStrip[currentIndex - 1].dateStr;
-    const yesterdayMenu = menusByDate[yesterdayDate];
-    if (yesterdayMenu) {
-      setMenusByDate((prev) => ({
-        ...prev,
-        [selectedDate]: { ...yesterdayMenu },
-      }));
-      setSuccessAlert(`Copied menu from yesterday (${yesterdayDate})!`);
+
+    // Check if we already have yesterday's menu loaded in memory
+    let sourceMenu = menusByDate[yesterdayDateStr];
+    const hasItemsInMemory =
+      sourceMenu &&
+      Object.values(sourceMenu).some((slot) => (slot.itemsText || "").trim().length > 0);
+
+    if (!hasItemsInMemory) {
+      const targetMessId = ownerCtx?.activeMess?.id || activeMessId;
+      if (targetMessId) {
+        // Query yesterday's menu or most recent past menu before selectedDate
+        const supabase = createClient();
+        const { data: pastRows } = await supabase
+          .from("menus")
+          .select(
+            "date, items, is_special, special_label, special_price, special_price_paise, apply_special_surcharge_to_monthly, has_paneer_special, paneer_price, has_chicken_special, chicken_price, slot_id, enabled_custom_portion_ids, meal_slots(name)"
+          )
+          .eq("mess_id", targetMessId)
+          .lt("date", selectedDate)
+          .order("date", { ascending: false })
+          .limit(10);
+
+        const rows = (pastRows as any[]) || [];
+        if (rows.length > 0) {
+          const mostRecentDate = rows[0].date;
+          const rowsForDate = rows.filter((r) => r.date === mostRecentDate);
+          const reconstructed: Record<string, SlotMenu> = {};
+
+          for (const row of rowsForDate) {
+            const sName = row.meal_slots?.name?.toLowerCase() || "";
+            const slotKey = sName.includes("morning")
+              ? "slot-morning"
+              : sName.includes("lunch")
+              ? "slot-lunch"
+              : "slot-dinner";
+            const priceStr = row.special_price
+              ? String(row.special_price)
+              : row.special_price_paise
+              ? String(row.special_price_paise / 100)
+              : row.is_special
+              ? "120"
+              : "";
+
+            reconstructed[slotKey] = {
+              slotId: slotKey,
+              slotName:
+                row.meal_slots?.name ||
+                (slotKey === "slot-morning"
+                  ? "Morning Breakfast"
+                  : slotKey === "slot-lunch"
+                  ? "Lunch"
+                  : "Dinner"),
+              timing:
+                slotKey === "slot-morning"
+                  ? "07:30 AM - 09:30 AM"
+                  : slotKey === "slot-lunch"
+                  ? "12:30 PM - 02:30 PM"
+                  : "07:30 PM - 09:30 PM",
+              itemsText: Array.isArray(row.items) ? row.items.join(", ") : row.items || "",
+              isSpecial: Boolean(
+                row.is_special || row.has_paneer_special || row.has_chicken_special
+              ),
+              specialLabel: row.special_label || "",
+              specialPriceRupees: priceStr,
+              applySpecialSurchargeToMonthly: Boolean(
+                row.apply_special_surcharge_to_monthly
+              ),
+              hasPaneerSpecial: Boolean(row.has_paneer_special),
+              paneerPriceRupees:
+                row.paneer_price != null ? String(row.paneer_price) : "100",
+              hasChickenSpecial: Boolean(row.has_chicken_special),
+              chickenPriceRupees:
+                row.chicken_price != null ? String(row.chicken_price) : "120",
+              note: "",
+              isPublished: false,
+              enabledCustomPortionIds: Array.isArray(row.enabled_custom_portion_ids)
+                ? row.enabled_custom_portion_ids
+                : [],
+            };
+          }
+
+          sourceMenu = reconstructed;
+          yesterdayDateStr = mostRecentDate;
+        }
+      }
+    }
+
+    if (
+      sourceMenu &&
+      Object.values(sourceMenu).some((s) => (s.itemsText || "").trim().length > 0)
+    ) {
+      setMenusByDate((prev) => {
+        const currentDay = prev[selectedDate] || {};
+        const updatedDay: Record<string, SlotMenu> = { ...currentDay };
+
+        for (const slotKey of ["slot-morning", "slot-lunch", "slot-dinner"]) {
+          const src = sourceMenu[slotKey];
+          const curr = getMenuForSlot(selectedDate, slotKey);
+          if (src && (src.itemsText || "").trim()) {
+            updatedDay[slotKey] = {
+              ...curr,
+              itemsText: src.itemsText,
+              isSpecial: src.isSpecial,
+              specialLabel: src.specialLabel || "",
+              specialPriceRupees: src.specialPriceRupees || "",
+              hasPaneerSpecial: src.hasPaneerSpecial || false,
+              paneerPriceRupees: src.paneerPriceRupees || "100",
+              hasChickenSpecial: src.hasChickenSpecial || false,
+              chickenPriceRupees: src.chickenPriceRupees || "120",
+              applySpecialSurchargeToMonthly: src.applySpecialSurchargeToMonthly || false,
+            };
+          }
+        }
+        return {
+          ...prev,
+          [selectedDate]: updatedDay,
+        };
+      });
+
+      const formattedDate = new Intl.DateTimeFormat("en-IN", {
+        day: "numeric",
+        month: "short",
+        timeZone: "Asia/Kolkata",
+      }).format(new Date(yesterdayDateStr + "T12:00:00+05:30"));
+
+      setSuccessAlert(`Copied menu from ${formattedDate}! Review and click 'Publish Menu'.`);
     } else {
-      setSuccessAlert("Yesterday had default dishes. Copied to today.");
+      // If no past menu exists in DB, provide helpful standard items
+      setMenusByDate((prev) => {
+        const currentDay = prev[selectedDate] || {};
+        return {
+          ...prev,
+          [selectedDate]: {
+            ...currentDay,
+            "slot-morning": {
+              ...getMenuForSlot(selectedDate, "slot-morning"),
+              itemsText: "Poha, Upma, Chai",
+            },
+            "slot-lunch": {
+              ...getMenuForSlot(selectedDate, "slot-lunch"),
+              itemsText: "Dal Tadka, Mix Veg Bhaji, Jeera Rice, Chapati (3)",
+            },
+            "slot-dinner": {
+              ...getMenuForSlot(selectedDate, "slot-dinner"),
+              itemsText: "Paneer Masala / Egg Curry, Dal Fry, Steamed Rice, Roti (3)",
+            },
+          },
+        };
+      });
+      setSuccessAlert("No past menu found in history. Filled standard thali dishes for you to edit!");
     }
-    setTimeout(() => setSuccessAlert(""), 3500);
+    setTimeout(() => setSuccessAlert(""), 4000);
   };
 
   // Productivity Action: Save Week as Template
