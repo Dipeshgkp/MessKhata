@@ -108,19 +108,22 @@ function LoginContent() {
 
   const supabase = createClient();
 
-  const resolvePostLoginDestination = async (userId?: string, role: "student" | "owner" = selectedRole): Promise<string> => {
-    if (role === "owner" && userId) {
+  const resolvePostLoginDestination = async (userId?: string, fallbackRole: "student" | "owner" = selectedRole): Promise<string> => {
+    if (userId) {
       try {
-        const { data: ownedMesses } = await supabase
-          .from("messes")
-          .select("id")
-          .eq("owner_id", userId)
-          .limit(1);
+        const [profileRes, messesRes, memsRes] = await Promise.all([
+          supabase.from("profiles").select("active_role").eq("id", userId).maybeSingle(),
+          supabase.from("messes").select("id").eq("owner_id", userId).limit(1),
+          supabase.from("memberships").select("id, status").eq("customer_id", userId),
+        ]);
 
-        const hasMess = ownedMesses && ownedMesses.length > 0;
-        if (hasMess) {
+        const activeRole = (profileRes.data as any)?.active_role;
+        const ownedMesses = messesRes.data || [];
+        const hasOwnedMess = ownedMesses.length > 0;
+        const isOwner = activeRole === "owner" || hasOwnedMess || fallbackRole === "owner";
+
+        if (isOwner) {
           // Existing owner with an active mess -> ALWAYS route to kitchen dashboard
-          // Ignore stale ?redirect=/owner/setup unless user requested specific subpage
           if (
             redirectParam &&
             redirectParam.startsWith("/owner") &&
@@ -129,16 +132,27 @@ function LoginContent() {
           ) {
             return redirectParam;
           }
-          return "/owner/kitchen";
+          return hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
         }
+
+        // Student / customer path
+        if (redirectParam && !redirectParam.startsWith("/owner")) {
+          return redirectParam;
+        }
+
+        const mems = memsRes.data || [];
+        const hasApproved = mems.some((m: any) => m.status === "approved" || m.status === "active");
+        if (hasApproved) return "/customer/today";
+        const hasPending = mems.some((m: any) => m.status === "pending");
+        if (hasPending) return "/customer/pending";
+        return "/join";
       } catch (e) {
-        console.warn("Could not determine owner mess status:", e);
+        console.warn("Could not determine user status:", e);
       }
-      return "/owner/setup";
     }
 
     if (redirectParam) return redirectParam;
-    return role === "owner" ? "/owner/setup" : "/join";
+    return fallbackRole === "owner" ? "/owner/setup" : "/join";
   };
 
   const getDestinationUrl = () => {
@@ -154,14 +168,7 @@ function LoginContent() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user && isMounted) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("active_role")
-            .eq("id", session.user.id)
-            .maybeSingle();
-
-          const activeRole = (profile as any)?.active_role === "owner" ? "owner" : selectedRole;
-          const target = await resolvePostLoginDestination(session.user.id, activeRole);
+          const target = await resolvePostLoginDestination(session.user.id);
           if (isMounted) {
             router.replace(target);
           }

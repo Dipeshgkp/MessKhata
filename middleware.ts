@@ -74,22 +74,46 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("active_role")
-      .eq("id", user.id)
-      .maybeSingle();
+    const [profileRes, messesRes, memsRes] = await Promise.all([
+      supabase.from("profiles").select("active_role").eq("id", user.id).maybeSingle(),
+      supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
+      supabase.from("memberships").select("id, status").eq("customer_id", user.id),
+    ]);
 
-    const activeRole = profile?.active_role;
+    const activeRole = profileRes.data?.active_role;
+    const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
+    const isOwner = activeRole === "owner" || hasOwnedMess;
+    const mems = memsRes.data || [];
+    const hasApprovedMem = mems.some((m: any) => m.status === "approved" || m.status === "active");
+    const hasPendingMem = mems.some((m: any) => m.status === "pending");
+
+    const ownerDestination = hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
+    const studentDestination = hasApprovedMem
+      ? "/customer/today"
+      : hasPendingMem
+      ? "/customer/pending"
+      : "/join";
 
     // Logged-in user visiting /login directly -> route to their active dashboard
     if (pathname === "/login") {
       const url = request.nextUrl.clone();
-      if (activeRole === "owner") {
-        url.pathname = "/owner/kitchen";
+      if (isOwner) {
+        url.pathname = ownerDestination;
         return NextResponse.redirect(url);
-      } else if (activeRole === "customer" || activeRole === "student") {
-        url.pathname = "/customer/today";
+      } else {
+        url.pathname = studentDestination;
+        return NextResponse.redirect(url);
+      }
+    }
+
+    // Direct /owner access
+    if (pathname === "/owner") {
+      const url = request.nextUrl.clone();
+      if (isOwner) {
+        url.pathname = ownerDestination;
+        return NextResponse.redirect(url);
+      } else {
+        url.pathname = studentDestination;
         return NextResponse.redirect(url);
       }
     }
@@ -102,35 +126,26 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(url);
       }
 
-      const { data: ownedMesses } = await supabase
-        .from("messes")
-        .select("id")
-        .eq("owner_id", user.id)
-        .limit(1);
-
-      const hasOwnedMess = Boolean(ownedMesses && ownedMesses.length > 0);
-      const isOwner = activeRole === "owner" || hasOwnedMess;
-
       if (isOwner) {
-        url.pathname = hasOwnedMess ? "/owner/kitchen" : "/owner/setup";
+        url.pathname = ownerDestination;
         return NextResponse.redirect(url);
-      } else if (activeRole === "customer" || activeRole === "student") {
-        url.pathname = "/customer/today";
+      } else {
+        url.pathname = studentDestination;
         return NextResponse.redirect(url);
       }
     }
 
     // Student accounts cannot access any /owner/* routes
-    if (pathname.startsWith("/owner") && (activeRole === "customer" || activeRole === "student")) {
+    if (pathname.startsWith("/owner") && !isOwner) {
       const url = request.nextUrl.clone();
-      url.pathname = "/customer/today";
+      url.pathname = studentDestination;
       return NextResponse.redirect(url);
     }
 
     // Owner accounts cannot access any /customer/* routes
-    if (pathname.startsWith("/customer") && activeRole === "owner") {
+    if (pathname.startsWith("/customer") && isOwner) {
       const url = request.nextUrl.clone();
-      url.pathname = "/owner/kitchen";
+      url.pathname = ownerDestination;
       return NextResponse.redirect(url);
     }
   }

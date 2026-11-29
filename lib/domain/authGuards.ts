@@ -58,8 +58,15 @@ export async function resolveCustomerMembership(
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileRow?.active_role === "owner") {
-      router.replace("/owner/kitchen");
+    const { data: ownedMesses } = await supabase
+      .from("messes")
+      .select("id")
+      .eq("owner_id", user.id)
+      .limit(1);
+
+    const hasOwnedMess = ownedMesses && ownedMesses.length > 0;
+    if (profileRow?.active_role === "owner" || hasOwnedMess) {
+      router.replace(hasOwnedMess ? "/owner/kitchen" : "/owner/setup");
       return null;
     }
 
@@ -80,7 +87,7 @@ export async function resolveCustomerMembership(
       return null;
     }
 
-    const approvedMem = mems.find((m: any) => m.status === "approved");
+    const approvedMem = mems.find((m: any) => m.status === "approved" || m.status === "active");
     if (!approvedMem) {
       if (mems.some((m: any) => m.status === "pending")) {
         router.replace("/customer/pending");
@@ -134,7 +141,19 @@ export async function resolveOwnerMess(
       .maybeSingle();
 
     if (profileRow?.active_role === "customer" || profileRow?.active_role === "student") {
-      router.replace("/customer/today");
+      const { data: mems }: any = await supabase
+        .from("memberships")
+        .select("id, status")
+        .eq("customer_id", user.id);
+      const hasApproved = mems?.some((m: any) => m.status === "approved" || m.status === "active");
+      const hasPending = mems?.some((m: any) => m.status === "pending");
+      if (hasApproved) {
+        router.replace("/customer/today");
+      } else if (hasPending) {
+        router.replace("/customer/pending");
+      } else {
+        router.replace("/join");
+      }
       return null;
     }
 

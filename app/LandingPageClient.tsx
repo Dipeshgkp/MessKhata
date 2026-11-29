@@ -74,7 +74,7 @@ export default function LandingPageClient() {
 
         const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
         const mems = memsRes.data || [];
-        const hasApprovedMembership = mems.some((m: any) => m.status === "approved");
+        const hasApprovedMembership = mems.some((m: any) => m.status === "approved" || m.status === "active");
         const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
         if (!isFounder) {
@@ -190,29 +190,29 @@ export default function LandingPageClient() {
                 >
                   <span className="hidden sm:inline">
                     {userSession.role === "founder"
-                      ? "Open Admin Panel"
+                      ? "Admin Panel →"
                       : userSession.hasOwnedMess
-                        ? "Open Kitchen Dashboard"
+                        ? "Kitchen Dashboard →"
                         : userSession.role === "owner"
-                          ? "Complete Mess Setup"
+                          ? "Set Up Mess →"
                           : userSession.hasApprovedMembership
-                            ? "Open My Khata"
+                            ? "Today's Meal →"
                             : userSession.hasPendingMembership
-                              ? "View Pending Request"
-                              : `${t("findJoinMess")}`}
+                              ? "Pending Approval →"
+                              : `${t("findJoinMess")} →`}
                   </span>
                   <span className="sm:hidden">
                     {userSession.role === "founder"
-                      ? "Admin"
+                      ? "Admin →"
                       : userSession.hasOwnedMess
-                        ? "Kitchen"
+                        ? "Kitchen →"
                         : userSession.role === "owner"
-                          ? "Setup"
+                          ? "Setup →"
                           : userSession.hasApprovedMembership
-                            ? "My Khata"
+                            ? "Today's Meal →"
                             : userSession.hasPendingMembership
-                              ? "Pending"
-                              : "Join"}
+                              ? "Pending →"
+                              : "Join →"}
                   </span>
                 </Link>
 

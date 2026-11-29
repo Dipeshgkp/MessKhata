@@ -75,7 +75,7 @@ function JoinFinderContent() {
 
         const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
         const mems = memsRes.data || [];
-        const hasApprovedMembership = mems.some((m: any) => m.status === "approved");
+        const hasApprovedMembership = mems.some((m: any) => m.status === "approved" || m.status === "active");
         const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
         if (!isFounder) {
@@ -190,8 +190,8 @@ function JoinFinderContent() {
                     href="/customer/today"
                     className="h-9 px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#0F5132] text-white hover:bg-[#0B3D26] whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition-colors select-none"
                   >
-                    <span className="hidden sm:inline">My Khata</span>
-                    <span className="sm:hidden">Khata</span>
+                    <span className="hidden sm:inline">Today&apos;s Meal</span>
+                    <span className="sm:hidden">Meal</span>
                     &rarr;
                   </Link>
                 ) : userSession.hasPendingMembership ? (
@@ -199,7 +199,9 @@ function JoinFinderContent() {
                     href="/customer/pending"
                     className="h-9 px-3 text-xs sm:text-sm font-semibold rounded-lg bg-[#FFFAEB] text-[#B54708] border border-[#FEDF89] hover:bg-[#FEF0C7] whitespace-nowrap inline-flex items-center gap-1.5 shadow-sm transition-colors select-none"
                   >
-                    Pending &rarr;
+                    <span className="hidden sm:inline">Pending Approval</span>
+                    <span className="sm:hidden">Pending</span>
+                    &rarr;
                   </Link>
                 ) : null}
 

@@ -68,9 +68,14 @@ export default async function Page({ searchParams }: PageProps) {
       const hasApprovedMembership = mems.some(
         (m: any) => m.status === "approved" || m.status === "active"
       );
+      const hasPendingMembership = mems.some((m: any) => m.status === "pending");
 
-      if (hasApprovedMembership || profileRole === "customer" || profileRole === "student") {
+      if (hasApprovedMembership) {
         redirect("/customer/today");
+      } else if (hasPendingMembership) {
+        redirect("/customer/pending");
+      } else {
+        redirect("/join");
       }
     }
   }
