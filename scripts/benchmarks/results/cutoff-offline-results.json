@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-12-24T09:37:25.913Z",
+  "cutoffEval1000Calls": {
+    "minMs": 128.309,
+    "avgMs": 141.552,
+    "medianMs": 140.979,
+    "p95Ms": 154.956,
+    "maxMs": 154.956,
+    "opsPerSec": 7065,
+    "runsMs": [
+      154.956,
+      149.35,
+      128.309,
+      134.166,
+      140.979
+    ]
+  },
+  "serverCutoffEval1000Calls": {
+    "minMs": 108.535,
+    "avgMs": 118.193,
+    "medianMs": 119.279,
+    "p95Ms": 128.503,
+    "maxMs": 128.503,
+    "opsPerSec": 8461,
+    "runsMs": [
+      108.535,
+      119.279,
+      128.503,
+      123.646,
+      111.004
+    ]
+  },
+  "rateLimiter5000Checks": {
+    "minMs": 3.69,
+    "avgMs": 9.681,
+    "medianMs": 4.966,
+    "p95Ms": 23.647,
+    "maxMs": 23.647,
+    "opsPerSec": 516501,
+    "runsMs": [
+      4.866,
+      23.647,
+      11.235,
+      4.966,
+      3.69
+    ],
+    "lastRunAllowed": 4000,
+    "lastRunBlocked": 1000,
+    "otpFirstAllowed": true,
+    "otpCooldownBlocked": true
+  },
+  "offlineQueueSync200Items": {
+    "minMs": 34.058,
+    "avgMs": 37.408,
+    "medianMs": 37.148,
+    "p95Ms": 43.188,
+    "maxMs": 43.188,
+    "opsPerSec": 5346,
+    "runsMs": [
+      43.188,
+      37.932,
+      37.148,
+      34.058,
+      34.715
+    ],
+    "lastSyncResult": {
+      "syncedCount": 100,
+      "expiredCount": 100
+    },
+    "remainingInQueueAfterSync": 0,
+    "expiredEventsDispatched": 100
+  }
+}

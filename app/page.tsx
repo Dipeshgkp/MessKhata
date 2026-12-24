@@ -27,17 +27,12 @@ export default async function Page({ searchParams }: PageProps) {
       const founderAllowlist = (process.env.FOUNDER_ADMIN_EMAILS || "")
         .split(",")
         .map((e) => e.trim().toLowerCase())
-        .filter(Boolean)
-        .concat(["founder@messkhata.in", "admin@messkhata.in", "dpyadav4200@gmail.com"]);
-
-      if (founderAllowlist.includes(userEmail)) {
-        redirect("/admin");
-      }
+        .filter(Boolean);
 
       const [profileRes, messesRes, memsRes] = await Promise.all([
         supabase
           .from("profiles")
-          .select("role, active_role")
+          .select("role, active_role, is_super_admin")
           .eq("id", user.id)
           .maybeSingle(),
         supabase
@@ -52,6 +47,9 @@ export default async function Page({ searchParams }: PageProps) {
       ]);
 
       const profileData = profileRes.data as any;
+      if (profileData?.is_super_admin || founderAllowlist.includes(userEmail)) {
+        redirect("/admin");
+      }
       const profileRole = profileData?.role || profileData?.active_role;
       const ownedMesses = messesRes.data || [];
       const hasOwnedMess = ownedMesses.length > 0;

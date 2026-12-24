@@ -11,7 +11,7 @@ const cronMatch = envContent.match(/CRON_SECRET=(.*)/);
 
 const supabaseUrl = urlMatch ? urlMatch[1].trim() : "";
 const serviceRoleKey = keyMatch ? keyMatch[1].trim() : "";
-const cronSecret = cronMatch ? cronMatch[1].trim() : "messkhata_cron_secret_2026";
+const cronSecret = cronMatch ? cronMatch[1].trim() : process.env.CRON_SECRET || "";
 
 const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { autoRefreshToken: false, persistSession: false },

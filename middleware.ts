@@ -68,10 +68,17 @@ export async function middleware(request: NextRequest) {
     const founderAllowlist = (process.env.FOUNDER_ADMIN_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())
-      .filter(Boolean)
-      .concat(["founder@messkhata.in", "admin@messkhata.in", "dpyadav4200@gmail.com"]);
+      .filter(Boolean);
 
-    const isFounder = founderAllowlist.includes(userEmail);
+    const [profileRes, messesRes, memsRes] = await Promise.all([
+      supabase.from("profiles").select("active_role, is_super_admin").eq("id", user.id).maybeSingle(),
+      supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
+      supabase.from("memberships").select("id, status").eq("customer_id", user.id),
+    ]);
+
+    const isFounder =
+      Boolean((profileRes.data as any)?.is_super_admin) ||
+      founderAllowlist.includes(userEmail);
 
     // Founder Admin is cleanly scoped to /admin/* and cannot leak into owner or student flows
     if (isFounder && (pathname.startsWith("/owner") || pathname.startsWith("/customer"))) {
@@ -79,12 +86,6 @@ export async function middleware(request: NextRequest) {
       url.pathname = "/admin";
       return NextResponse.redirect(url);
     }
-
-    const [profileRes, messesRes, memsRes] = await Promise.all([
-      supabase.from("profiles").select("active_role").eq("id", user.id).maybeSingle(),
-      supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
-      supabase.from("memberships").select("id, status").eq("customer_id", user.id),
-    ]);
 
     const activeRole = profileRes.data?.active_role;
     const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);

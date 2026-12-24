@@ -63,19 +63,14 @@ export default function LandingPageClient({
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (user) {
-        const userEmail = (user.email || "").trim().toLowerCase();
-        const founderAllowlist = (process.env.NEXT_PUBLIC_FOUNDER_ADMIN_EMAILS || "founder@messkhata.in,admin@messkhata.in,dpyadav4200@gmail.com")
-          .split(",")
-          .map((e) => e.trim().toLowerCase());
-        const isFounder = founderAllowlist.includes(userEmail);
-
-        let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
-
         const [profileRes, messesRes, memsRes] = await Promise.all([
-          supabase.from("profiles").select("active_role, full_name").eq("id", user.id).maybeSingle(),
+          supabase.from("profiles").select("active_role, full_name, is_super_admin").eq("id", user.id).maybeSingle(),
           supabase.from("messes").select("id").eq("owner_id", user.id).limit(1),
           supabase.from("memberships").select("id, status").eq("customer_id", user.id),
         ]);
+
+        const isFounder = Boolean((profileRes.data as any)?.is_super_admin);
+        let role: "owner" | "customer" | "founder" = isFounder ? "founder" : "customer";
 
         const hasOwnedMess = Boolean(messesRes.data && messesRes.data.length > 0);
         const mems = memsRes.data || [];

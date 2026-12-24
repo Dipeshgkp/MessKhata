@@ -1,0 +1,201 @@
+{
+  "timestamp": "2026-12-22T17:57:53.060Z",
+  "serverMode": "next start (production)",
+  "http": {
+    "health": {
+      "statusObserved": 200,
+      "sequentialRuns": 15,
+      "errorCount": 0,
+      "sequentialLatency": {
+        "minMs": 4.97,
+        "avgMs": 8.57,
+        "medianMs": 8.26,
+        "p95Ms": 14.5,
+        "maxMs": 14.5
+      },
+      "concurrency": {
+        "c10": {
+          "concurrency": 10,
+          "wallTimeMs": 47.58,
+          "throughputReqPerSec": 210.2,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 42.88,
+            "avgMs": 44.68,
+            "medianMs": 45.23,
+            "p95Ms": 45.65,
+            "maxMs": 45.65
+          }
+        },
+        "c25": {
+          "concurrency": 25,
+          "wallTimeMs": 119.74,
+          "throughputReqPerSec": 208.8,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 102.29,
+            "avgMs": 109.73,
+            "medianMs": 108.65,
+            "p95Ms": 116.49,
+            "maxMs": 116.75
+          }
+        },
+        "c50": {
+          "concurrency": 50,
+          "wallTimeMs": 268.63,
+          "throughputReqPerSec": 186.1,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 247.33,
+            "avgMs": 252,
+            "medianMs": 249.71,
+            "p95Ms": 257.87,
+            "maxMs": 258.26
+          }
+        }
+      }
+    },
+    "ssrLandingDiscovery": {
+      "statusObserved": 200,
+      "sequentialRuns": 10,
+      "errorCount": 0,
+      "sequentialLatency": {
+        "minMs": 275.93,
+        "avgMs": 431.65,
+        "medianMs": 340.62,
+        "p95Ms": 1109.03,
+        "maxMs": 1109.03
+      },
+      "concurrency": {
+        "c10": {
+          "concurrency": 10,
+          "wallTimeMs": 1416.79,
+          "throughputReqPerSec": 7.1,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 358.81,
+            "avgMs": 799.52,
+            "medianMs": 1077.91,
+            "p95Ms": 1416.26,
+            "maxMs": 1416.26
+          }
+        },
+        "c25": {
+          "concurrency": 25,
+          "wallTimeMs": 1312.63,
+          "throughputReqPerSec": 19,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 367.7,
+            "avgMs": 684.85,
+            "medianMs": 690.16,
+            "p95Ms": 967.73,
+            "maxMs": 1310.34
+          }
+        },
+        "c50": {
+          "concurrency": 50,
+          "wallTimeMs": 1223.42,
+          "throughputReqPerSec": 40.9,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 590.74,
+            "avgMs": 860.67,
+            "medianMs": 901.28,
+            "p95Ms": 1148.82,
+            "maxMs": 1218.35
+          }
+        }
+      }
+    },
+    "middlewareAuthRedirect": {
+      "statusObserved": 307,
+      "sequentialRuns": 15,
+      "errorCount": 0,
+      "sequentialLatency": {
+        "minMs": 2.47,
+        "avgMs": 3.55,
+        "medianMs": 3.4,
+        "p95Ms": 5.08,
+        "maxMs": 5.08
+      },
+      "concurrency": {
+        "c10": {
+          "concurrency": 10,
+          "wallTimeMs": 27.7,
+          "throughputReqPerSec": 361.1,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 4.05,
+            "avgMs": 14.77,
+            "medianMs": 15.7,
+            "p95Ms": 26.03,
+            "maxMs": 26.03
+          }
+        },
+        "c25": {
+          "concurrency": 25,
+          "wallTimeMs": 76.36,
+          "throughputReqPerSec": 327.4,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 4.82,
+            "avgMs": 41.57,
+            "medianMs": 42.43,
+            "p95Ms": 69.75,
+            "maxMs": 72.55
+          }
+        },
+        "c50": {
+          "concurrency": 50,
+          "wallTimeMs": 117.4,
+          "throughputReqPerSec": 425.9,
+          "errorRatePct": 0,
+          "perRequest": {
+            "minMs": 7.88,
+            "avgMs": 54.99,
+            "medianMs": 55.25,
+            "p95Ms": 105.74,
+            "maxMs": 111.08
+          }
+        }
+      }
+    }
+  },
+  "database": {
+    "publicDiscoveryQuery": {
+      "rowCount": 1,
+      "latency": {
+        "minMs": 117.37,
+        "avgMs": 154.78,
+        "medianMs": 128.12,
+        "p95Ms": 269.03,
+        "maxMs": 269.03
+      }
+    },
+    "mealEntriesIndexedQuery": {
+      "rowCount": 0,
+      "latency": {
+        "minMs": 100.43,
+        "avgMs": 115.33,
+        "medianMs": 115.8,
+        "p95Ms": 132.53,
+        "maxMs": 132.53
+      }
+    },
+    "membershipsIndexedQuery": {
+      "rowCount": 0,
+      "latency": {
+        "minMs": 109.91,
+        "avgMs": 119.47,
+        "medianMs": 118.2,
+        "p95Ms": 129.42,
+        "maxMs": 129.42
+      }
+    },
+    "rlsIsolationCheck": {
+      "anonMealRowsReturned": 0,
+      "anonLedgerRowsReturned": 0
+    }
+  }
+}

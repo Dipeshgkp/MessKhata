@@ -34,15 +34,6 @@ export async function requireFounderAdmin(currentPath = "/admin"): Promise<Found
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-  // If in local development and enable_demo_personas is true, allow default founder emails
-  if (process.env.NODE_ENV !== "production") {
-    if (!allowlist.includes("founder@messkhata.in")) allowlist.push("founder@messkhata.in");
-    if (!allowlist.includes("admin@messkhata.in")) allowlist.push("admin@messkhata.in");
-    if (process.env.SUPPORT_FORWARD_EMAIL && !allowlist.includes(process.env.SUPPORT_FORWARD_EMAIL.toLowerCase())) {
-      allowlist.push(process.env.SUPPORT_FORWARD_EMAIL.toLowerCase());
-    }
-  }
-
   let isFounder = allowlist.includes(userEmail);
 
   // 2. Check profiles.is_super_admin fallback if not on allowlist

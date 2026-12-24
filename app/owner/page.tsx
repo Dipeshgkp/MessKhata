@@ -17,17 +17,12 @@ export default async function OwnerRootPage() {
   const founderAllowlist = (process.env.FOUNDER_ADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-    .concat(["founder@messkhata.in", "admin@messkhata.in", "dpyadav4200@gmail.com"]);
-
-  if (founderAllowlist.includes(userEmail)) {
-    redirect("/admin");
-  }
+    .filter(Boolean);
 
   const [profileRes, messesRes, memsRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("role, active_role")
+      .select("role, active_role, is_super_admin")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -40,6 +35,10 @@ export default async function OwnerRootPage() {
       .select("id, status")
       .eq("customer_id", user.id),
   ]);
+
+  if ((profileRes.data as any)?.is_super_admin || founderAllowlist.includes(userEmail)) {
+    redirect("/admin");
+  }
 
   const profileData = profileRes.data as any;
   const activeRole = profileData?.active_role || profileData?.role;

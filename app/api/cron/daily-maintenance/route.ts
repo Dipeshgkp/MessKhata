@@ -60,22 +60,17 @@ async function handleCron(request: NextRequest) {
     request.nextUrl.searchParams.get("secret");
   const configuredSecret = process.env.CRON_SECRET;
 
-  if (process.env.NODE_ENV === "production" && !configuredSecret) {
+  if (!configuredSecret) {
     return NextResponse.json(
-      { success: false, error: "CRON_SECRET is not configured on the production server" },
+      { success: false, error: "CRON_SECRET is not configured on the server" },
       { status: 500 }
     );
   }
 
   const isAuthorized =
-    (configuredSecret &&
-      (authHeader === `Bearer ${configuredSecret}` ||
-        cronSecretHeader === configuredSecret ||
-        querySecret === configuredSecret)) ||
-    (process.env.NODE_ENV === "development" &&
-      (!configuredSecret ||
-        authHeader === `Bearer messkhata_cron_secret_2026` ||
-        querySecret === "messkhata_cron_secret_2026"));
+    authHeader === `Bearer ${configuredSecret}` ||
+    cronSecretHeader === configuredSecret ||
+    querySecret === configuredSecret;
 
   if (!isAuthorized) {
     return NextResponse.json(

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireMembershipAccess } from "@/lib/auth/serverAuth";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
 import { sendNotification, sendOwnerNotification } from "@/lib/notifications/notificationHelper";
 
@@ -211,6 +212,11 @@ export async function applyCustomerPauseAction(input: {
   const daysCount = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
   try {
+    const auth = await requireMembershipAccess(membershipId, "student");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin: any = createAdminClient();
 
     // 1. Insert pause record
@@ -1036,6 +1042,11 @@ export async function updateDefaultSpecialChoiceAction(input: {
   defaultChoice: "paneer" | "chicken";
 }): Promise<ActionResponse> {
   try {
+    const auth = await requireMembershipAccess(input.membershipId, "student");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
     const { error } = await admin
       .from("memberships")

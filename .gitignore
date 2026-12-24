@@ -52,3 +52,12 @@ raw-recordings/
 QA_1000_BUG_REPORT.md
 qa_results_1000.json
 public/screenshots/qa-audit/
+
+# Local interview study guide (kept outside public repo)
+INTERVIEW_PREPARATION.md
+
+# Local OS / Editor files
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

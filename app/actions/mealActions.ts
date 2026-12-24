@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireMembershipAccess } from "@/lib/auth/serverAuth";
 import { getMealCutoffStatus } from "@/lib/domain/cutoff";
 import { sendOwnerNotification } from "@/lib/notifications/notificationHelper";
 
@@ -499,6 +500,11 @@ export async function ensureMealEntriesForStudentAction(params: {
   dateStr: string;
 }): Promise<MealActionResponse> {
   try {
+    const auth = await requireMembershipAccess(params.membershipId, "either");
+    if (!auth.ok || auth.messId !== params.messId) {
+      return { success: false, message: auth.ok ? "Forbidden: Membership does not belong to this mess." : auth.message };
+    }
+
     const admin = createAdminClient();
 
     // 1. Fetch active meal slots for this mess

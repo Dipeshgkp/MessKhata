@@ -1,0 +1,264 @@
+{
+  "timestamp": "2026-12-24T09:37:17.973Z",
+  "nodeVersion": "v22.19.0",
+  "platform": "win32",
+  "arch": "x64",
+  "workloads": {
+    "100": {
+      "studentCount": 100,
+      "mealRecordsProcessed": 6000,
+      "billingAccuracyMatched": "100/100",
+      "billingAccuracyPct": 100,
+      "billingStats": {
+        "minMs": 7.984,
+        "avgMs": 8.558,
+        "medianMs": 8.267,
+        "p95Ms": 10.068,
+        "maxMs": 10.068,
+        "runsMs": [
+          8.46,
+          10.068,
+          7.984,
+          8.008,
+          8.267
+        ],
+        "throughputPerSec": 11686,
+        "peakHeapDeltaMB": 0.448,
+        "avgCpuMs": 6.2
+      },
+      "rollingAttendanceEntriesGenerated": 2600,
+      "attendanceStats": {
+        "minMs": 1.849,
+        "avgMs": 2.245,
+        "medianMs": 2.079,
+        "p95Ms": 3.002,
+        "maxMs": 3.002,
+        "runsMs": [
+          2.079,
+          3.002,
+          2.028,
+          2.264,
+          1.849
+        ],
+        "throughputPerSec": 1158336,
+        "peakHeapDeltaMB": 1.363,
+        "avgCpuMs": 0
+      },
+      "kitchenKPIsSummary": {
+        "totalPlatesToCook": 80,
+        "skippedPlates": 20,
+        "paneerPlates": 12,
+        "chickenPlates": 7
+      },
+      "kitchenStats": {
+        "minMs": 0.007,
+        "avgMs": 0.01,
+        "medianMs": 0.007,
+        "p95Ms": 0.019,
+        "maxMs": 0.019,
+        "runsMs": [
+          0.019,
+          0.008,
+          0.007,
+          0.007,
+          0.007
+        ],
+        "throughputPerSec": 10183299,
+        "peakHeapDeltaMB": 0.005,
+        "avgCpuMs": 0
+      }
+    },
+    "500": {
+      "studentCount": 500,
+      "mealRecordsProcessed": 30000,
+      "billingAccuracyMatched": "500/500",
+      "billingAccuracyPct": 100,
+      "billingStats": {
+        "minMs": 39.522,
+        "avgMs": 42.118,
+        "medianMs": 42.404,
+        "p95Ms": 43.27,
+        "maxMs": 43.27,
+        "runsMs": [
+          39.522,
+          42.4,
+          42.404,
+          42.994,
+          43.27
+        ],
+        "throughputPerSec": 11871,
+        "peakHeapDeltaMB": 1.626,
+        "avgCpuMs": 46.8
+      },
+      "rollingAttendanceEntriesGenerated": 13000,
+      "attendanceStats": {
+        "minMs": 2.665,
+        "avgMs": 6.552,
+        "medianMs": 5.708,
+        "p95Ms": 14.311,
+        "maxMs": 14.311,
+        "runsMs": [
+          14.311,
+          7.268,
+          5.708,
+          2.811,
+          2.665
+        ],
+        "throughputPerSec": 1984000,
+        "peakHeapDeltaMB": 6.725,
+        "avgCpuMs": 18.8
+      },
+      "kitchenKPIsSummary": {
+        "totalPlatesToCook": 400,
+        "skippedPlates": 100,
+        "paneerPlates": 57,
+        "chickenPlates": 31
+      },
+      "kitchenStats": {
+        "minMs": 0.034,
+        "avgMs": 0.036,
+        "medianMs": 0.035,
+        "p95Ms": 0.04,
+        "maxMs": 0.04,
+        "runsMs": [
+          0.035,
+          0.038,
+          0.04,
+          0.034,
+          0.034
+        ],
+        "throughputPerSec": 13912076,
+        "peakHeapDeltaMB": 0.02,
+        "avgCpuMs": 0
+      }
+    },
+    "1000": {
+      "studentCount": 1000,
+      "mealRecordsProcessed": 60000,
+      "billingAccuracyMatched": "1000/1000",
+      "billingAccuracyPct": 100,
+      "billingStats": {
+        "minMs": 72.923,
+        "avgMs": 75.883,
+        "medianMs": 75.83,
+        "p95Ms": 80.497,
+        "maxMs": 80.497,
+        "runsMs": [
+          80.497,
+          77.144,
+          75.83,
+          72.923,
+          73.024
+        ],
+        "throughputPerSec": 13178,
+        "peakHeapDeltaMB": 2.796,
+        "avgCpuMs": 78
+      },
+      "rollingAttendanceEntriesGenerated": 26000,
+      "attendanceStats": {
+        "minMs": 4.51,
+        "avgMs": 5.143,
+        "medianMs": 5.347,
+        "p95Ms": 5.623,
+        "maxMs": 5.623,
+        "runsMs": [
+          5.623,
+          4.665,
+          5.567,
+          5.347,
+          4.51
+        ],
+        "throughputPerSec": 5055848,
+        "peakHeapDeltaMB": 10.796,
+        "avgCpuMs": 6.2
+      },
+      "kitchenKPIsSummary": {
+        "totalPlatesToCook": 800,
+        "skippedPlates": 200,
+        "paneerPlates": 114,
+        "chickenPlates": 62
+      },
+      "kitchenStats": {
+        "minMs": 0.069,
+        "avgMs": 0.085,
+        "medianMs": 0.069,
+        "p95Ms": 0.141,
+        "maxMs": 0.141,
+        "runsMs": [
+          0.076,
+          0.141,
+          0.069,
+          0.069,
+          0.069
+        ],
+        "throughputPerSec": 11809164,
+        "peakHeapDeltaMB": 0.039,
+        "avgCpuMs": 0
+      }
+    },
+    "5000": {
+      "studentCount": 5000,
+      "mealRecordsProcessed": 300000,
+      "billingAccuracyMatched": "5000/5000",
+      "billingAccuracyPct": 100,
+      "billingStats": {
+        "minMs": 377.042,
+        "avgMs": 463.345,
+        "medianMs": 478.953,
+        "p95Ms": 534.999,
+        "maxMs": 534.999,
+        "runsMs": [
+          377.042,
+          412.232,
+          534.999,
+          513.502,
+          478.953
+        ],
+        "throughputPerSec": 10791,
+        "peakHeapDeltaMB": 13.425,
+        "avgCpuMs": 456.4
+      },
+      "rollingAttendanceEntriesGenerated": 130000,
+      "attendanceStats": {
+        "minMs": 25.544,
+        "avgMs": 26.638,
+        "medianMs": 26.022,
+        "p95Ms": 28.041,
+        "maxMs": 28.041,
+        "runsMs": [
+          25.985,
+          27.599,
+          25.544,
+          26.022,
+          28.041
+        ],
+        "throughputPerSec": 4880191,
+        "peakHeapDeltaMB": 6.791,
+        "avgCpuMs": 28
+      },
+      "kitchenKPIsSummary": {
+        "totalPlatesToCook": 4000,
+        "skippedPlates": 1000,
+        "paneerPlates": 572,
+        "chickenPlates": 312
+      },
+      "kitchenStats": {
+        "minMs": 0.037,
+        "avgMs": 0.046,
+        "medianMs": 0.043,
+        "p95Ms": 0.059,
+        "maxMs": 0.059,
+        "runsMs": [
+          0.059,
+          0.048,
+          0.043,
+          0.041,
+          0.037
+        ],
+        "throughputPerSec": 109217999,
+        "peakHeapDeltaMB": 0.001,
+        "avgCpuMs": 0
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireNotificationOwner } from "@/lib/auth/serverAuth";
 import { ActionResponse } from "./customerActions";
 import { formatNotificationRelativeTime } from "@/lib/notifications/notificationHelper";
 
@@ -140,11 +141,17 @@ export async function fetchNotificationsAction(
  */
 export async function markNotificationReadAction(notificationId: string): Promise<ActionResponse> {
   try {
+    const auth = await requireNotificationOwner(notificationId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin: any = createAdminClient();
     await admin
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
-      .eq("id", notificationId);
+      .eq("id", notificationId)
+      .eq("user_id", auth.userId);
   } catch (err) {
     console.warn("markNotificationReadAction notice:", err);
   }

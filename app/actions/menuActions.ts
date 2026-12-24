@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireMessOwner } from "@/lib/auth/serverAuth";
 import { sendBulkMessNotification } from "@/lib/notifications/notificationHelper";
 import { formatTime12h } from "@/lib/utils/timeFormat";
 
@@ -35,6 +36,11 @@ export async function saveDailyMenuAction(input: {
   slots: DailyMenuSlotInput[];
 }): Promise<ActionResponse> {
   try {
+    const auth = await requireMessOwner(input.messId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
 
     // 1. Fetch slots for this mess to map slot names to UUIDs

@@ -4,6 +4,12 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  requireAuthenticatedUser,
+  requireMessOwner,
+  requireMembershipAccess,
+  requireMealEntryAccess,
+} from "@/lib/auth/serverAuth";
 import { ActionResponse } from "./customerActions";
 import { sendNotification, sendBulkMessNotification } from "@/lib/notifications/notificationHelper";
 import { getTodayIST, addOneMonthClampedIST } from "@/lib/utils/date";
@@ -31,6 +37,11 @@ export async function approveMembershipAction(input: {
   const { membershipId, customPlanId, defaultPortions } = parsed.data;
 
   try {
+    const auth = await requireMembershipAccess(membershipId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
 
     // 1. Update membership status
@@ -253,6 +264,11 @@ export async function recordKitchenOverrideAction(input: {
   const { mealId, newStatus, overrideNote } = parsed.data;
 
   try {
+    const auth = await requireMealEntryAccess(mealId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
     const { error } = await admin
       .from("meal_entries")
@@ -261,7 +277,8 @@ export async function recordKitchenOverrideAction(input: {
         override_note: overrideNote,
         source: "owner",
       })
-      .eq("id", mealId);
+      .eq("id", mealId)
+      .eq("mess_id", auth.messId);
 
     if (error) {
       console.warn("Override update notice:", error.message);
@@ -373,20 +390,26 @@ export async function recordWalkInMealAction(input: {
   const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   try {
+    const callerAuth = await requireAuthenticatedUser();
+    if (!callerAuth.ok) {
+      return { success: false, message: callerAuth.message };
+    }
+
     const admin = createAdminClient();
     let targetMessId = messId;
 
     if (!targetMessId) {
-      const supabase = await createServerSupabaseClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: ownerMess } = await admin
-          .from("messes")
-          .select("id")
-          .eq("owner_id", user.id)
-          .limit(1)
-          .maybeSingle();
-        if (ownerMess?.id) targetMessId = ownerMess.id;
+      const { data: ownerMess } = await admin
+        .from("messes")
+        .select("id")
+        .eq("owner_id", callerAuth.userId)
+        .limit(1)
+        .maybeSingle();
+      if (ownerMess?.id) targetMessId = ownerMess.id;
+    } else {
+      const messAuth = await requireMessOwner(targetMessId);
+      if (!messAuth.ok) {
+        return { success: false, message: messAuth.message };
       }
     }
 
@@ -459,6 +482,11 @@ export async function recordPaymentAction(input: {
   }
 
   try {
+    const auth = await requireMembershipAccess(targetMembershipId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
 
     // Look up membership to get mess_id and customer_id
@@ -472,9 +500,7 @@ export async function recordPaymentAction(input: {
       return { success: false, message: "Membership record not found." };
     }
 
-    const supabase = await createServerSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    const creatorId = user?.id || mem.customer_id;
+    const creatorId = auth.userId;
 
     const { error } = await admin.from("ledger_entries").insert({
       mess_id: mem.mess_id,
@@ -551,6 +577,11 @@ export async function updateMessSettingsAction(input: {
   const { messId, name, phone, address, upiId, upiQrUrl, walkInMode, allowPause, isPublic, areaLandmark, dietType, billingCycleType } = parsed.data;
 
   try {
+    const auth = await requireMessOwner(messId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
     const { error } = await admin
       .from("messes")
@@ -630,6 +661,11 @@ export async function addMessHolidayAction(input: {
   const { messId, date, slotId, slotName, reason } = parsed.data;
 
   try {
+    const auth = await requireMessOwner(messId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
 
     let targetSlotId = slotId;
@@ -806,6 +842,11 @@ export async function saveMessPortionsAction(input: {
   portions: PortionItemInput[];
 }): Promise<ActionResponse<void>> {
   try {
+    const auth = await requireMessOwner(input.messId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
     
     // Fetch all existing slots for this mess
@@ -891,6 +932,11 @@ export async function saveMessSlotsAction(input: {
   slots: SlotConfigInput[];
 }): Promise<ActionResponse<void>> {
   try {
+    const auth = await requireMessOwner(input.messId);
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
     const savedActiveIds: string[] = [];
 
@@ -1051,22 +1097,24 @@ export async function updateMealStatusAction(input: {
   const { mealId, newStatus } = parsed.data;
 
   try {
+    const auth = await requireMealEntryAccess(mealId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mealId);
+    const { error } = await admin
+      .from("meal_entries")
+      .update({
+        status: newStatus,
+        source: "owner",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", mealId)
+      .eq("mess_id", auth.messId);
 
-    if (isUuid) {
-      const { error } = await admin
-        .from("meal_entries")
-        .update({
-          status: newStatus,
-          source: "owner",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", mealId);
-
-      if (error) {
-        console.warn("Kitchen meal status update warning:", error.message);
-      }
+    if (error) {
+      console.warn("Kitchen meal status update warning:", error.message);
     }
   } catch (err) {
     console.warn("updateMealStatusAction exception:", err);
@@ -1102,7 +1150,21 @@ export async function bulkUpdateMealStatusAction(input: {
 
   try {
     if (validUuids.length > 0) {
+      const auth = await requireAuthenticatedUser();
+      if (!auth.ok) {
+        return { success: false, message: auth.message };
+      }
+
       const admin = createAdminClient();
+      const { data: ownedMesses } = await admin
+        .from("messes")
+        .select("id")
+        .eq("owner_id", auth.userId);
+      const ownedMessIds = (ownedMesses || []).map((m: any) => m.id);
+      if (ownedMessIds.length === 0) {
+        return { success: false, message: "Forbidden: No owned mess found." };
+      }
+
       const { error } = await admin
         .from("meal_entries")
         .update({
@@ -1110,7 +1172,8 @@ export async function bulkUpdateMealStatusAction(input: {
           source: "owner",
           updated_at: new Date().toISOString(),
         })
-        .in("id", validUuids);
+        .in("id", validUuids)
+        .in("mess_id", ownedMessIds);
 
       if (error) {
         console.warn("Bulk kitchen update warning:", error.message);
@@ -1147,40 +1210,42 @@ export async function rejectMembershipAction(input: {
   const { membershipId, rejectReason } = parsed.data;
 
   try {
+    const auth = await requireMembershipAccess(membershipId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
+    }
+
     const admin = createAdminClient();
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
+    const { data: mem } = await admin
+      .from("memberships")
+      .select("customer_id, mess_id, messes(name)")
+      .eq("id", membershipId)
+      .maybeSingle();
 
-    if (isUuid) {
-      const { data: mem } = await admin
-        .from("memberships")
-        .select("customer_id, mess_id, messes(name)")
-        .eq("id", membershipId)
-        .maybeSingle();
+    const { error } = await admin
+      .from("memberships")
+      .update({
+        status: "rejected",
+        reject_reason: rejectReason || "Application rejected by mess owner.",
+      })
+      .eq("id", membershipId)
+      .eq("mess_id", auth.messId);
 
-      const { error } = await admin
-        .from("memberships")
-        .update({
-          status: "rejected",
-          reject_reason: rejectReason || "Application rejected by mess owner.",
-        })
-        .eq("id", membershipId);
+    if (error) {
+      console.warn("Membership rejection update warning:", error.message);
+    }
 
-      if (error) {
-        console.warn("Membership rejection update warning:", error.message);
-      }
-
-      if (mem?.customer_id) {
-        const messName = (mem as any)?.messes?.name || "Mess";
-        await sendNotification({
-          userId: mem.customer_id,
-          messId: mem.mess_id,
-          type: "membership_rejected",
-          title: `Application Update - ${messName}`,
-          message: `Your join request to ${messName} was declined: ${rejectReason || "Mess capacity full."}`,
-          actionUrl: "/customer/today",
-          metadata: { membershipId, rejectReason, messName },
-        });
-      }
+    if (mem?.customer_id) {
+      const messName = (mem as any)?.messes?.name || "Mess";
+      await sendNotification({
+        userId: mem.customer_id,
+        messId: mem.mess_id,
+        type: "membership_rejected",
+        title: `Application Update - ${messName}`,
+        message: `Your join request to ${messName} was declined: ${rejectReason || "Mess capacity full."}`,
+        actionUrl: "/customer/today",
+        metadata: { membershipId, rejectReason, messName },
+      });
     }
   } catch (err) {
     console.warn("rejectMembershipAction exception:", err);
@@ -1212,34 +1277,36 @@ export async function removeMembershipAction(input: {
   const { membershipId, reason } = parsed.data;
 
   try {
-    const admin = createAdminClient();
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(membershipId);
-
-    if (isUuid) {
-      const { error } = await admin
-        .from("memberships")
-        .update({
-          status: "left",
-        })
-        .eq("id", membershipId);
-
-      if (error) {
-        console.warn("Membership removal update warning:", error.message);
-      }
-
-      const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-      await admin
-        .from("meal_entries")
-        .update({
-          status: "skipped",
-          override_note: reason || "Member marked as former/left",
-          source: "owner",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("membership_id", membershipId)
-        .gte("date", todayIST)
-        .eq("status", "expected");
+    const auth = await requireMembershipAccess(membershipId, "owner");
+    if (!auth.ok) {
+      return { success: false, message: auth.message };
     }
+
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("memberships")
+      .update({
+        status: "left",
+      })
+      .eq("id", membershipId)
+      .eq("mess_id", auth.messId);
+
+    if (error) {
+      console.warn("Membership removal update warning:", error.message);
+    }
+
+    const todayIST = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    await admin
+      .from("meal_entries")
+      .update({
+        status: "skipped",
+        override_note: reason || "Member marked as former/left",
+        source: "owner",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("membership_id", membershipId)
+      .gte("date", todayIST)
+      .eq("status", "expected");
   } catch (err) {
     console.warn("removeMembershipAction exception:", err);
   }
